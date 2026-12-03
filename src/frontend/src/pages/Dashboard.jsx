@@ -1,5 +1,7 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import {
   LayoutDashboard,
   Users,
@@ -10,7 +12,8 @@ import {
   LogOut,
   Bell,
   Menu,
-  X
+  X,
+  ArrowRight
 } from "lucide-react";
 
 import "./Dashboard.css";
@@ -19,54 +22,122 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
   const [activePage, setActivePage] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  
-const roleMenus = {
-  Admin: [
-    { name: "Overview", icon: LayoutDashboard },
-    { name: "Staff Management", icon: Users },
-    { name: "Manage Roles", icon: Settings },
-    { name: "Activity", icon: Activity },
-    { name: "Settings", icon: Settings }
-  ],
+  const navigate = useNavigate();
 
-  Receptionist: [
-    { name: "Overview", icon: LayoutDashboard },
-    { name: "Patients", icon: Users },
-    { name: "Register Patient", icon: UserPlus }
-  ],
+  const roleMenus = {
+    Admin: [
+      { name: "Overview", icon: LayoutDashboard },
+      { name: "Staff Management", icon: Users },
+      { name: "Registered Patients", icon: ClipboardList },
+      { name: "Manage Roles", icon: Settings },
+      { name: "Activity", icon: Activity },
+      { name: "Settings", icon: Settings }
+    ],
 
-  Nurse: [
-    { name: "Overview", icon: LayoutDashboard },
-    { name: "Patients", icon: Users },
-    { name: "Assessments", icon: ClipboardList },
-    { name: "Vital Signs", icon: Activity },
-    { name: "Medical History", icon: ClipboardList }
-  ],
+    Receptionist: [
+      { name: "Overview", icon: LayoutDashboard },
+      { name: "Registered Patients", icon: Users },
+      { name: "Register Patient", icon: UserPlus }
+    ],
 
-  Doctor: [
-    { name: "Overview", icon: LayoutDashboard },
-    { name: "Patients", icon: Users },
-    { name: "Assessments", icon: ClipboardList },
-    { name: "AI Triage Results", icon: Activity },
-    { name: "Clinical Approval", icon: ClipboardList }
-  ]
-};
+    Nurse: [
+      { name: "Overview", icon: LayoutDashboard },
+      { name: "Patients", icon: Users },
+      { name: "Assessments", icon: ClipboardList },
+      { name: "Vital Signs", icon: Activity },
+      { name: "Medical History", icon: ClipboardList }
+    ],
 
-const menuItems = roleMenus[role] || roleMenus.Receptionist;
+    Doctor: [
+      { name: "Overview", icon: LayoutDashboard },
+      { name: "Patients", icon: Users },
+      { name: "Assessments", icon: ClipboardList },
+      { name: "AI Triage Results", icon: Activity },
+      { name: "Clinical Approval", icon: ClipboardList }
+    ]
+  };
 
+  const menuItems = roleMenus[role] || roleMenus.Receptionist;
+
+  const dashboardCards =
+    role === "Admin"
+      ? [
+          {
+            title: "Staff Management",
+            description: "Manage staff accounts and staff information",
+            icon: Users,
+            action: "/staff-management"
+          },
+          {
+            title: "Registered Patients",
+            description: "View and manage registered patient records",
+            icon: ClipboardList,
+            action: "/registered-patients"
+          },
+          {
+            title: "Role Management",
+            description: "Manage staff roles and access permissions",
+            icon: Settings
+          },
+          {
+            title: "System Activity",
+            description: "Review recent system activities",
+            icon: Activity
+          }
+        ]
+      : [];
+
+  // Sidebar navigation
+  const handleMenuClick = (pageName) => {
+    setActivePage(pageName);
+    setSidebarOpen(false);
+
+    if (pageName === "Staff Management") {
+      navigate("/staff-management");
+    }
+
+    if (pageName === "Registered Patients") {
+      navigate("/registered-patients");
+    }
+
+    if (pageName === "Register Patient") {
+      navigate("/patient-registration");
+    }
+  };
+
+  // Dashboard card navigation
+  const handleCardClick = (card) => {
+    if (card.action) {
+      navigate(card.action);
+    }
+  };
+
+  // Keyboard accessibility for dashboard cards
+  const handleCardKeyDown = (event, card) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      handleCardClick(card);
+    }
+  };
 
   return (
     <div className="dashboard-container">
 
-      {/* Sidebar */}
-      <aside className={`dashboard-sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+      {/* SIDEBAR */}
+      <aside
+        className={`dashboard-sidebar ${
+          sidebarOpen ? "sidebar-open" : ""
+        }`}
+      >
 
         <div className="dashboard-brand">
           <h2>IntelliTriage</h2>
           <span>SMARTER TRIAGE. BETTER CARE.</span>
         </div>
 
+        {/* STAFF PROFILE */}
         <div className="dashboard-profile">
+
           <div className="profile-avatar">
             {staffName.charAt(0).toUpperCase()}
           </div>
@@ -75,9 +146,12 @@ const menuItems = roleMenus[role] || roleMenus.Receptionist;
             <h4>{staffName}</h4>
             <p>{role}</p>
           </div>
+
         </div>
 
+        {/* NAVIGATION MENU */}
         <nav className="dashboard-menu">
+
           {menuItems.map((item) => {
             const Icon = item.icon;
 
@@ -87,33 +161,37 @@ const menuItems = roleMenus[role] || roleMenus.Receptionist;
                 className={`dashboard-menu-item ${
                   activePage === item.name ? "active" : ""
                 }`}
-                onClick={() => {
-                  setActivePage(item.name);
-                  setSidebarOpen(false);
-                }}
+                onClick={() => handleMenuClick(item.name)}
               >
                 <Icon size={19} />
                 <span>{item.name}</span>
               </button>
             );
           })}
+
         </nav>
 
-        <button className="dashboard-logout">
+        {/* LOGOUT */}
+        <button
+          className="dashboard-logout"
+          onClick={() => navigate("/login")}
+        >
           <LogOut size={19} />
           <span>Logout</span>
         </button>
 
       </aside>
 
-      {/* Main Content */}
+      {/* MAIN CONTENT */}
       <main className="dashboard-main">
 
+        {/* HEADER */}
         <header className="dashboard-header">
 
           <button
             className="sidebar-toggle"
             onClick={() => setSidebarOpen(!sidebarOpen)}
+            aria-label="Toggle sidebar"
           >
             {sidebarOpen ? <X /> : <Menu />}
           </button>
@@ -123,58 +201,102 @@ const menuItems = roleMenus[role] || roleMenus.Receptionist;
             <p>Welcome to your IntelliTriage workspace</p>
           </div>
 
-          <button className="notification-button" aria-label="Notifications">
+          <button
+            className="notification-button"
+            aria-label="Notifications"
+          >
             <Bell size={21} />
           </button>
 
         </header>
 
+        {/* DASHBOARD CONTENT */}
         <section className="dashboard-content">
 
+          {/* WELCOME SECTION */}
           <div className="dashboard-welcome">
+
             <div>
-              <h1>Welcome back, {staffName}!</h1>
+              <h1>
+                {role === "Admin"
+                  ? `Welcome back, Administrator ${staffName}!`
+                  : `Welcome back, ${staffName}!`}
+              </h1>
+
               <p>
-                Your clinical workspace is ready.
-                Manage your activities from here.
+                {role === "Admin"
+                  ? "Manage staff accounts, oversee system activities and maintain IntelliTriage workspace administration."
+                  : "Your clinical workspace is ready. Manage your activities from here."}
               </p>
             </div>
+
           </div>
 
+          {/* DASHBOARD CARDS */}
           <div className="dashboard-stats">
 
-            <div className="stat-card">
-              <div className="stat-icon">
-                <Users />
-              </div>
-              <h3>Patients</h3>
-              <p>Patient management</p>
-            </div>
+            {dashboardCards.map((card) => {
+              const Icon = card.icon;
+              const isClickable = Boolean(card.action);
 
-            <div className="stat-card">
-              <div className="stat-icon">
-                <ClipboardList />
-              </div>
-              <h3>Assessments</h3>
-              <p>Clinical assessments</p>
-            </div>
+              return (
+                <div
+                  className={`stat-card ${
+                    isClickable ? "clickable-card" : ""
+                  }`}
+                  key={card.title}
+                  onClick={
+                    isClickable
+                      ? () => handleCardClick(card)
+                      : undefined
+                  }
+                  onKeyDown={
+                    isClickable
+                      ? (event) => handleCardKeyDown(event, card)
+                      : undefined
+                  }
+                  role={isClickable ? "button" : undefined}
+                  tabIndex={isClickable ? 0 : undefined}
+                  aria-label={
+                    isClickable
+                      ? `Open ${card.title}`
+                      : undefined
+                  }
+                >
 
-            <div className="stat-card">
-              <div className="stat-icon">
-                <Activity />
-              </div>
-              <h3>Activities</h3>
-              <p>Recent workspace activity</p>
-            </div>
+                  <div className="stat-icon">
+                    <Icon />
+                  </div>
+
+                  <h3>{card.title}</h3>
+
+                  <p>{card.description}</p>
+
+                  {isClickable && (
+                    <span className="card-link">
+                      {card.title === "Staff Management"
+                        ? "Manage Staff"
+                        : "View Patients"}
+                      <ArrowRight size={16} />
+                    </span>
+                  )}
+
+                </div>
+              );
+            })}
 
           </div>
 
+          {/* INFORMATION SECTION */}
           <div className="dashboard-information">
+
             <h2>{activePage}</h2>
+
             <p>
               This section will be developed according to your
               assigned staff role and approved project requirements.
             </p>
+
           </div>
 
         </section>
