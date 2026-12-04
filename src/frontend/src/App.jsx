@@ -9,6 +9,8 @@ import StaffManagement from "./pages/StaffManagement";
 import PatientRegistration from "./pages/PatientRegistration";
 import RegisteredPatients from "./pages/RegisteredPatients";
 import SymptomAssessment from "./pages/SymptomAssessment";
+import AssessmentHistory from "./pages/AssessmentHistory";
+import AITriageResults from "./pages/AITriageResults";
 
 function App() {
   return (
@@ -41,6 +43,18 @@ function App() {
           path="/symptom-assessment"
           element={<SymptomAssessment />}
         />
+
+        <Route
+          path="/assessment-history"
+          element={<AssessmentHistory />}
+        />
+
+        {/* AI TRIAGE RESULTS */}
+        <Route
+          path="/ai-triage-results"
+          element={<AITriageResults />}
+        />
+
       </Routes>
     </BrowserRouter>
   );

@@ -13,7 +13,9 @@ import {
   Bell,
   Menu,
   X,
-  ArrowRight
+  ArrowRight,
+  Stethoscope,
+  BrainCircuit
 } from "lucide-react";
 
 import "./Dashboard.css";
@@ -43,7 +45,8 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
     Nurse: [
       { name: "Overview", icon: LayoutDashboard },
       { name: "Patients", icon: Users },
-      { name: "Assessments", icon: ClipboardList },
+      { name: "Symptom Assessment", icon: Stethoscope },
+      { name: "Assessment History", icon: ClipboardList },
       { name: "Vital Signs", icon: Activity },
       { name: "Medical History", icon: ClipboardList }
     ],
@@ -51,8 +54,9 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
     Doctor: [
       { name: "Overview", icon: LayoutDashboard },
       { name: "Patients", icon: Users },
-      { name: "Assessments", icon: ClipboardList },
-      { name: "AI Triage Results", icon: Activity },
+      { name: "Symptom Assessment", icon: Stethoscope },
+      { name: "Assessment History", icon: ClipboardList },
+      { name: "AI Triage Results", icon: BrainCircuit },
       { name: "Clinical Approval", icon: ClipboardList }
     ]
   };
@@ -85,6 +89,37 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
             icon: Activity
           }
         ]
+      : role === "Nurse" || role === "Doctor"
+      ? [
+          {
+            title: "Symptom Assessment",
+            description: "Record patient symptoms and clinical information",
+            icon: Stethoscope,
+            action: "/symptom-assessment"
+          },
+          {
+            title: "Assessment History",
+            description: "View previously recorded patient assessments",
+            icon: ClipboardList,
+            action: "/assessment-history"
+          },
+          {
+            title: "Patient Records",
+            description: "Access registered patient information",
+            icon: Users,
+            action: "/registered-patients"
+          },
+          ...(role === "Doctor"
+            ? [
+                {
+                  title: "AI Triage Results",
+                  description: "Review saved assessments awaiting clinical review",
+                  icon: BrainCircuit,
+                  action: "/ai-triage-results"
+                }
+              ]
+            : [])
+        ]
       : [];
 
   // Sidebar navigation
@@ -96,12 +131,27 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
       navigate("/staff-management");
     }
 
-    if (pageName === "Registered Patients") {
+    if (
+      pageName === "Registered Patients" ||
+      pageName === "Patients"
+    ) {
       navigate("/registered-patients");
     }
 
     if (pageName === "Register Patient") {
       navigate("/patient-registration");
+    }
+
+    if (pageName === "Symptom Assessment") {
+      navigate("/symptom-assessment");
+    }
+
+    if (pageName === "Assessment History") {
+      navigate("/assessment-history");
+    }
+
+    if (pageName === "AI Triage Results") {
+      navigate("/ai-triage-results");
     }
   };
 
@@ -112,7 +162,7 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
     }
   };
 
-  // Keyboard accessibility for dashboard cards
+  // Keyboard accessibility
   const handleCardKeyDown = (event, card) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -137,7 +187,6 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
 
         {/* STAFF PROFILE */}
         <div className="dashboard-profile">
-
           <div className="profile-avatar">
             {staffName.charAt(0).toUpperCase()}
           </div>
@@ -146,12 +195,10 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
             <h4>{staffName}</h4>
             <p>{role}</p>
           </div>
-
         </div>
 
         {/* NAVIGATION MENU */}
         <nav className="dashboard-menu">
-
           {menuItems.map((item) => {
             const Icon = item.icon;
 
@@ -168,7 +215,6 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
               </button>
             );
           })}
-
         </nav>
 
         {/* LOGOUT */}
@@ -187,7 +233,6 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
 
         {/* HEADER */}
         <header className="dashboard-header">
-
           <button
             className="sidebar-toggle"
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -207,7 +252,6 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
           >
             <Bell size={21} />
           </button>
-
         </header>
 
         {/* DASHBOARD CONTENT */}
@@ -215,7 +259,6 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
 
           {/* WELCOME SECTION */}
           <div className="dashboard-welcome">
-
             <div>
               <h1>
                 {role === "Admin"
@@ -229,12 +272,10 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
                   : "Your clinical workspace is ready. Manage your activities from here."}
               </p>
             </div>
-
           </div>
 
           {/* DASHBOARD CARDS */}
           <div className="dashboard-stats">
-
             {dashboardCards.map((card) => {
               const Icon = card.icon;
               const isClickable = Boolean(card.action);
@@ -263,7 +304,6 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
                       : undefined
                   }
                 >
-
                   <div className="stat-icon">
                     <Icon />
                   </div>
@@ -276,33 +316,34 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
                     <span className="card-link">
                       {card.title === "Staff Management"
                         ? "Manage Staff"
+                        : card.title === "Symptom Assessment"
+                        ? "Start Assessment"
+                        : card.title === "Assessment History"
+                        ? "View Assessments"
+                        : card.title === "AI Triage Results"
+                        ? "Review Results"
                         : "View Patients"}
+
                       <ArrowRight size={16} />
                     </span>
                   )}
-
                 </div>
               );
             })}
-
           </div>
 
           {/* INFORMATION SECTION */}
           <div className="dashboard-information">
-
             <h2>{activePage}</h2>
 
             <p>
               This section will be developed according to your
               assigned staff role and approved project requirements.
             </p>
-
           </div>
 
         </section>
-
       </main>
-
     </div>
   );
 }

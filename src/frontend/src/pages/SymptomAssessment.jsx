@@ -4,14 +4,32 @@ import {
   Activity,
   ArrowLeft,
   UserRound,
-  Search,
   ClipboardList,
   Stethoscope,
-  CalendarDays,
   AlertCircle,
+  Search,
 } from "lucide-react";
 
 import "./SymptomAssessment.css";
+
+const PATIENT_STORAGE_KEY = "intellitriage_patients";
+const ASSESSMENT_STORAGE_KEY = "intellitriage_assessments";
+
+function generateAssessmentId(existingAssessments) {
+  const year = new Date().getFullYear();
+  let assessmentId;
+
+  do {
+    const randomNumber = Math.floor(100000 + Math.random() * 900000);
+    assessmentId = `ITA-${year}-${randomNumber}`;
+  } while (
+    existingAssessments.some(
+      (item) => item.assessment_id === assessmentId
+    )
+  );
+
+  return assessmentId;
+}
 
 function SymptomAssessment() {
   const [formData, setFormData] = useState({
@@ -26,6 +44,10 @@ function SymptomAssessment() {
     notes: "",
   });
 
+  const [lookupMessage, setLookupMessage] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [savedAssessment, setSavedAssessment] = useState(null);
+
   const handleChange = (event) => {
     const { name, value } = event.target;
 
@@ -33,14 +55,119 @@ function SymptomAssessment() {
       ...previous,
       [name]: value,
     }));
+
+    setSaveMessage("");
+    setSavedAssessment(null);
   };
 
+  // Find a registered patient using Patient ID
+  const handlePatientLookup = () => {
+    const enteredId = formData.patientId.trim();
+
+    if (!enteredId) {
+      setLookupMessage("Please enter a Patient ID.");
+      return;
+    }
+
+    try {
+      const savedPatients = JSON.parse(
+        localStorage.getItem(PATIENT_STORAGE_KEY) || "[]"
+      );
+
+      if (!Array.isArray(savedPatients)) {
+        setLookupMessage("Patient records are not in a valid format.");
+        return;
+      }
+
+      const patient = savedPatients.find(
+        (item) =>
+          String(item.patient_id || "").trim().toLowerCase() ===
+          enteredId.toLowerCase()
+      );
+
+      if (!patient) {
+        setFormData((previous) => ({
+          ...previous,
+          patientName: "",
+          age: "",
+          gender: "",
+        }));
+
+        setLookupMessage(
+          "Patient not found. Please check the Patient ID."
+        );
+        return;
+      }
+
+      setFormData((previous) => ({
+        ...previous,
+        patientName: patient.patient_name || "",
+        age: String(patient.age ?? ""),
+        gender: patient.gender || "",
+      }));
+
+      setLookupMessage(
+        "Patient details found and filled successfully."
+      );
+    } catch (error) {
+      console.error("Patient lookup error:", error);
+      setLookupMessage("Unable to read patient records.");
+    }
+  };
+
+  // Save assessment details
   const handleSubmit = (event) => {
     event.preventDefault();
 
-    alert(
-      "Symptom assessment details captured successfully. Clinical triage evaluation is not yet connected."
-    );
+    try {
+      const savedData = localStorage.getItem(
+        ASSESSMENT_STORAGE_KEY
+      );
+
+      const existingAssessments = savedData
+        ? JSON.parse(savedData)
+        : [];
+
+      if (!Array.isArray(existingAssessments)) {
+        throw new Error("Invalid assessment storage data.");
+      }
+
+      const assessment = {
+        assessment_id: generateAssessmentId(existingAssessments),
+        patient_id: formData.patientId.trim(),
+        patient_name: formData.patientName.trim(),
+        age: formData.age,
+        gender: formData.gender,
+        chief_complaint: formData.chiefComplaint.trim(),
+        symptoms: formData.symptoms.trim(),
+        duration: formData.duration.trim(),
+        pain_level: formData.painLevel,
+        notes: formData.notes.trim(),
+        assessment_date: new Date().toISOString(),
+        status: "Pending Clinical Review",
+      };
+
+      const updatedAssessments = [
+        ...existingAssessments,
+        assessment,
+      ];
+
+      localStorage.setItem(
+        ASSESSMENT_STORAGE_KEY,
+        JSON.stringify(updatedAssessments)
+      );
+
+      setSavedAssessment(assessment);
+      setSaveMessage("Assessment saved successfully!");
+    } catch (error) {
+      console.error("Assessment saving error:", error);
+
+      setSaveMessage(
+        "Unable to save assessment. Please try again."
+      );
+
+      setSavedAssessment(null);
+    }
   };
 
   return (
@@ -58,6 +185,7 @@ function SymptomAssessment() {
         </div>
 
         <button
+          type="button"
           className="symptom-back-button"
           onClick={() => window.history.back()}
         >
@@ -90,16 +218,42 @@ function SymptomAssessment() {
           <AlertCircle size={20} />
 
           <p>
-            This form only records assessment information. It does not
+            This form records assessment information only. It does not
             independently diagnose patients or determine emergency
             severity.
           </p>
         </div>
 
-        <form
-          className="symptom-form"
-          onSubmit={handleSubmit}
-        >
+        {saveMessage && (
+          <div
+            role="status"
+            style={{
+              background: savedAssessment ? "#e8f7f1" : "#fff0ed",
+              border: `1px solid ${
+                savedAssessment ? "#8bd3b5" : "#f0b5a9"
+              }`,
+              borderRadius: "12px",
+              padding: "16px",
+              marginBottom: "20px",
+              color: savedAssessment ? "#087653" : "#b42318",
+            }}
+          >
+            <strong>{saveMessage}</strong>
+
+            {savedAssessment && (
+              <p style={{ marginTop: "8px" }}>
+                Assessment ID:{" "}
+                <strong>{savedAssessment.assessment_id}</strong>
+                <br />
+                Patient: {savedAssessment.patient_name}
+                <br />
+                Status: {savedAssessment.status}
+              </p>
+            )}
+          </div>
+        )}
+
+        <form className="symptom-form" onSubmit={handleSubmit}>
           <section className="symptom-section">
             <div className="symptom-section-heading">
               <div className="symptom-section-icon">
@@ -112,20 +266,45 @@ function SymptomAssessment() {
               </div>
             </div>
 
-            <div className="symptom-grid">
-              <div className="symptom-field">
-                <label>Patient ID *</label>
+            <div className="symptom-field">
+              <label>Patient ID *</label>
 
+              <div className="symptom-patient-search">
                 <input
                   type="text"
                   name="patientId"
                   value={formData.patientId}
                   onChange={handleChange}
-                  placeholder="Enter patient ID"
+                  placeholder="Enter registered Patient ID"
                   required
                 />
+
+                <button
+                  type="button"
+                  onClick={handlePatientLookup}
+                  title="Find patient"
+                >
+                  <Search size={19} />
+                  Find Patient
+                </button>
               </div>
 
+              {lookupMessage && (
+                <p
+                  style={{
+                    marginTop: "8px",
+                    fontSize: "13px",
+                    color: lookupMessage.includes("successfully")
+                      ? "#047D78"
+                      : "#c0392b",
+                  }}
+                >
+                  {lookupMessage}
+                </p>
+              )}
+            </div>
+
+            <div className="symptom-grid">
               <div className="symptom-field">
                 <label>Patient Name *</label>
 
@@ -167,6 +346,9 @@ function SymptomAssessment() {
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
                   <option value="Other">Other</option>
+                  <option value="Prefer not to say">
+                    Prefer not to say
+                  </option>
                 </select>
               </div>
             </div>
@@ -236,7 +418,9 @@ function SymptomAssessment() {
                   <option value="Mild">Mild</option>
                   <option value="Moderate">Moderate</option>
                   <option value="Severe">Severe</option>
-                  <option value="Unable to assess">Unable to assess</option>
+                  <option value="Unable to assess">
+                    Unable to assess
+                  </option>
                 </select>
               </div>
             </div>
