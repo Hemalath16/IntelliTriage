@@ -1,0 +1,414 @@
+
+/* =========================================
+   INTELLITRIAGE - PREMIUM SYMPTOM ASSESSMENT
+========================================= */
+
+.symptom-page {
+  min-height: 100vh;
+  background: #f1f5f9;
+  color: #102d43;
+  font-family: "Segoe UI", Arial, sans-serif;
+  padding-bottom: 50px;
+}
+
+/* TOPBAR */
+
+.symptom-topbar {
+  height: 78px;
+  background: #ffffff;
+  padding: 0 5%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #e8eef3;
+}
+
+.symptom-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+
+.symptom-brand-icon {
+  width: 46px;
+  height: 46px;
+  background: #052f49;
+  color: #8de0d2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 13px;
+}
+
+.symptom-brand h2 {
+  font-size: 20px;
+  margin: 0;
+  color: #052f49;
+  font-weight: 800;
+}
+
+.symptom-brand p {
+  margin: 3px 0 0;
+  font-size: 11px;
+  color: #82939e;
+}
+
+.symptom-back-button {
+  background: #f1f7f8;
+  color: #06465b;
+  border: 1px solid #dce9eb;
+  border-radius: 10px;
+  padding: 10px 17px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.symptom-back-button:hover {
+  background: #dff1ed;
+}
+
+/* PAGE CONTAINER */
+
+.symptom-container {
+  width: 92%;
+  max-width: 1250px;
+  margin: 35px auto;
+}
+
+/* HERO BANNER */
+
+.symptom-heading {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 34px 38px;
+  border-radius: 20px;
+  color: white;
+  background: linear-gradient(115deg, #032b45 0%, #075c67 65%, #078c83 100%);
+  margin-bottom: 25px;
+  box-shadow: 0 12px 30px rgba(3, 57, 75, 0.13);
+}
+
+.symptom-heading::after {
+  content: "";
+  position: absolute;
+  width: 260px;
+  height: 260px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  right: 90px;
+  top: -130px;
+  box-shadow: 0 0 0 35px rgba(255, 255, 255, 0.035),
+              0 0 0 70px rgba(255, 255, 255, 0.025);
+}
+
+.symptom-heading > div:first-child {
+  position: relative;
+  z-index: 1;
+}
+
+.symptom-eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #9be6dc;
+}
+
+.symptom-heading h1 {
+  font-size: 32px;
+  font-weight: 800;
+  margin: 10px 0;
+  color: #ffffff;
+}
+
+.symptom-heading p {
+  color: #d1e8e8;
+  font-size: 13px;
+  max-width: 650px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.symptom-heading-icon {
+  position: relative;
+  z-index: 1;
+  width: 75px;
+  height: 75px;
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.13);
+  color: #a3f0e1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* NOTICE */
+
+.symptom-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: #fffaf0;
+  border: 1px solid #f0dfb8;
+  border-radius: 12px;
+  padding: 15px 19px;
+  color: #80601c;
+  margin-bottom: 25px;
+}
+
+.symptom-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.symptom-notice p {
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+/* FORM */
+
+.symptom-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 22px;
+}
+
+/* SECTION CARDS */
+
+.symptom-section {
+  background: #ffffff;
+  border: 1px solid #e6edf1;
+  border-radius: 17px;
+  padding: 26px;
+  box-shadow: 0 6px 22px rgba(3, 45, 72, 0.045);
+  margin-bottom: 0;
+}
+
+.symptom-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border-bottom: 1px solid #edf1f4;
+  padding-bottom: 19px;
+  margin-bottom: 23px;
+}
+
+.symptom-section-icon {
+  width: 43px;
+  height: 43px;
+  border-radius: 12px;
+  background: #e5f4f1;
+  color: #07867d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.symptom-section-heading h2 {
+  font-size: 17px;
+  margin: 0;
+  color: #092f47;
+  font-weight: 800;
+}
+
+.symptom-section-heading p {
+  font-size: 11px;
+  margin: 5px 0 0;
+  color: #8a9aa4;
+}
+
+/* FIELD LAYOUT */
+
+.symptom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 15px;
+  margin-bottom: 5px;
+}
+
+.symptom-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 19px;
+}
+
+.symptom-field label {
+  font-size: 12px;
+  font-weight: 750;
+  color: #345268;
+}
+
+/* INPUTS */
+
+.symptom-field input,
+.symptom-field select,
+.symptom-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #dce6eb;
+  border-radius: 9px;
+  padding: 12px 13px;
+  background: #f9fbfc;
+  color: #12374d;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  transition: 0.2s ease;
+}
+
+.symptom-field input,
+.symptom-field select {
+  height: 45px;
+}
+
+.symptom-field textarea {
+  min-height: 110px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.symptom-field input::placeholder,
+.symptom-field textarea::placeholder {
+  color: #a1afb8;
+}
+
+.symptom-field input:focus,
+.symptom-field select:focus,
+.symptom-field textarea:focus {
+  background: #ffffff;
+  border-color: #078b80;
+  box-shadow: 0 0 0 3px rgba(7, 139, 128, 0.09);
+}
+
+/* SUBMIT FOOTER */
+
+.symptom-form-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+  padding: 19px 24px;
+  border-radius: 14px;
+  border: 1px solid #e6edf1;
+  box-shadow: 0 5px 18px rgba(3, 45, 72, 0.035);
+  gap: 15px;
+}
+
+.symptom-form-footer p {
+  font-size: 11px;
+  color: #8799a4;
+}
+
+.symptom-submit {
+  border: none;
+  padding: 13px 23px;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #052f49, #07877e);
+  color: white;
+  font-size: 12px;
+  font-weight: 750;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  cursor: pointer;
+  transition: 0.25s;
+}
+
+.symptom-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 17px rgba(7, 135, 126, 0.2);
+}
+
+/* TABLET */
+
+@media (max-width: 900px) {
+  .symptom-form {
+    grid-template-columns: 1fr;
+  }
+
+  .symptom-heading {
+    padding: 29px;
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 580px) {
+  .symptom-topbar {
+    height: 70px;
+    padding: 0 4%;
+  }
+
+  .symptom-brand-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .symptom-brand h2 {
+    font-size: 17px;
+  }
+
+  .symptom-back-button {
+    padding: 9px 11px;
+    font-size: 11px;
+  }
+
+  .symptom-container {
+    width: 94%;
+    margin: 23px auto;
+  }
+
+  .symptom-heading {
+    padding: 25px 21px;
+    border-radius: 15px;
+  }
+
+  .symptom-heading h1 {
+    font-size: 25px;
+  }
+
+  .symptom-heading p {
+    font-size: 12px;
+  }
+
+  .symptom-heading-icon {
+    display: none;
+  }
+
+  .symptom-form {
+    gap: 16px;
+  }
+
+  .symptom-section {
+    padding: 20px 16px;
+  }
+
+  .symptom-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .symptom-form-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .symptom-submit {
+    width: 100%;
+  }
+}
