@@ -220,3 +220,72 @@ Important: `urgency_level` is currently null until approved clinical rules are i
 Member 3 should coordinate with the backend developer before changing `triage_rules_service.py` or any existing triage API.
 
 The integration should be tested through the existing Flask endpoints rather than creating a separate, disconnected backend.
+
+## 11. Adult IITT Structured Clinical Observations
+
+The triage engine supports an optional `clinical_observations` field.
+
+This field allows clinical staff to submit structured observations
+for the adult WHO Interagency Integrated Triage Tool framework.
+
+### Request example
+
+```json
+{
+  "patient": {
+    "age": 26,
+    "gender": "Other"
+  },
+  "symptoms": [
+    {
+      "symptom_name": "breathing difficulty"
+    }
+  ],
+  "vital_signs": {
+    "heart_rate": 78,
+    "respiratory_rate": 18,
+    "temperature": 36.8,
+    "oxygen_saturation": 98,
+    "avpu": "A"
+  },
+  "clinical_observations": [
+    {
+      "observation_name": "respiratory_distress",
+      "status": "YES",
+      "value": null,
+      "unit": null,
+      "notes": "Observation recorded by clinical staff",
+      "recorded_at": null
+    }
+  ]
+}
+```
+
+### Supported observation statuses
+
+- YES: Observation is present.
+- NO: Observation is absent.
+- NOT_ASSESSED: Observation has not been assessed.
+- UNKNOWN: Observation status cannot be established.
+
+These states must remain distinct. Missing observations must never
+automatically be interpreted as NO.
+
+### Expected integration behavior
+
+1. The Flask route accepts the optional `clinical_observations` field.
+2. The route passes it to `run_triage_engine()`.
+3. The engine validates the observations.
+4. Valid observations are passed to the adult IITT rules framework.
+5. Invalid observations produce an incomplete response.
+6. Valid observations remain pending clinical approval.
+
+### Clinical safety restriction
+
+Automated RED, YELLOW and GREEN classification is not activated.
+
+No automated urgency or department recommendation should be
+presented as a clinically approved decision until the relevant
+clinical protocols and mappings have been reviewed and approved.
+
+The existing three-field assessment request remains supported.
