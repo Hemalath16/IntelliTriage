@@ -1,5 +1,11 @@
 
-from config.supabase_client import supabase, get_admin_client
+from supabase import create_client
+
+from config.supabase_client import (
+    SUPABASE_URL,
+    SUPABASE_KEY,
+    get_admin_client
+)
 
 
 def login_staff(data):
@@ -9,13 +15,19 @@ def login_staff(data):
     if not staff_code or not password:
         return None, "Staff ID and password are required"
 
-    admin_client = get_admin_client()
+    if not isinstance(password, str):
+        return None, "Invalid login details"
 
     try:
-        # Find the staff account using its approved staff ID
+        admin_client = get_admin_client()
+
+        # Find the approved staff profile
         profile_response = (
             admin_client.table("staff_profiles")
-            .select("user_id, staff_code, full_name, role, approval_status")
+            .select(
+                "user_id, staff_code, full_name, email, "
+                "role, approval_status"
+            )
             .eq("staff_code", staff_code)
             .maybe_single()
             .execute()
@@ -29,21 +41,24 @@ def login_staff(data):
         if profile["approval_status"] != "approved":
             return None, "Your account is awaiting administrator approval"
 
-        # Authenticate using Supabase Auth
-        auth_response = supabase.auth.sign_in_with_password({
-            "email": (
-                admin_client.table("staff_profiles")
-                .select("email")
-                .eq("user_id", profile["user_id"])
-                .single()
-                .execute()
-                .data["email"]
-            ),
+        # Create a fresh authentication client for this login
+        auth_client = create_client(
+            SUPABASE_URL,
+            SUPABASE_KEY
+        )
+
+        # Authenticate with the registered email and password
+        auth_response = auth_client.auth.sign_in_with_password({
+            "email": profile["email"],
             "password": password
         })
 
         if not auth_response.user or not auth_response.session:
             return None, "Invalid Staff ID or password"
+
+        # Confirm authenticated account matches staff profile
+        if auth_response.user.id != profile["user_id"]:
+            return None, "Account verification failed"
 
         return {
             "message": "Login successful",
