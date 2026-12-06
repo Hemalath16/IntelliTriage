@@ -22,11 +22,24 @@ def get_clinical_client():
         return None, None, (jsonify({"error": error}), 401)
 
     auth_header = request.headers.get("Authorization")
-    token = auth_header.split(" ", 1)[1]
 
-    client = get_authenticated_client(token)
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None, None, (
+            jsonify({"error": "Authorization token is required"}),
+            401
+        )
+
+    token = auth_header.split(" ", 1)[1].strip()
+
+    if not token:
+        return None, None, (
+            jsonify({"error": "Invalid authorization token"}),
+            401
+        )
 
     try:
+        client = get_authenticated_client(token)
+
         role_result = (
             client.table("user_roles")
             .select("role")
@@ -80,7 +93,7 @@ def record_symptoms():
 
     data = request.get_json(silent=True)
 
-    if not data:
+    if not isinstance(data, dict):
         return jsonify({"error": "Request data is required"}), 400
 
     visit_id = data.get("visit_id")
@@ -177,7 +190,7 @@ def record_medical_history():
 
     data = request.get_json(silent=True)
 
-    if not data:
+    if not isinstance(data, dict):
         return jsonify({"error": "Request data is required"}), 400
 
     patient_id = data.get("patient_id")
@@ -255,9 +268,10 @@ def get_medical_history(patient_id):
         print("MEDICAL HISTORY RETRIEVAL ERROR:", repr(error))
 
         return jsonify({
-            "error": "Unable to retrieve medical history"
+            "error": "Unable to retrieve patient medical history"
         }), 500
-    
+
+
 # 5. Check completeness of a patient assessment
 @clinical_records_bp.route(
     "/api/clinical/assessment-completeness",
@@ -272,7 +286,7 @@ def check_assessment_completeness():
 
     data = request.get_json(silent=True)
 
-    if not data:
+    if not isinstance(data, dict):
         return jsonify({"error": "Request data is required"}), 400
 
     patient_id = data.get("patient_id")
@@ -284,7 +298,9 @@ def check_assessment_completeness():
         }), 400
 
     if not valid_uuid(patient_id) or not valid_uuid(visit_id):
-        return jsonify({"error": "Invalid patient ID or visit ID"}), 400
+        return jsonify({
+            "error": "Invalid patient ID or visit ID"
+        }), 400
 
     try:
         patient_result = (
@@ -315,11 +331,12 @@ def check_assessment_completeness():
             .execute()
         )
 
+        # Retrieve all six required vital signs
         vitals_result = (
             client.table("vital_signs")
             .select(
-                "temperature, heart_rate, systolic_bp, "
-                "oxygen_saturation"
+                "temperature, heart_rate, respiratory_rate, "
+                "systolic_bp, diastolic_bp, oxygen_saturation"
             )
             .eq("visit_id", visit_id)
             .order("recorded_at", desc=True)
@@ -330,7 +347,9 @@ def check_assessment_completeness():
         symptoms = symptoms_result.data or []
         vital_records = vitals_result.data or []
 
-        vital_signs = vital_records[0] if vital_records else {}
+        vital_signs = (
+            vital_records[0] if vital_records else {}
+        )
 
         result = check_missing_information(
             patient_result.data,
@@ -350,4 +369,3 @@ def check_assessment_completeness():
         return jsonify({
             "error": "Unable to check assessment completeness"
         }), 500
-

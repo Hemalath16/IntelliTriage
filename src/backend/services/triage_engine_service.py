@@ -27,9 +27,12 @@ def validate_engine_input(patient, symptoms, vital_signs):
                 errors.append(
                     f"Symptom at position {index} must be an object."
                 )
-            elif not symptom.get("symptom_name"):
+            elif (
+                not isinstance(symptom.get("symptom_name"), str)
+                or not symptom["symptom_name"].strip()
+            ):
                 errors.append(
-                    f"Symptom at position {index} requires a symptom name."
+                    f"Symptom at position {index} requires a valid symptom name."
                 )
 
     return {
@@ -76,13 +79,18 @@ def validate_engine_output(result):
             "error": "Explanation must be an object."
         }
 
-    if not explanation.get("summary"):
+    if not isinstance(explanation.get("summary"), str) or not explanation["summary"].strip():
         return {
             "is_valid": False,
             "error": "Explanation summary is required."
         }
 
-    if not explanation.get("clinical_rule_explanation"):
+    if (
+        not isinstance(
+            explanation.get("clinical_rule_explanation"), str
+        )
+        or not explanation["clinical_rule_explanation"].strip()
+    ):
         return {
             "is_valid": False,
             "error": "Clinical rule explanation is required."
@@ -95,6 +103,9 @@ def validate_engine_output(result):
 
 
 def run_triage_engine(patient, symptoms, vital_signs):
+
+    evaluated_at = datetime.now(timezone.utc).isoformat()
+
     validation = validate_engine_input(
         patient,
         symptoms,
@@ -111,22 +122,85 @@ def run_triage_engine(patient, symptoms, vital_signs):
             "missing_information": validation["validation_errors"],
             "explanation": {
                 "summary": "Assessment information is incomplete or invalid.",
-                "clinical_rule_explanation": "Clinical engine was not executed."
+                "clinical_rule_explanation": (
+                    "Clinical engine was not executed because "
+                    "the input validation failed."
+                )
             },
-            "evaluated_at": datetime.now(timezone.utc).isoformat()
+            "evaluated_at": evaluated_at
         }
 
+    # Execute the currently connected triage rules service.
     assessment = evaluate_triage_assessment(
         patient,
         symptoms,
         vital_signs
     )
 
+    if not isinstance(assessment, dict):
+        return {
+            "evaluation_status": "engine_error",
+            "is_complete": False,
+            "urgency_level": None,
+            "possible_conditions": [],
+            "red_flags": [],
+            "missing_information": [],
+            "explanation": {
+                "summary": "Clinical assessment could not be processed.",
+                "clinical_rule_explanation": (
+                    "The connected triage engine returned an invalid response."
+                )
+            },
+            "evaluated_at": evaluated_at
+        }
+
+    evaluation_status = assessment.get(
+        "evaluation_status",
+        "awaiting_clinical_rules"
+    )
+
+    # Do not accept a completed assessment without validating
+    # the complete clinical engine output.
+    if evaluation_status == "completed":
+
+        engine_validation = validate_engine_output(assessment)
+
+        if not engine_validation["is_valid"]:
+            return {
+                "evaluation_status": "invalid_engine_output",
+                "is_complete": False,
+                "urgency_level": None,
+                "possible_conditions": [],
+                "red_flags": [],
+                "missing_information": [
+                    engine_validation["error"]
+                ],
+                "explanation": {
+                    "summary": "Clinical engine output failed validation.",
+                    "clinical_rule_explanation": (
+                        "The assessment cannot be treated as completed "
+                        "or saved until valid engine output is received."
+                    )
+                },
+                "evaluated_at": evaluated_at
+            }
+
+        # Pass through the validated clinical classification.
+        return {
+            "evaluation_status": "completed",
+            "is_complete": assessment.get("is_complete", True),
+            "urgency_level": assessment["urgency_level"],
+            "possible_conditions": assessment["possible_conditions"],
+            "red_flags": assessment["red_flags"],
+            "missing_information": assessment["missing_information"],
+            "explanation": assessment["explanation"],
+            "evaluated_at": evaluated_at
+        }
+
+    # Pending or incomplete assessments must never receive
+    # an invented urgency classification.
     return {
-        "evaluation_status": assessment.get(
-            "evaluation_status",
-            "awaiting_clinical_rules"
-        ),
+        "evaluation_status": evaluation_status,
         "is_complete": assessment.get("is_complete", False),
         "urgency_level": None,
         "possible_conditions": assessment.get("possible_conditions", []),
@@ -136,8 +210,10 @@ def run_triage_engine(patient, symptoms, vital_signs):
             "explanation",
             {
                 "summary": "Clinical classification is pending.",
-                "clinical_rule_explanation": "No approved clinical engine is connected."
+                "clinical_rule_explanation": (
+                    "No approved clinical engine output is available."
+                )
             }
         ),
-        "evaluated_at": datetime.now(timezone.utc).isoformat()
+        "evaluated_at": evaluated_at
     }

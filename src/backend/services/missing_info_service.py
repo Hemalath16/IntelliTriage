@@ -1,9 +1,9 @@
 
-from datetime import date, datetime
+from datetime import date
 
 
 def calculate_age(date_of_birth):
-    """Calculate age from a date of birth."""
+    """Calculate age from date of birth."""
 
     if not date_of_birth:
         return None
@@ -45,15 +45,15 @@ def is_missing(value):
 
 def check_missing_information(patient, symptoms, vital_signs):
     """
-    Checks required assessment information.
+    Check whether all required assessment information is available.
 
-    This service identifies missing information only.
-    It does not perform clinical diagnosis or urgency classification.
+    This service checks completeness only.
+    It does not diagnose or classify clinical urgency.
     """
 
     missing = []
 
-    # 1. Validate patient information
+    # 1. Patient information
     if not isinstance(patient, dict):
         patient = {}
 
@@ -76,7 +76,7 @@ def check_missing_information(patient, symptoms, vital_signs):
     if is_missing(patient.get("gender")):
         missing.append("Sex")
 
-    # 2. Validate symptoms
+    # 2. Symptoms
     if not isinstance(symptoms, list) or not symptoms:
         missing.append("Main symptoms")
     else:
@@ -94,13 +94,14 @@ def check_missing_information(patient, symptoms, vital_signs):
         ):
             missing.append("Symptom duration")
 
-    # 3. Validate vital signs
+    # 3. Vital signs
     if not isinstance(vital_signs, dict):
         vital_signs = {}
 
     required_vitals = {
         "temperature": "Temperature",
         "heart_rate": "Heart rate",
+        "respiratory_rate": "Respiratory rate",
         "systolic_bp": "Blood pressure",
         "diastolic_bp": "Blood pressure",
         "oxygen_saturation": "Oxygen saturation"
@@ -111,7 +112,7 @@ def check_missing_information(patient, symptoms, vital_signs):
             if label not in missing:
                 missing.append(label)
 
-    # 4. Prepare result
+    # 4. Result
     is_complete = len(missing) == 0
 
     return {

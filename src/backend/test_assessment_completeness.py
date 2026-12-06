@@ -15,7 +15,7 @@ PASSWORD = getpass("Nurse password: ")
 
 PATIENT_ID = "2141d6f3-7b17-465f-9eca-de826e5c4846"
 
-VISIT_ID = "9516e740-7be2-45e1-9b88-013e52bbfc64"
+VISIT_ID = "eadc2fdb-eb06-4ec3-b351-37a4b7fae4ec"
 
 # Connect to Supabase
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)

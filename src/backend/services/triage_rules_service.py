@@ -2,13 +2,7 @@
 from datetime import datetime, timezone
 
 from services.explanation_service import generate_assessment_explanation
-
-
-ALLOWED_URGENCY_LEVELS = [
-    "Emergency",
-    "Urgent",
-    "Routine"
-]
+from services.missing_info_service import check_missing_information
 
 
 def validate_assessment_input(patient, symptoms, vital_signs):
@@ -23,34 +17,33 @@ def validate_assessment_input(patient, symptoms, vital_signs):
     if not isinstance(vital_signs, dict):
         errors.append("Vital signs must be an object.")
 
+    if isinstance(symptoms, list):
+        for index, symptom in enumerate(symptoms):
+            if not isinstance(symptom, dict):
+                errors.append(
+                    f"Symptom at position {index} must be an object."
+                )
+            elif (
+                not isinstance(symptom.get("symptom_name"), str)
+                or not symptom["symptom_name"].strip()
+            ):
+                errors.append(
+                    f"Symptom at position {index} requires a valid symptom name."
+                )
+
     return {
         "is_valid": len(errors) == 0,
         "validation_errors": errors
     }
 
 
-def detect_missing_information(patient, symptoms, vital_signs):
-    missing = []
-
-    if patient.get("age") is None and not patient.get("date_of_birth"):
-        missing.append("Age")
-
-    if not patient.get("gender"):
-        missing.append("Sex")
-
-    if symptoms and not any(
-        isinstance(item, dict) and item.get("duration")
-        for item in symptoms
-    ):
-        missing.append("Symptom duration")
-
-    if not vital_signs:
-        missing.append("Vital signs not provided")
-
-    return missing
-
-
 def evaluate_triage_assessment(patient, symptoms, vital_signs):
+    """
+    Validate assessment information and identify missing fields.
+
+    This service does not perform clinical diagnosis,
+    urgency classification or red-flag prediction.
+    """
 
     validation = validate_assessment_input(
         patient,
@@ -62,6 +55,9 @@ def evaluate_triage_assessment(patient, symptoms, vital_signs):
     safe_symptoms = symptoms if isinstance(symptoms, list) else []
     safe_vitals = vital_signs if isinstance(vital_signs, dict) else {}
 
+    evaluated_at = datetime.now(timezone.utc).isoformat()
+
+    # Stop processing structurally invalid input.
     if not validation["is_valid"]:
 
         missing_information = validation["validation_errors"]
@@ -82,16 +78,18 @@ def evaluate_triage_assessment(patient, symptoms, vital_signs):
             "red_flags": [],
             "missing_information": missing_information,
             "explanation": explanation,
-            "evaluated_at": datetime.now(timezone.utc).isoformat()
+            "evaluated_at": evaluated_at
         }
 
-    missing_information = detect_missing_information(
+    # Use the same completeness rules as the clinical
+    # assessment-completeness API.
+    completeness = check_missing_information(
         safe_patient,
         safe_symptoms,
         safe_vitals
     )
 
-    is_complete = len(missing_information) == 0
+    missing_information = completeness["missing_information"]
 
     explanation = generate_assessment_explanation(
         safe_patient,
@@ -103,11 +101,11 @@ def evaluate_triage_assessment(patient, symptoms, vital_signs):
 
     return {
         "evaluation_status": "awaiting_clinical_rules",
-        "is_complete": is_complete,
+        "is_complete": completeness["is_complete"],
         "urgency_level": None,
         "possible_conditions": [],
         "red_flags": [],
         "missing_information": missing_information,
         "explanation": explanation,
-        "evaluated_at": datetime.now(timezone.utc).isoformat()
+        "evaluated_at": evaluated_at
     }
