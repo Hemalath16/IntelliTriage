@@ -16,7 +16,8 @@ vital_signs = {
     "respiratory_rate": 18,
     "systolic_bp": 120,
     "diastolic_bp": 80,
-    "oxygen_saturation": 98
+    "oxygen_saturation": 98,
+    "avpu": "A",
 }
 
 print("\nINTELLITRIAGE ENGINE TEST")

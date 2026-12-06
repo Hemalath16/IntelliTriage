@@ -66,9 +66,13 @@ def check_missing_information(patient, symptoms, vital_signs):
         missing.append("Age")
     else:
         try:
-            age_value = int(age)
+            age_value = float(age)
 
-            if age_value < 0 or age_value > 120:
+            if (
+                not age_value.is_integer()
+                or age_value < 12
+                or age_value > 120
+            ):
                 missing.append("Age")
         except (ValueError, TypeError):
             missing.append("Age")
@@ -99,12 +103,14 @@ def check_missing_information(patient, symptoms, vital_signs):
         vital_signs = {}
 
     required_vitals = {
-        "temperature": "Temperature",
-        "heart_rate": "Heart rate",
-        "systolic_bp": "Blood pressure",
-        "diastolic_bp": "Blood pressure",
-        "oxygen_saturation": "Oxygen saturation"
-    }
+    "temperature": "Temperature",
+    "heart_rate": "Heart rate",
+    "respiratory_rate": "Respiratory rate",
+    "systolic_bp": "Blood pressure",
+    "diastolic_bp": "Blood pressure",
+    "oxygen_saturation": "Oxygen saturation",
+    "avpu": "AVPU"
+}
 
     for field, label in required_vitals.items():
         if is_missing(vital_signs.get(field)):

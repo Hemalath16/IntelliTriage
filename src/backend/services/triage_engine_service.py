@@ -1,5 +1,6 @@
 
 from datetime import datetime, timezone
+from services.adult_iitt_input_service import validate_adult_iitt_input
 
 from services.triage_rules_service import evaluate_triage_assessment
 
@@ -94,6 +95,7 @@ def validate_engine_output(result):
     }
 
 
+
 def run_triage_engine(patient, symptoms, vital_signs):
     validation = validate_engine_input(
         patient,
@@ -112,6 +114,29 @@ def run_triage_engine(patient, symptoms, vital_signs):
             "explanation": {
                 "summary": "Assessment information is incomplete or invalid.",
                 "clinical_rule_explanation": "Clinical engine was not executed."
+            },
+            "evaluated_at": datetime.now(timezone.utc).isoformat()
+        }
+
+    adult_validation = validate_adult_iitt_input(
+        patient,
+        symptoms,
+        vital_signs
+    )
+
+    if not adult_validation["is_valid"]:
+        return {
+            "evaluation_status": "incomplete",
+            "is_complete": False,
+            "urgency_level": None,
+            "possible_conditions": [],
+            "red_flags": [],
+            "missing_information": adult_validation["missing_information"],
+            "explanation": {
+                "summary": "Adult IITT assessment information is incomplete or invalid.",
+                "clinical_rule_explanation": (
+                    "Input validation failed. Clinical classification was not performed."
+                )
             },
             "evaluated_at": datetime.now(timezone.utc).isoformat()
         }
