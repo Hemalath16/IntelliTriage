@@ -16,10 +16,13 @@ def run_what_if_simulation():
     if error:
         return jsonify({"error": error}), 401
 
+    # Validate request body
     data = request.get_json(silent=True)
 
-    if not data:
-        return jsonify({"error": "Simulation data is required"}), 400
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "Simulation data must be a JSON object"
+        }), 400
 
     original_symptoms = data.get("original_symptoms", [])
     original_vitals = data.get("original_vitals", {})
@@ -38,10 +41,22 @@ def run_what_if_simulation():
     if not isinstance(modified_vitals, dict):
         return jsonify({"error": "Modified vital signs must be an object"}), 400
 
-    try:
-        auth_header = request.headers.get("Authorization")
-        token = auth_header.split(" ", 1)[1]
+    # Validate authentication token
+    auth_header = request.headers.get("Authorization")
 
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return jsonify({
+            "error": "Authentication token is required"
+        }), 401
+
+    token = auth_header.split(" ", 1)[1].strip()
+
+    if not token:
+        return jsonify({
+            "error": "Authentication token is required"
+        }), 401
+
+    try:
         client = get_authenticated_client(token)
 
         role_result = (
@@ -51,6 +66,9 @@ def run_what_if_simulation():
             .single()
             .execute()
         )
+
+        if not role_result.data:
+            return jsonify({"error": "User role not found"}), 403
 
         if role_result.data["role"] not in ["nurse", "doctor"]:
             return jsonify({

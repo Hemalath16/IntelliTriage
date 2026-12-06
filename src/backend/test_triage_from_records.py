@@ -31,7 +31,7 @@ except Exception as error:
 
 payload = {
     "patient_id": "2141d6f3-7b17-465f-9eca-de826e5c4846",
-    "visit_id": "9516e740-7be2-45e1-9b88-013e52bbfc64"
+    "visit_id": "eadc2fdb-eb06-4ec3-b351-37a4b7fae4ec"
 }
 
 try:
