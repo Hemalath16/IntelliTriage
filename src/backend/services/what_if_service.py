@@ -19,21 +19,68 @@ def validate_what_if_input(
     if not isinstance(modified_vitals, dict):
         errors.append("Modified vital signs must be an object.")
 
+    # Support both symptom strings and symptom objects
+    for label, symptoms in [
+        ("Original", original_symptoms),
+        ("Modified", modified_symptoms)
+    ]:
+        if isinstance(symptoms, list):
+            for item in symptoms:
+                if isinstance(item, str):
+                    if not item.strip():
+                        errors.append(
+                            f"{label} symptoms contain an empty symptom."
+                        )
+                elif isinstance(item, dict):
+                    name = item.get("symptom_name")
+
+                    if not isinstance(name, str) or not name.strip():
+                        errors.append(
+                            f"{label} symptom objects require symptom_name."
+                        )
+                else:
+                    errors.append(
+                        f"{label} symptoms must contain strings or symptom objects."
+                    )
+
     return {
         "is_valid": len(errors) == 0,
         "validation_errors": errors
     }
 
 
+def get_symptom_name(item):
+    """Extract symptom name from either supported input format."""
+
+    if isinstance(item, str):
+        return item.strip()
+
+    if isinstance(item, dict):
+        name = item.get("symptom_name")
+
+        if isinstance(name, str):
+            return name.strip()
+
+    return ""
+
+
 def normalize_symptoms(symptoms):
-    return {
-        item.strip().lower()
-        for item in symptoms
-        if isinstance(item, str) and item.strip()
-    }
+    """Create a case-insensitive symptom lookup."""
+
+    normalized = {}
+
+    for item in symptoms:
+        name = get_symptom_name(item)
+
+        if name:
+            normalized[name.casefold()] = name
+
+    return normalized
 
 
 def compare_vital_signs(original_vitals, modified_vitals):
+    """Identify changes between original and modified vital signs."""
+
     changes = []
 
     all_fields = set(original_vitals) | set(modified_vitals)
@@ -58,6 +105,8 @@ def simulate_assessment(
     modified_symptoms,
     modified_vitals
 ):
+    """Compare two assessment scenarios without predicting urgency."""
+
     validation = validate_what_if_input(
         original_symptoms,
         original_vitals,
@@ -76,8 +125,15 @@ def simulate_assessment(
     original_set = normalize_symptoms(original_symptoms)
     modified_set = normalize_symptoms(modified_symptoms)
 
-    added_symptoms = sorted(modified_set - original_set)
-    removed_symptoms = sorted(original_set - modified_set)
+    added_symptoms = sorted(
+        modified_set[key]
+        for key in modified_set.keys() - original_set.keys()
+    )
+
+    removed_symptoms = sorted(
+        original_set[key]
+        for key in original_set.keys() - modified_set.keys()
+    )
 
     vital_changes = compare_vital_signs(
         original_vitals,

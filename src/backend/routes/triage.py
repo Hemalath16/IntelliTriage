@@ -501,8 +501,10 @@ def get_doctor_feedback_history(assessment_id):
         if not client:
             return jsonify({"error": "Authentication token is required"}), 401
 
-        if role not in ALLOWED_ROLES:
-            return jsonify({"error": "Clinical staff access required"}), 403
+        if role != "doctor":
+            return jsonify({
+                "error": "Only doctors can access feedback history"
+            }), 403
 
         result = (
             client.table("doctor_feedback_history")
