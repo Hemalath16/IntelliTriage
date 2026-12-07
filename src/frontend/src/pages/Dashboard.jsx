@@ -20,12 +20,25 @@ import {
 
 import "./Dashboard.css";
 
-function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
+function Dashboard({ role = "Receptionist", staffName = "Staff Member" }) {
   const [activePage, setActivePage] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const navigate = useNavigate();
 
+  // Normalize backend role values.
+  const normalizedRole = String(role).toLowerCase();
+
+  const roleNames = {
+    admin: "Admin",
+    doctor: "Doctor",
+    nurse: "Nurse",
+    receptionist: "Receptionist"
+  };
+
+  const currentRole = roleNames[normalizedRole] || "Receptionist";
+
+  // Role-specific sidebar menus.
   const roleMenus = {
     Admin: [
       { name: "Overview", icon: LayoutDashboard },
@@ -61,113 +74,172 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
     ]
   };
 
-  const menuItems = roleMenus[role] || roleMenus.Receptionist;
+  const menuItems = roleMenus[currentRole];
 
-  const dashboardCards =
-    role === "Admin"
-      ? [
-          {
-            title: "Staff Management",
-            description: "Manage staff accounts and staff information",
-            icon: Users,
-            action: "/staff-management"
-          },
-          {
-            title: "Registered Patients",
-            description: "View and manage registered patient records",
-            icon: ClipboardList,
-            action: "/registered-patients"
-          },
-          {
-            title: "Role Management",
-            description: "Manage staff roles and access permissions",
-            icon: Settings
-          },
-          {
-            title: "System Activity",
-            description: "Review recent system activities",
-            icon: Activity
-          }
-        ]
-      : role === "Nurse" || role === "Doctor"
-      ? [
-          {
-            title: "Symptom Assessment",
-            description: "Record patient symptoms and clinical information",
-            icon: Stethoscope,
-            action: "/symptom-assessment"
-          },
-          {
-            title: "Assessment History",
-            description: "View previously recorded patient assessments",
-            icon: ClipboardList,
-            action: "/assessment-history"
-          },
-          {
-            title: "Patient Records",
-            description: "Access registered patient information",
-            icon: Users,
-            action: "/registered-patients"
-          },
-          ...(role === "Doctor"
-            ? [
-                {
-                  title: "AI Triage Results",
-                  description: "Review saved assessments awaiting clinical review",
-                  icon: BrainCircuit,
-                  action: "/ai-triage-results"
-                }
-              ]
-            : [])
-        ]
-      : [];
+  // Role-specific dashboard cards.
+  const dashboardCards = {
+    Admin: [
+      {
+        title: "Staff Management",
+        description: "Manage staff accounts and staff information",
+        icon: Users,
+        action: "/staff-management"
+      },
+      {
+        title: "Registered Patients",
+        description: "View registered patient records",
+        icon: ClipboardList,
+        action: "/registered-patients"
+      },
+      {
+        title: "Manage Roles",
+        description: "Manage staff roles and access permissions",
+        icon: Settings,
+        page: "Manage Roles"
+      },
+      {
+        title: "System Activity",
+        description: "Review system activities",
+        icon: Activity,
+        page: "Activity"
+      }
+    ],
 
-  // Sidebar navigation
+    Receptionist: [
+      {
+        title: "Registered Patients",
+        description: "View registered patient information",
+        icon: Users,
+        action: "/registered-patients"
+      },
+      {
+        title: "Register Patient",
+        description: "Open the patient registration page",
+        icon: UserPlus,
+        action: "/patient-registration"
+      }
+    ],
+
+    Nurse: [
+      {
+        title: "Patient Records",
+        description: "Access registered patient information",
+        icon: Users,
+        action: "/registered-patients"
+      },
+      {
+        title: "Symptom Assessment",
+        description: "Record patient symptoms and clinical information",
+        icon: Stethoscope,
+        action: "/symptom-assessment"
+      },
+      {
+        title: "Assessment History",
+        description: "View previously recorded assessments",
+        icon: ClipboardList,
+        action: "/assessment-history"
+      },
+      {
+        title: "Vital Signs",
+        description: "Access the patient vital signs workspace",
+        icon: Activity,
+        action: "/vital-signs"
+      },
+      {
+        title: "Medical History",
+        description: "Access patient medical history",
+        icon: ClipboardList,
+        action: "/medical-history"
+      }
+    ],
+
+    Doctor: [
+      {
+        title: "Patient Records",
+        description: "Access registered patient information",
+        icon: Users,
+        action: "/registered-patients"
+      },
+      {
+        title: "Symptom Assessment",
+        description: "Review patient symptoms and clinical information",
+        icon: Stethoscope,
+        action: "/symptom-assessment"
+      },
+      {
+        title: "Assessment History",
+        description: "View previously recorded assessments",
+        icon: ClipboardList,
+        action: "/assessment-history"
+      },
+      {
+        title: "AI Triage Results",
+        description: "Review saved assessments and triage results",
+        icon: BrainCircuit,
+        action: "/ai-triage-results"
+      },
+      {
+        title: "Clinical Approval",
+        description: "Access the clinical approval workspace",
+        icon: ClipboardList,
+        page: "Clinical Approval"
+      }
+    ]
+  };
+
+  const cards = dashboardCards[currentRole];
+
+  // Sidebar navigation.
   const handleMenuClick = (pageName) => {
     setActivePage(pageName);
     setSidebarOpen(false);
 
-    if (pageName === "Staff Management") {
-      navigate("/staff-management");
-    }
+    const routes = {
+      "Staff Management": "/staff-management",
+      "Registered Patients": "/registered-patients",
+      "Patients": "/registered-patients",
+      "Register Patient": "/patient-registration",
+      "Symptom Assessment": "/symptom-assessment",
+      "Assessment History": "/assessment-history",
+      "AI Triage Results": "/ai-triage-results",
+      "Vital Signs": "/vital-signs",
+      "Medical History": "/medical-history"
+    };
 
-    if (
-      pageName === "Registered Patients" ||
-      pageName === "Patients"
-    ) {
-      navigate("/registered-patients");
-    }
-
-    if (pageName === "Register Patient") {
-      navigate("/patient-registration");
-    }
-
-    if (pageName === "Symptom Assessment") {
-      navigate("/symptom-assessment");
-    }
-
-    if (pageName === "Assessment History") {
-      navigate("/assessment-history");
-    }
-
-    if (pageName === "AI Triage Results") {
-      navigate("/ai-triage-results");
+    if (routes[pageName]) {
+      navigate(routes[pageName]);
     }
   };
 
-  // Dashboard card navigation
+  // Dashboard card navigation.
   const handleCardClick = (card) => {
     if (card.action) {
       navigate(card.action);
+    } else if (card.page) {
+      setActivePage(card.page);
     }
   };
 
-  // Keyboard accessibility
+  // Keyboard accessibility for dashboard cards.
   const handleCardKeyDown = (event, card) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       handleCardClick(card);
     }
+  };
+
+  const welcomeMessages = {
+    Admin:
+      "Manage staff accounts, oversee system activities and maintain the IntelliTriage workspace administration.",
+
+    Receptionist:
+      "Manage patient registration and access registered patient information.",
+
+    Nurse:
+      "Manage patient information, record clinical details and access nursing activities.",
+
+    Doctor:
+      "Review patient information, assessments and AI triage results in your clinical workspace."
   };
 
   return (
@@ -193,11 +265,11 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
 
           <div>
             <h4>{staffName}</h4>
-            <p>{role}</p>
+            <p>{currentRole}</p>
           </div>
         </div>
 
-        {/* NAVIGATION MENU */}
+        {/* ROLE-SPECIFIC NAVIGATION */}
         <nav className="dashboard-menu">
           {menuItems.map((item) => {
             const Icon = item.icon;
@@ -233,6 +305,7 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
 
         {/* HEADER */}
         <header className="dashboard-header">
+
           <button
             className="sidebar-toggle"
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -252,6 +325,7 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
           >
             <Bell size={21} />
           </button>
+
         </header>
 
         {/* DASHBOARD CONTENT */}
@@ -261,24 +335,21 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
           <div className="dashboard-welcome">
             <div>
               <h1>
-                {role === "Admin"
+                {currentRole === "Admin"
                   ? `Welcome back, Administrator ${staffName}!`
                   : `Welcome back, ${staffName}!`}
               </h1>
 
-              <p>
-                {role === "Admin"
-                  ? "Manage staff accounts, oversee system activities and maintain IntelliTriage workspace administration."
-                  : "Your clinical workspace is ready. Manage your activities from here."}
-              </p>
+              <p>{welcomeMessages[currentRole]}</p>
             </div>
           </div>
 
-          {/* DASHBOARD CARDS */}
+          {/* ROLE-SPECIFIC DASHBOARD CARDS */}
           <div className="dashboard-stats">
-            {dashboardCards.map((card) => {
+
+            {cards.map((card) => {
               const Icon = card.icon;
-              const isClickable = Boolean(card.action);
+              const isClickable = Boolean(card.action || card.page);
 
               return (
                 <div
@@ -304,6 +375,7 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
                       : undefined
                   }
                 >
+
                   <div className="stat-icon">
                     <Icon />
                   </div>
@@ -314,22 +386,15 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
 
                   {isClickable && (
                     <span className="card-link">
-                      {card.title === "Staff Management"
-                        ? "Manage Staff"
-                        : card.title === "Symptom Assessment"
-                        ? "Start Assessment"
-                        : card.title === "Assessment History"
-                        ? "View Assessments"
-                        : card.title === "AI Triage Results"
-                        ? "Review Results"
-                        : "View Patients"}
-
+                      {card.action ? "Open Section" : "View Section"}
                       <ArrowRight size={16} />
                     </span>
                   )}
+
                 </div>
               );
             })}
+
           </div>
 
           {/* INFORMATION SECTION */}
@@ -337,8 +402,9 @@ function Dashboard({ role = "Admin", staffName = "Staff Member" }) {
             <h2>{activePage}</h2>
 
             <p>
-              This section will be developed according to your
-              assigned staff role and approved project requirements.
+              {activePage === "Overview"
+                ? `This is the ${currentRole} dashboard. Available options are displayed according to your assigned staff role.`
+                : `${activePage} workspace. This section will be connected to the corresponding module during project integration.`}
             </p>
           </div>
 

@@ -18,23 +18,21 @@ import {
 
 import "./PatientRegistration.css";
 
-const STORAGE_KEY = "intellitriage_patients";
-
 const initialForm = {
-  patient_name: "",
-  phone: "",
-  gender: "",
+  first_name: "",
+  last_name: "",
   date_of_birth: "",
-  blood_group: "",
+  gender: "",
+  phone: "",
+  email: "",
   address: "",
-  medical_history: "",
 };
 
 function calculateAge(dateOfBirth) {
   if (!dateOfBirth) return "";
 
-  const today = new Date();
   const birthDate = new Date(dateOfBirth);
+  const today = new Date();
 
   if (Number.isNaN(birthDate.getTime()) || birthDate > today) {
     return "";
@@ -54,18 +52,11 @@ function calculateAge(dateOfBirth) {
   return age;
 }
 
-function generateDemoPatientId() {
-  const year = new Date().getFullYear();
-  const randomNumber = Math.floor(1000 + Math.random() * 9000);
-
-  return `ITR-${year}-${randomNumber}`;
-}
-
 function PatientRegistration() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState(initialForm);
-  const [registeredPatient, setRegisteredPatient] = useState(null);
+  const [previewPatient, setPreviewPatient] = useState(null);
   const [error, setError] = useState("");
 
   const age = calculateAge(form.date_of_birth);
@@ -79,20 +70,20 @@ function PatientRegistration() {
     }));
 
     setError("");
-    setRegisteredPatient(null);
+    setPreviewPatient(null);
   };
 
   const handleReset = () => {
     setForm(initialForm);
-    setRegisteredPatient(null);
+    setPreviewPatient(null);
     setError("");
   };
 
   const handleSubmit = (event) => {
     event.preventDefault();
 
-    if (!form.patient_name.trim()) {
-      setError("Please enter the patient's full name.");
+    if (!form.first_name.trim() || !form.last_name.trim()) {
+      setError("Please enter the patient's first name and last name.");
       return;
     }
 
@@ -111,52 +102,29 @@ function PatientRegistration() {
       return;
     }
 
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
     if (!form.address.trim()) {
       setError("Please enter the patient's address.");
       return;
     }
 
-    const patient = {
+    // Frontend preview only. No database registration takes place here.
+    const patientPreview = {
       ...form,
-      patient_name: form.patient_name.trim(),
+      first_name: form.first_name.trim(),
+      last_name: form.last_name.trim(),
+      email: form.email.trim(),
       address: form.address.trim(),
-      medical_history: form.medical_history.trim(),
       age,
-      patient_id: generateDemoPatientId(),
-      registration_date: new Date().toLocaleDateString(),
+      preview_date: new Date().toLocaleDateString(),
     };
 
-    try {
-      // Read previously registered patients
-      const savedPatients = localStorage.getItem(STORAGE_KEY);
-      const existingPatients = savedPatients
-        ? JSON.parse(savedPatients)
-        : [];
-
-      if (!Array.isArray(existingPatients)) {
-        throw new Error("Invalid patient storage data.");
-      }
-
-      // Add the new patient to the existing records
-      const updatedPatients = [
-        ...existingPatients,
-        patient,
-      ];
-
-      // Save all patient records
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(updatedPatients)
-      );
-
-      setRegisteredPatient(patient);
-      setError("");
-    } catch (storageError) {
-      console.error("Patient storage error:", storageError);
-      setError(
-        "Unable to save patient details. Please check your browser storage and try again."
-      );
-    }
+    setPreviewPatient(patientPreview);
+    setError("");
   };
 
   const handlePrint = () => {
@@ -181,6 +149,7 @@ function PatientRegistration() {
         </div>
 
         <div className="patient-sidebar-content">
+
           <div className="sidebar-heading">
             <span className="sidebar-small-title">
               PATIENT MANAGEMENT
@@ -193,8 +162,8 @@ function PatientRegistration() {
             </h1>
 
             <p>
-              Create a patient profile to begin their healthcare journey
-              with IntelliTriage.
+              Enter patient details to prepare a new patient registration
+              record.
             </p>
           </div>
 
@@ -217,8 +186,8 @@ function PatientRegistration() {
               </div>
 
               <div>
-                <h4>Health Information</h4>
-                <p>Blood group and medical history</p>
+                <h4>Patient Information</h4>
+                <p>Contact and address details</p>
               </div>
             </div>
 
@@ -229,7 +198,7 @@ function PatientRegistration() {
 
               <div>
                 <h4>Patient Identification</h4>
-                <p>Automatic patient ID generation</p>
+                <p>Backend-assigned Patient Code</p>
               </div>
             </div>
 
@@ -239,8 +208,8 @@ function PatientRegistration() {
               </div>
 
               <div>
-                <h4>Registration Complete</h4>
-                <p>Review and print registration slip</p>
+                <h4>Registration Review</h4>
+                <p>Review and print details</p>
               </div>
             </div>
 
@@ -262,6 +231,7 @@ function PatientRegistration() {
       <main className="patient-main">
 
         <header className="patient-topbar">
+
           <button
             type="button"
             className="patient-back-button"
@@ -275,11 +245,13 @@ function PatientRegistration() {
             <span className="status-dot"></span>
             Registration Portal
           </div>
+
         </header>
 
         <div className="patient-content">
 
           <div className="patient-page-heading">
+
             <div>
               <span className="patient-eyebrow">
                 PATIENT MANAGEMENT
@@ -288,35 +260,40 @@ function PatientRegistration() {
               <h2>Register New Patient</h2>
 
               <p>
-                Enter the patient's information to create a new patient
-                registration record.
+                Enter the patient's details using the approved patient
+                registration fields.
               </p>
             </div>
 
             <div className="patient-heading-icon">
               <Users size={28} />
             </div>
+
           </div>
 
-          {/* AUTOMATIC PATIENT ID INFORMATION */}
+          {/* PATIENT CODE INFORMATION */}
           <div className="patient-id-notice">
+
             <div className="patient-id-icon">
               <IdCard size={23} />
             </div>
 
             <div>
-              <strong>Automatic Patient ID Generation</strong>
+              <strong>Patient Code Assignment</strong>
               <p>
-                A demo patient ID will be generated when the registration
-                form is submitted.
+                The Patient Code will be assigned by the backend during
+                integration. It must not be generated manually in the
+                frontend.
               </p>
             </div>
+
           </div>
 
           {/* REGISTRATION FORM */}
           <form className="patient-form" onSubmit={handleSubmit}>
 
             <div className="patient-section-heading">
+
               <div className="section-heading-icon">
                 <UserRound size={19} />
               </div>
@@ -325,21 +302,38 @@ function PatientRegistration() {
                 <h3>Personal Information</h3>
                 <p>Enter the patient's basic details</p>
               </div>
+
             </div>
 
             <div className="patient-form-grid">
 
-              <div className="patient-field full-width">
-                <label htmlFor="patient_name">
-                  Patient Full Name <span>*</span>
+              <div className="patient-field">
+                <label htmlFor="first_name">
+                  First Name <span>*</span>
                 </label>
 
                 <input
-                  id="patient_name"
+                  id="first_name"
                   type="text"
-                  name="patient_name"
-                  placeholder="Enter patient's full name"
-                  value={form.patient_name}
+                  name="first_name"
+                  placeholder="Enter first name"
+                  value={form.first_name}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+
+              <div className="patient-field">
+                <label htmlFor="last_name">
+                  Last Name <span>*</span>
+                </label>
+
+                <input
+                  id="last_name"
+                  type="text"
+                  name="last_name"
+                  placeholder="Enter last name"
+                  value={form.last_name}
                   onChange={handleChange}
                   required
                 />
@@ -360,6 +354,21 @@ function PatientRegistration() {
                   maxLength={10}
                   inputMode="numeric"
                   required
+                />
+              </div>
+
+              <div className="patient-field">
+                <label htmlFor="email">
+                  Email Address
+                </label>
+
+                <input
+                  id="email"
+                  type="email"
+                  name="email"
+                  placeholder="Enter email address"
+                  value={form.email}
+                  onChange={handleChange}
                 />
               </div>
 
@@ -417,28 +426,6 @@ function PatientRegistration() {
                 </div>
               </div>
 
-              <div className="patient-field">
-                <label htmlFor="blood_group">Blood Group</label>
-
-                <select
-                  id="blood_group"
-                  name="blood_group"
-                  value={form.blood_group}
-                  onChange={handleChange}
-                >
-                  <option value="">Select blood group</option>
-                  <option value="A+">A+</option>
-                  <option value="A-">A-</option>
-                  <option value="B+">B+</option>
-                  <option value="B-">B-</option>
-                  <option value="AB+">AB+</option>
-                  <option value="AB-">AB-</option>
-                  <option value="O+">O+</option>
-                  <option value="O-">O-</option>
-                  <option value="Unknown">Unknown</option>
-                </select>
-              </div>
-
               <div className="patient-field full-width">
                 <label htmlFor="address">
                   Residential Address <span>*</span>
@@ -457,39 +444,6 @@ function PatientRegistration() {
 
             </div>
 
-            {/* MEDICAL HISTORY */}
-            <div className="patient-section-heading medical-heading">
-              <div className="section-heading-icon medical-icon">
-                <HeartPulse size={19} />
-              </div>
-
-              <div>
-                <h3>Medical History</h3>
-                <p>Optional health information</p>
-              </div>
-
-              <span className="optional-tag">OPTIONAL</span>
-            </div>
-
-            <div className="patient-field full-width">
-              <label htmlFor="medical_history">
-                Previous Medical Conditions
-              </label>
-
-              <textarea
-                id="medical_history"
-                name="medical_history"
-                placeholder="Enter any known medical conditions, allergies, previous surgeries, or other relevant history..."
-                value={form.medical_history}
-                onChange={handleChange}
-                rows={4}
-              />
-
-              <small className="field-hint">
-                This field is optional. It can be left blank for new patients.
-              </small>
-            </div>
-
             {error && (
               <div className="patient-error-message">
                 {error}
@@ -497,11 +451,13 @@ function PatientRegistration() {
             )}
 
             <div className="patient-form-footer">
+
               <p>
                 <span>*</span> Required fields
               </p>
 
               <div className="patient-form-actions">
+
                 <button
                   type="button"
                   className="patient-reset-button"
@@ -516,24 +472,28 @@ function PatientRegistration() {
                   className="patient-submit-button"
                 >
                   <CheckCircle2 size={18} />
-                  Register Patient
+                  Review Patient Details
                 </button>
+
               </div>
+
             </div>
 
           </form>
 
-          {/* REGISTRATION SUCCESS AND PRINT SLIP */}
-          {registeredPatient && (
+          {/* FRONTEND PREVIEW */}
+          {previewPatient && (
+
             <div className="patient-success-area">
 
               <div className="patient-success-message">
                 <CheckCircle2 size={23} />
 
                 <div>
-                  <strong>Patient Registered Successfully!</strong>
+                  <strong>Patient Details Validated Successfully!</strong>
                   <p>
-                    Patient details have been saved in browser storage.
+                    This is a frontend preview only. Actual registration
+                    will take place after backend integration.
                   </p>
                 </div>
               </div>
@@ -541,77 +501,81 @@ function PatientRegistration() {
               <div className="patient-print-card">
 
                 <div className="print-card-header">
+
                   <div className="print-brand-icon">
                     <Activity size={25} />
                   </div>
 
                   <div>
                     <h3>IntelliTriage</h3>
-                    <p>Patient Registration Slip</p>
+                    <p>Patient Registration Preview</p>
                   </div>
 
-                  <span className="print-slip-label">REGISTRATION</span>
+                  <span className="print-slip-label">
+                    PREVIEW
+                  </span>
+
                 </div>
 
                 <div className="print-patient-id">
-                  <span>PATIENT ID</span>
-                  <strong>{registeredPatient.patient_id}</strong>
+                  <span>PATIENT CODE</span>
+                  <strong>To be assigned by backend</strong>
                 </div>
 
                 <div className="print-details-grid">
+
                   <div>
-                    <span>Patient Name</span>
-                    <strong>{registeredPatient.patient_name}</strong>
+                    <span>First Name</span>
+                    <strong>{previewPatient.first_name}</strong>
+                  </div>
+
+                  <div>
+                    <span>Last Name</span>
+                    <strong>{previewPatient.last_name}</strong>
                   </div>
 
                   <div>
                     <span>Phone Number</span>
-                    <strong>{registeredPatient.phone}</strong>
+                    <strong>{previewPatient.phone}</strong>
+                  </div>
+
+                  <div>
+                    <span>Email Address</span>
+                    <strong>
+                      {previewPatient.email || "Not provided"}
+                    </strong>
                   </div>
 
                   <div>
                     <span>Gender</span>
-                    <strong>{registeredPatient.gender}</strong>
+                    <strong>{previewPatient.gender}</strong>
                   </div>
 
                   <div>
                     <span>Date of Birth</span>
-                    <strong>{registeredPatient.date_of_birth}</strong>
+                    <strong>{previewPatient.date_of_birth}</strong>
                   </div>
 
                   <div>
                     <span>Age</span>
-                    <strong>{registeredPatient.age} years</strong>
-                  </div>
-
-                  <div>
-                    <span>Blood Group</span>
-                    <strong>
-                      {registeredPatient.blood_group || "Not provided"}
-                    </strong>
+                    <strong>{previewPatient.age} years</strong>
                   </div>
 
                   <div className="print-full-width">
                     <span>Address</span>
-                    <strong>{registeredPatient.address}</strong>
-                  </div>
-
-                  <div className="print-full-width">
-                    <span>Medical History</span>
-                    <strong>
-                      {registeredPatient.medical_history || "Not provided"}
-                    </strong>
+                    <strong>{previewPatient.address}</strong>
                   </div>
 
                   <div>
-                    <span>Registration Date</span>
-                    <strong>{registeredPatient.registration_date}</strong>
+                    <span>Preview Date</span>
+                    <strong>{previewPatient.preview_date}</strong>
                   </div>
+
                 </div>
 
                 <div className="print-card-footer">
                   <span>IntelliTriage Clinical Care System</span>
-                  <span>Patient Registration Copy</span>
+                  <span>Not an official registration slip</span>
                 </div>
 
               </div>
@@ -622,10 +586,11 @@ function PatientRegistration() {
                 onClick={handlePrint}
               >
                 <Printer size={18} />
-                Print Registration Slip
+                Print Preview
               </button>
 
             </div>
+
           )}
 
         </div>

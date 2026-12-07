@@ -1,5 +1,7 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import {
   Activity,
   ArrowLeft,
@@ -7,46 +9,28 @@ import {
   ClipboardList,
   Stethoscope,
   AlertCircle,
+  CalendarDays,
+  FileText,
   Search,
 } from "lucide-react";
 
 import "./SymptomAssessment.css";
 
-const PATIENT_STORAGE_KEY = "intellitriage_patients";
-const ASSESSMENT_STORAGE_KEY = "intellitriage_assessments";
-
-function generateAssessmentId(existingAssessments) {
-  const year = new Date().getFullYear();
-  let assessmentId;
-
-  do {
-    const randomNumber = Math.floor(100000 + Math.random() * 900000);
-    assessmentId = `ITA-${year}-${randomNumber}`;
-  } while (
-    existingAssessments.some(
-      (item) => item.assessment_id === assessmentId
-    )
-  );
-
-  return assessmentId;
-}
+const initialFormData = {
+  patient_code: "",
+  chief_complaint: "",
+  symptom_name: "",
+  description: "",
+  duration: "",
+  severity: "",
+  onset_date: "",
+};
 
 function SymptomAssessment() {
-  const [formData, setFormData] = useState({
-    patientId: "",
-    patientName: "",
-    age: "",
-    gender: "",
-    chiefComplaint: "",
-    symptoms: "",
-    duration: "",
-    painLevel: "",
-    notes: "",
-  });
+  const navigate = useNavigate();
 
-  const [lookupMessage, setLookupMessage] = useState("");
-  const [saveMessage, setSaveMessage] = useState("");
-  const [savedAssessment, setSavedAssessment] = useState(null);
+  const [formData, setFormData] = useState(initialFormData);
+  const [reviewData, setReviewData] = useState(null);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -56,123 +40,27 @@ function SymptomAssessment() {
       [name]: value,
     }));
 
-    setSaveMessage("");
-    setSavedAssessment(null);
+    setReviewData(null);
   };
 
-  // Find a registered patient using Patient ID
-  const handlePatientLookup = () => {
-    const enteredId = formData.patientId.trim();
-
-    if (!enteredId) {
-      setLookupMessage("Please enter a Patient ID.");
-      return;
-    }
-
-    try {
-      const savedPatients = JSON.parse(
-        localStorage.getItem(PATIENT_STORAGE_KEY) || "[]"
-      );
-
-      if (!Array.isArray(savedPatients)) {
-        setLookupMessage("Patient records are not in a valid format.");
-        return;
-      }
-
-      const patient = savedPatients.find(
-        (item) =>
-          String(item.patient_id || "").trim().toLowerCase() ===
-          enteredId.toLowerCase()
-      );
-
-      if (!patient) {
-        setFormData((previous) => ({
-          ...previous,
-          patientName: "",
-          age: "",
-          gender: "",
-        }));
-
-        setLookupMessage(
-          "Patient not found. Please check the Patient ID."
-        );
-        return;
-      }
-
-      setFormData((previous) => ({
-        ...previous,
-        patientName: patient.patient_name || "",
-        age: String(patient.age ?? ""),
-        gender: patient.gender || "",
-      }));
-
-      setLookupMessage(
-        "Patient details found and filled successfully."
-      );
-    } catch (error) {
-      console.error("Patient lookup error:", error);
-      setLookupMessage("Unable to read patient records.");
-    }
-  };
-
-  // Save assessment details
   const handleSubmit = (event) => {
     event.preventDefault();
 
-    try {
-      const savedData = localStorage.getItem(
-        ASSESSMENT_STORAGE_KEY
-      );
+    // Frontend-only review. No database save or clinical decision.
+    setReviewData({ ...formData });
+  };
 
-      const existingAssessments = savedData
-        ? JSON.parse(savedData)
-        : [];
-
-      if (!Array.isArray(existingAssessments)) {
-        throw new Error("Invalid assessment storage data.");
-      }
-
-      const assessment = {
-        assessment_id: generateAssessmentId(existingAssessments),
-        patient_id: formData.patientId.trim(),
-        patient_name: formData.patientName.trim(),
-        age: formData.age,
-        gender: formData.gender,
-        chief_complaint: formData.chiefComplaint.trim(),
-        symptoms: formData.symptoms.trim(),
-        duration: formData.duration.trim(),
-        pain_level: formData.painLevel,
-        notes: formData.notes.trim(),
-        assessment_date: new Date().toISOString(),
-        status: "Pending Clinical Review",
-      };
-
-      const updatedAssessments = [
-        ...existingAssessments,
-        assessment,
-      ];
-
-      localStorage.setItem(
-        ASSESSMENT_STORAGE_KEY,
-        JSON.stringify(updatedAssessments)
-      );
-
-      setSavedAssessment(assessment);
-      setSaveMessage("Assessment saved successfully!");
-    } catch (error) {
-      console.error("Assessment saving error:", error);
-
-      setSaveMessage(
-        "Unable to save assessment. Please try again."
-      );
-
-      setSavedAssessment(null);
-    }
+  const handleReset = () => {
+    setFormData(initialFormData);
+    setReviewData(null);
   };
 
   return (
     <div className="symptom-page">
+
+      {/* TOP NAVIGATION */}
       <header className="symptom-topbar">
+
         <div className="symptom-brand">
           <div className="symptom-brand-icon">
             <Activity size={25} />
@@ -187,15 +75,19 @@ function SymptomAssessment() {
         <button
           type="button"
           className="symptom-back-button"
-          onClick={() => window.history.back()}
+          onClick={() => navigate("/dashboard")}
         >
           <ArrowLeft size={18} />
-          Back
+          Dashboard
         </button>
+
       </header>
 
       <main className="symptom-container">
+
+        {/* PAGE HEADING */}
         <div className="symptom-heading">
+
           <div>
             <span className="symptom-eyebrow">
               PATIENT CARE / ASSESSMENT
@@ -204,250 +96,359 @@ function SymptomAssessment() {
             <h1>Patient Symptom Assessment</h1>
 
             <p>
-              Record the patient's symptoms and relevant clinical
-              information for review by qualified medical staff.
+              Record the patient's chief complaint and reported symptoms
+              for review by qualified medical staff.
             </p>
           </div>
 
           <div className="symptom-heading-icon">
             <Stethoscope size={35} />
           </div>
+
         </div>
 
+        {/* CLINICAL NOTICE */}
         <div className="symptom-notice">
           <AlertCircle size={20} />
 
           <p>
-            This form records assessment information only. It does not
-            independently diagnose patients or determine emergency
-            severity.
+            This form records patient-reported information only.
+            It does not independently diagnose patients, calculate
+            emergency severity, or replace clinical judgement.
           </p>
         </div>
 
-        {saveMessage && (
+        {/* REVIEW MESSAGE */}
+        {reviewData && (
           <div
             role="status"
+            className="symptom-notice"
             style={{
-              background: savedAssessment ? "#e8f7f1" : "#fff0ed",
-              border: `1px solid ${
-                savedAssessment ? "#8bd3b5" : "#f0b5a9"
-              }`,
-              borderRadius: "12px",
-              padding: "16px",
-              marginBottom: "20px",
-              color: savedAssessment ? "#087653" : "#b42318",
+              background: "#eaf7f2",
+              borderColor: "#b8dfd0",
+              color: "#176b54",
             }}
           >
-            <strong>{saveMessage}</strong>
+            <ClipboardList size={20} />
 
-            {savedAssessment && (
-              <p style={{ marginTop: "8px" }}>
-                Assessment ID:{" "}
-                <strong>{savedAssessment.assessment_id}</strong>
-                <br />
-                Patient: {savedAssessment.patient_name}
-                <br />
-                Status: {savedAssessment.status}
-              </p>
-            )}
+            <p>
+              <strong>Assessment details ready for review.</strong>
+              <br />
+              This is a frontend preview only. The information has not
+              been saved to the backend or database.
+            </p>
           </div>
         )}
 
-        <form className="symptom-form" onSubmit={handleSubmit}>
+        {/* ASSESSMENT FORM */}
+        <form
+          className="symptom-form"
+          onSubmit={handleSubmit}
+        >
+
+          {/* PATIENT INFORMATION */}
           <section className="symptom-section">
+
             <div className="symptom-section-heading">
+
               <div className="symptom-section-icon">
                 <UserRound size={21} />
               </div>
 
               <div>
                 <h2>Patient Information</h2>
-                <p>Enter the patient's identification details.</p>
+                <p>
+                  Identify the registered patient before assessment.
+                </p>
               </div>
+
             </div>
 
             <div className="symptom-field">
-              <label>Patient ID *</label>
 
-              <div className="symptom-patient-search">
-                <input
-                  type="text"
-                  name="patientId"
-                  value={formData.patientId}
-                  onChange={handleChange}
-                  placeholder="Enter registered Patient ID"
-                  required
-                />
+              <label htmlFor="patient_code">
+                Patient Code *
+              </label>
 
-                <button
-                  type="button"
-                  onClick={handlePatientLookup}
-                  title="Find patient"
-                >
-                  <Search size={19} />
-                  Find Patient
-                </button>
-              </div>
+              <input
+                id="patient_code"
+                type="text"
+                name="patient_code"
+                value={formData.patient_code}
+                onChange={handleChange}
+                placeholder="Enter registered Patient Code"
+                required
+              />
 
-              {lookupMessage && (
-                <p
-                  style={{
-                    marginTop: "8px",
-                    fontSize: "13px",
-                    color: lookupMessage.includes("successfully")
-                      ? "#047D78"
-                      : "#c0392b",
-                  }}
-                >
-                  {lookupMessage}
-                </p>
-              )}
             </div>
 
-            <div className="symptom-grid">
-              <div className="symptom-field">
-                <label>Patient Name *</label>
+            <div className="symptom-notice">
+              <Search size={19} />
 
-                <input
-                  type="text"
-                  name="patientName"
-                  value={formData.patientName}
-                  onChange={handleChange}
-                  placeholder="Enter patient name"
-                  required
-                />
-              </div>
-
-              <div className="symptom-field">
-                <label>Age *</label>
-
-                <input
-                  type="number"
-                  name="age"
-                  value={formData.age}
-                  onChange={handleChange}
-                  placeholder="Enter age"
-                  min="0"
-                  max="120"
-                  required
-                />
-              </div>
-
-              <div className="symptom-field">
-                <label>Gender *</label>
-
-                <select
-                  name="gender"
-                  value={formData.gender}
-                  onChange={handleChange}
-                  required
-                >
-                  <option value="">Select gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                  <option value="Prefer not to say">
-                    Prefer not to say
-                  </option>
-                </select>
-              </div>
+              <p>
+                Patient details will be retrieved using the registered
+                Patient Code during backend integration. The backend
+                patient UUID will be used internally for visit creation.
+              </p>
             </div>
+
           </section>
 
+          {/* CHIEF COMPLAINT AND SYMPTOMS */}
           <section className="symptom-section">
+
             <div className="symptom-section-heading">
+
               <div className="symptom-section-icon">
                 <Activity size={21} />
               </div>
 
               <div>
-                <h2>Symptom Details</h2>
-                <p>Record the patient's reported symptoms.</p>
+                <h2>Chief Complaint</h2>
+                <p>
+                  Record the main reason for the hospital visit.
+                </p>
               </div>
+
             </div>
 
             <div className="symptom-field">
-              <label>Chief Complaint *</label>
+
+              <label htmlFor="chief_complaint">
+                Chief Complaint *
+              </label>
 
               <input
+                id="chief_complaint"
                 type="text"
-                name="chiefComplaint"
-                value={formData.chiefComplaint}
+                name="chief_complaint"
+                value={formData.chief_complaint}
                 onChange={handleChange}
-                placeholder="Main reason for visiting the hospital"
+                placeholder="Enter the main reason for the visit"
                 required
               />
+
             </div>
 
             <div className="symptom-field">
-              <label>Symptoms Description *</label>
+
+              <label htmlFor="symptom_name">
+                Symptom Name *
+              </label>
+
+              <input
+                id="symptom_name"
+                type="text"
+                name="symptom_name"
+                value={formData.symptom_name}
+                onChange={handleChange}
+                placeholder="Enter the reported symptom name"
+                required
+              />
+
+            </div>
+
+            <div className="symptom-field">
+
+              <label htmlFor="description">
+                Symptom Description *
+              </label>
 
               <textarea
-                name="symptoms"
-                value={formData.symptoms}
+                id="description"
+                name="description"
+                value={formData.description}
                 onChange={handleChange}
                 placeholder="Describe the symptoms reported by the patient..."
                 rows="4"
                 required
               />
+
+            </div>
+
+          </section>
+
+          {/* ADDITIONAL SYMPTOM INFORMATION */}
+          <section className="symptom-section">
+
+            <div className="symptom-section-heading">
+
+              <div className="symptom-section-icon">
+                <CalendarDays size={21} />
+              </div>
+
+              <div>
+                <h2>Symptom Information</h2>
+                <p>
+                  Record additional details about the reported symptom.
+                </p>
+              </div>
+
             </div>
 
             <div className="symptom-grid">
+
               <div className="symptom-field">
-                <label>Symptom Duration</label>
+
+                <label htmlFor="duration">
+                  Symptom Duration
+                </label>
 
                 <input
+                  id="duration"
                   type="text"
                   name="duration"
                   value={formData.duration}
                   onChange={handleChange}
-                  placeholder="e.g. 2 days"
+                  placeholder="Enter reported duration"
                 />
+
               </div>
 
               <div className="symptom-field">
-                <label>Pain Level (if applicable)</label>
 
-                <select
-                  name="painLevel"
-                  value={formData.painLevel}
+                <label htmlFor="onset_date">
+                  Symptom Onset Date
+                </label>
+
+                <input
+                  id="onset_date"
+                  type="date"
+                  name="onset_date"
+                  value={formData.onset_date}
                   onChange={handleChange}
-                >
-                  <option value="">Select pain level</option>
-                  <option value="No pain">No pain</option>
-                  <option value="Mild">Mild</option>
-                  <option value="Moderate">Moderate</option>
-                  <option value="Severe">Severe</option>
-                  <option value="Unable to assess">
-                    Unable to assess
-                  </option>
-                </select>
+                />
+
               </div>
+
             </div>
 
             <div className="symptom-field">
-              <label>Additional Clinical Notes</label>
 
-              <textarea
-                name="notes"
-                value={formData.notes}
+              <label htmlFor="severity">
+                Recorded Symptom Severity
+              </label>
+
+              <input
+                id="severity"
+                type="text"
+                name="severity"
+                value={formData.severity}
                 onChange={handleChange}
-                placeholder="Enter any additional observations..."
-                rows="3"
+                placeholder="Enter clinically assessed severity"
               />
+
+              <small>
+                Record the value according to the approved clinical
+                assessment protocol. This field does not calculate severity.
+              </small>
+
             </div>
+
           </section>
 
+          {/* FORM FOOTER */}
           <div className="symptom-form-footer">
-            <p>* Required fields</p>
 
-            <button type="submit" className="symptom-submit">
-              <ClipboardList size={19} />
-              Save Assessment
-            </button>
+            <p>
+              * Required fields. Review only — no database submission.
+            </p>
+
+            <div className="symptom-footer-actions">
+
+              <button
+                type="button"
+                className="symptom-reset"
+                onClick={handleReset}
+              >
+                Clear Form
+              </button>
+
+              <button
+                type="submit"
+                className="symptom-submit"
+              >
+                <ClipboardList size={19} />
+                Review Assessment
+              </button>
+
+            </div>
+
           </div>
+
         </form>
+
+        {/* FRONTEND REVIEW PREVIEW */}
+        {reviewData && (
+
+          <section className="symptom-section symptom-review-section">
+
+            <div className="symptom-section-heading">
+
+              <div className="symptom-section-icon">
+                <FileText size={21} />
+              </div>
+
+              <div>
+                <h2>Assessment Review</h2>
+                <p>
+                  Check the information entered before clinical integration.
+                </p>
+              </div>
+
+            </div>
+
+            <div className="symptom-review-grid">
+
+              <div>
+                <span>Patient Code</span>
+                <strong>{reviewData.patient_code}</strong>
+              </div>
+
+              <div>
+                <span>Chief Complaint</span>
+                <strong>{reviewData.chief_complaint}</strong>
+              </div>
+
+              <div>
+                <span>Symptom Name</span>
+                <strong>{reviewData.symptom_name}</strong>
+              </div>
+
+              <div>
+                <span>Symptom Description</span>
+                <strong>{reviewData.description}</strong>
+              </div>
+
+              <div>
+                <span>Duration</span>
+                <strong>{reviewData.duration || "Not provided"}</strong>
+              </div>
+
+              <div>
+                <span>Onset Date</span>
+                <strong>{reviewData.onset_date || "Not provided"}</strong>
+              </div>
+
+              <div>
+                <span>Recorded Severity</span>
+                <strong>{reviewData.severity || "Not provided"}</strong>
+              </div>
+
+            </div>
+
+            <p className="symptom-review-warning">
+              Frontend preview only. No assessment ID or visit ID has
+              been generated, and no patient or clinical records have
+              been saved.
+            </p>
+
+          </section>
+
+        )}
+
       </main>
+
     </div>
   );
 }

@@ -18,26 +18,50 @@ function Registration() {
 
   const [cameraActive, setCameraActive] = useState(false);
   const [capturedPhoto, setCapturedPhoto] = useState(null);
-  const [photoError, setPhotoError] = useState("");
   const [cameraError, setCameraError] = useState("");
 
-  const [role, setRole] = useState("Receptionist");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordError, setPasswordError] = useState("");
-  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [role, setRole] = useState("receptionist");
 
-  // Start or restart camera
+  const [formData, setFormData] = useState({
+    full_name: "",
+    date_of_birth: "",
+    phone: "",
+    email: "",
+    password: "",
+    qualification: "",
+    professional_registration_number: ""
+  });
+
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [formError, setFormError] = useState("");
+  const [formSuccess, setFormSuccess] = useState("");
+
+  // Handle form inputs
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value
+    }));
+
+    setFormError("");
+    setFormSuccess("");
+  };
+
+  // Start Camera
   const startCamera = async () => {
     try {
       setCameraError("");
       cameraWantedRef.current = true;
 
-      // Reuse an existing working camera stream
-      const existingStream = streamRef.current;
-      const existingTrack = existingStream?.getVideoTracks()[0];
+      const existingTrack =
+        streamRef.current?.getVideoTracks()[0];
 
-      if (existingTrack && existingTrack.readyState === "live") {
+      if (
+        existingTrack &&
+        existingTrack.readyState === "live"
+      ) {
         setCameraActive(true);
         return;
       }
@@ -52,12 +76,13 @@ function Registration() {
 
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "user" },
-        audio: false,
+        audio: false
       });
 
-      // Stop any previous stream
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current.getTracks().forEach(
+          (track) => track.stop()
+        );
       }
 
       streamRef.current = stream;
@@ -75,12 +100,15 @@ function Registration() {
     }
   };
 
-  // Stop camera safely
+  // Stop Camera
   const stopCamera = () => {
     cameraWantedRef.current = false;
 
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current.getTracks().forEach(
+        (track) => track.stop()
+      );
+
       streamRef.current = null;
     }
 
@@ -91,13 +119,15 @@ function Registration() {
     setCameraActive(false);
   };
 
-  // Capture photo
+  // Capture Photo
   const capturePhoto = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
 
     if (!video || !canvas || video.readyState < 2) {
-      setCameraError("Camera is not ready. Please try again.");
+      setCameraError(
+        "Camera is not ready. Please try again."
+      );
       return;
     }
 
@@ -107,32 +137,44 @@ function Registration() {
     const context = canvas.getContext("2d");
 
     if (!context || !canvas.width || !canvas.height) {
-      setCameraError("Unable to capture photo. Please try again.");
+      setCameraError(
+        "Unable to capture photo. Please try again."
+      );
       return;
     }
 
     context.save();
     context.translate(canvas.width, 0);
     context.scale(-1, 1);
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    context.drawImage(
+      video,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
     context.restore();
 
     setCapturedPhoto(canvas.toDataURL("image/png"));
-    setPhotoError("");
+
+    setCameraError("");
     stopCamera();
   };
 
-  // Retake photo
+  // Retake Photo
   const retakePhoto = () => {
     setCapturedPhoto(null);
     setCameraError("");
-    setPhotoError("");
     startCamera();
   };
 
-  // Attach camera stream to video preview
+  // Camera Preview
   useEffect(() => {
-    if (!cameraActive || !videoRef.current || !streamRef.current) {
+    if (
+      !cameraActive ||
+      !videoRef.current ||
+      !streamRef.current
+    ) {
       return;
     }
 
@@ -140,12 +182,15 @@ function Registration() {
     video.srcObject = streamRef.current;
 
     video.play().catch((error) => {
-      console.error("Video playback error:", error);
-      setCameraError("Unable to start camera preview. Please try again.");
+      console.error("Camera preview error:", error);
+
+      setCameraError(
+        "Unable to start camera preview. Please try again."
+      );
     });
   }, [cameraActive]);
 
-  // Recover camera when returning to this browser tab
+  // Recover Camera When Returning to Browser Tab
   useEffect(() => {
     const handleVisibilityChange = async () => {
       if (document.visibilityState !== "visible") {
@@ -156,29 +201,32 @@ function Registration() {
         return;
       }
 
-      const stream = streamRef.current;
-      const track = stream?.getVideoTracks()[0];
+      const track =
+        streamRef.current?.getVideoTracks()[0];
 
-      // Restart camera if the browser ended the previous stream
       if (!track || track.readyState === "ended") {
         await startCamera();
         return;
       }
 
-      // Resume the existing preview
       if (videoRef.current) {
-        videoRef.current.srcObject = stream;
+        videoRef.current.srcObject = streamRef.current;
 
         try {
           await videoRef.current.play();
         } catch (error) {
           console.error("Camera resume error:", error);
-          setCameraError("Unable to resume camera. Please try again.");
+          setCameraError(
+            "Unable to resume camera. Please try again."
+          );
         }
       }
     };
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange
+    );
 
     return () => {
       document.removeEventListener(
@@ -188,41 +236,61 @@ function Registration() {
     };
   }, [capturedPhoto]);
 
-  // Release camera when leaving the Registration page
+  // Stop Camera When Leaving Registration Page
   useEffect(() => {
     return () => {
       cameraWantedRef.current = false;
 
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current.getTracks().forEach(
+          (track) => track.stop()
+        );
+
         streamRef.current = null;
       }
     };
   }, []);
 
-  // Registration validation
+  // Frontend-only Registration Validation
   const handleSubmit = (event) => {
     event.preventDefault();
 
-    setPasswordError("");
-    setPasswordSuccess("");
-    setPhotoError("");
+    setFormError("");
+    setFormSuccess("");
 
-    if (!capturedPhoto) {
-      setPhotoError(
-        "Please capture your live photo before submitting."
-      );
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setPasswordError(
+    if (formData.password !== confirmPassword) {
+      setFormError(
         "Passwords do not match. Please try again."
       );
       return;
     }
 
-    setPasswordSuccess("Passwords match successfully!");
+    if (formData.password.length < 8) {
+      setFormError(
+        "Password must contain at least 8 characters."
+      );
+      return;
+    }
+
+    if (
+      (role === "nurse" || role === "doctor") &&
+      (
+        !formData.qualification.trim() ||
+        !formData.professional_registration_number.trim()
+      )
+    ) {
+      setFormError(
+        "Qualification and Professional Registration Number are required for this role."
+      );
+      return;
+    }
+
+    // No API call or account creation here.
+    // Member 3 will handle frontend-backend integration.
+
+    setFormSuccess(
+      "Frontend validation completed successfully. Account registration will be connected during integration."
+    );
   };
 
   return (
@@ -260,9 +328,12 @@ function Registration() {
               <div className="benefit-icon">
                 <ShieldCheck size={23} />
               </div>
+
               <div>
                 <h3>Secure Staff Access</h3>
-                <p>Designed for authorised healthcare professionals.</p>
+                <p>
+                  Designed for authorised healthcare professionals.
+                </p>
               </div>
             </div>
 
@@ -270,9 +341,12 @@ function Registration() {
               <div className="benefit-icon">
                 <Stethoscope size={23} />
               </div>
+
               <div>
                 <h3>Clinical Support</h3>
-                <p>Supporting healthcare teams with intelligent tools.</p>
+                <p>
+                  Supporting healthcare teams with intelligent tools.
+                </p>
               </div>
             </div>
 
@@ -307,7 +381,7 @@ function Registration() {
             <h2>Create Your Account</h2>
 
             <p>
-              Enter your details to register with IntelliTriage.
+              Enter your professional details to register with IntelliTriage.
             </p>
 
           </div>
@@ -320,11 +394,17 @@ function Registration() {
             {/* PERSONAL INFORMATION */}
             <h3>Personal Information</h3>
 
-            <label>Full Name</label>
+            <label htmlFor="full_name">
+              Full Name
+            </label>
 
             <input
               type="text"
+              id="full_name"
+              name="full_name"
               placeholder="Enter your full name"
+              value={formData.full_name}
+              onChange={handleChange}
               required
               minLength={3}
             />
@@ -332,23 +412,32 @@ function Registration() {
             <div className="registration-row">
 
               <div>
-                <label>Age</label>
+                <label htmlFor="date_of_birth">
+                  Date of Birth
+                </label>
 
                 <input
-                  type="number"
-                  placeholder="Enter your age"
+                  type="date"
+                  id="date_of_birth"
+                  name="date_of_birth"
+                  value={formData.date_of_birth}
+                  onChange={handleChange}
                   required
-                  min="18"
-                  max="100"
                 />
               </div>
 
               <div>
-                <label>Phone Number</label>
+                <label htmlFor="phone">
+                  Phone Number
+                </label>
 
                 <input
                   type="tel"
+                  id="phone"
+                  name="phone"
                   placeholder="Enter phone number"
+                  value={formData.phone}
+                  onChange={handleChange}
                   required
                   pattern="[0-9]{10}"
                   maxLength={10}
@@ -358,11 +447,17 @@ function Registration() {
 
             </div>
 
-            <label>Email Address</label>
+            <label htmlFor="email">
+              Email Address
+            </label>
 
             <input
               type="email"
+              id="email"
+              name="email"
               placeholder="Enter your email"
+              value={formData.email}
+              onChange={handleChange}
               required
             />
 
@@ -371,7 +466,12 @@ function Registration() {
 
             <div className="camera-section">
 
-              <label>Live Photo</label>
+              <label>Live Photo (Optional)</label>
+
+              <p className="registration-note">
+                Live Photo is optional. It is not part of
+                the current backend registration request.
+              </p>
 
               {!capturedPhoto && !cameraActive && (
                 <button
@@ -424,11 +524,9 @@ function Registration() {
               <canvas ref={canvasRef} hidden />
 
               {cameraError && (
-                <p className="camera-error">{cameraError}</p>
-              )}
-
-              {photoError && (
-                <p className="camera-error">{photoError}</p>
+                <p className="camera-error">
+                  {cameraError}
+                </p>
               )}
 
             </div>
@@ -436,41 +534,68 @@ function Registration() {
             {/* PROFESSIONAL INFORMATION */}
             <h3>Professional Information</h3>
 
-            <label>Select Your Role</label>
+            <label htmlFor="role">
+              Select Your Role
+            </label>
 
             <select
+              id="role"
+              name="role"
               value={role}
-              onChange={(event) => setRole(event.target.value)}
+              onChange={(event) => {
+                setRole(event.target.value);
+
+                setFormData((previous) => ({
+                  ...previous,
+                  qualification: "",
+                  professional_registration_number: ""
+                }));
+
+                setFormError("");
+                setFormSuccess("");
+              }}
             >
-              <option value="Receptionist">Receptionist</option>
-              <option value="Nurse">Nurse</option>
-              <option value="Doctor">Doctor</option>
-              <option value="Admin">Admin</option>
+              <option value="receptionist">
+                Receptionist
+              </option>
+
+              <option value="nurse">
+                Nurse
+              </option>
+
+              <option value="doctor">
+                Doctor
+              </option>
             </select>
 
-            {role === "Admin" && (
-              <p className="registration-note">
-                Admin accounts require authorised provisioning
-                or an approved invitation.
-              </p>
-            )}
-
-            {(role === "Nurse" || role === "Doctor") && (
+            {(role === "nurse" || role === "doctor") && (
               <>
-                <label>Qualification</label>
+                <label htmlFor="qualification">
+                  Qualification
+                </label>
 
                 <input
                   type="text"
+                  id="qualification"
+                  name="qualification"
                   placeholder="Enter your qualification"
+                  value={formData.qualification}
+                  onChange={handleChange}
                   required
                   minLength={2}
                 />
 
-                <label>Professional Registration Number</label>
+                <label htmlFor="professional_registration_number">
+                  Professional Registration Number
+                </label>
 
                 <input
                   type="text"
+                  id="professional_registration_number"
+                  name="professional_registration_number"
                   placeholder="Enter registration number"
+                  value={formData.professional_registration_number}
+                  onChange={handleChange}
                   required
                   minLength={3}
                 />
@@ -480,43 +605,58 @@ function Registration() {
             {/* ACCOUNT SECURITY */}
             <h3>Account Security</h3>
 
-            <label>Password</label>
+            <label htmlFor="password">
+              Password
+            </label>
 
             <input
               type="password"
+              id="password"
+              name="password"
               placeholder="Create a password"
+              value={formData.password}
+              onChange={handleChange}
               required
               minLength={8}
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setPasswordError("");
-                setPasswordSuccess("");
-              }}
+              autoComplete="new-password"
             />
 
-            <label>Confirm Password</label>
+            <label htmlFor="confirmPassword">
+              Confirm Password
+            </label>
 
             <input
               type="password"
+              id="confirmPassword"
+              name="confirmPassword"
               placeholder="Confirm your password"
-              required
-              minLength={8}
               value={confirmPassword}
               onChange={(event) => {
                 setConfirmPassword(event.target.value);
-                setPasswordError("");
-                setPasswordSuccess("");
+                setFormError("");
+                setFormSuccess("");
               }}
+              required
+              minLength={8}
+              autoComplete="new-password"
             />
 
-            {passwordError && (
-              <p className="camera-error">{passwordError}</p>
+            {/* STAFF CODE INFORMATION */}
+            <p className="registration-note">
+              Your Staff Code / Unique ID will be assigned
+              through the authorised registration process.
+            </p>
+
+            {/* VALIDATION MESSAGES */}
+            {formError && (
+              <p className="camera-error" role="alert">
+                {formError}
+              </p>
             )}
 
-            {passwordSuccess && (
-              <p className="password-success">
-                {passwordSuccess}
+            {formSuccess && (
+              <p className="password-success" role="status">
+                {formSuccess}
               </p>
             )}
 

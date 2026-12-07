@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -14,79 +14,83 @@ import {
   X,
   CalendarDays,
   Phone,
-  Droplet,
   MapPin,
-  ClipboardList,
+  Mail,
 } from "lucide-react";
 
 import "./RegisteredPatients.css";
 
-const STORAGE_KEY = "intellitriage_patients";
+function calculateAge(dateOfBirth) {
+  if (!dateOfBirth) return "Not available";
+
+  const birthDate = new Date(dateOfBirth);
+
+  if (Number.isNaN(birthDate.getTime())) return "Not available";
+
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+
+  const monthDifference = today.getMonth() - birthDate.getMonth();
+
+  if (
+    monthDifference < 0 ||
+    (monthDifference === 0 && today.getDate() < birthDate.getDate())
+  ) {
+    age--;
+  }
+
+  return age >= 0 ? age : "Not available";
+}
+
+function formatDate(date) {
+  if (!date) return "Not provided";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) return date;
+
+  return parsedDate.toLocaleDateString();
+}
+
+function getPatientName(patient) {
+  return `${patient.first_name || ""} ${patient.last_name || ""}`.trim() ||
+    "Name not available";
+}
 
 function RegisteredPatients() {
   const navigate = useNavigate();
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatient, setSelectedPatient] = useState(null);
-  const [patients, setPatients] = useState([]);
 
-  // Load registered patients from browser storage
-  useEffect(() => {
-    const loadPatients = () => {
-      try {
-        const savedPatients = localStorage.getItem(STORAGE_KEY);
+  // Patient records will be supplied during Member 3's integration.
+  // No fake records or localStorage data are used here.
+  const [patients] = useState([]);
 
-        if (savedPatients) {
-          const parsedPatients = JSON.parse(savedPatients);
-
-          setPatients(
-            Array.isArray(parsedPatients) ? parsedPatients : []
-          );
-        } else {
-          setPatients([]);
-        }
-      } catch (error) {
-        console.error("Unable to load patient records:", error);
-        setPatients([]);
-      }
-    };
-
-    loadPatients();
-
-    // Refresh when the page receives focus
-    window.addEventListener("focus", loadPatients);
-
-    // Refresh when storage changes in another browser tab
-    window.addEventListener("storage", loadPatients);
-
-    return () => {
-      window.removeEventListener("focus", loadPatients);
-      window.removeEventListener("storage", loadPatients);
-    };
-  }, []);
-
-  // Search patients
   const filteredPatients = useMemo(() => {
     const search = searchTerm.toLowerCase().trim();
 
+    if (!search) return patients;
+
     return patients.filter((patient) =>
       [
-        patient.patient_id,
-        patient.patient_name,
+        patient.patient_code,
+        patient.first_name,
+        patient.last_name,
         patient.phone,
+        patient.email,
       ].some((value) =>
         String(value || "").toLowerCase().includes(search)
       )
     );
   }, [patients, searchTerm]);
 
-  // Print patient registration slip
   const handlePrint = (patient) => {
     setSelectedPatient(patient);
 
     setTimeout(() => {
       window.print();
-    }, 100);
+    }, 300);
   };
 
   return (
@@ -164,8 +168,10 @@ function RegisteredPatients() {
 
             <div>
               <h3>Patient Records</h3>
+
               <p>
-                Search and manage registered patient information.
+                Search patient information using Patient Code,
+                name, phone number or email.
               </p>
             </div>
 
@@ -174,7 +180,7 @@ function RegisteredPatients() {
 
               <input
                 type="text"
-                placeholder="Search name, ID or phone..."
+                placeholder="Search name, Patient Code, phone..."
                 value={searchTerm}
                 onChange={(event) =>
                   setSearchTerm(event.target.value)
@@ -190,12 +196,12 @@ function RegisteredPatients() {
 
               <thead>
                 <tr>
-                  <th>Patient ID</th>
+                  <th>Patient Code</th>
                   <th>Patient Name</th>
                   <th>Phone Number</th>
+                  <th>Email</th>
                   <th>Gender</th>
-                  <th>Age</th>
-                  <th>Blood Group</th>
+                  <th>Date of Birth</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -204,11 +210,11 @@ function RegisteredPatients() {
 
                 {filteredPatients.map((patient) => (
 
-                  <tr key={patient.patient_id}>
+                  <tr key={patient.id}>
 
                     <td>
                       <span className="registered-id">
-                        {patient.patient_id}
+                        {patient.patient_code || "Not assigned"}
                       </span>
                     </td>
 
@@ -216,38 +222,36 @@ function RegisteredPatients() {
                       <div className="registered-name">
 
                         <div className="registered-avatar">
-                          {patient.patient_name?.charAt(0) || "P"}
+                          {patient.first_name?.charAt(0) || "P"}
                         </div>
 
-                        <strong>{patient.patient_name}</strong>
+                        <strong>{getPatientName(patient)}</strong>
 
                       </div>
                     </td>
 
-                    <td>{patient.phone}</td>
+                    <td>{patient.phone || "Not provided"}</td>
 
-                    <td>{patient.gender}</td>
+                    <td>{patient.email || "Not provided"}</td>
 
-                    <td>{patient.age} years</td>
+                    <td>{patient.gender || "Not provided"}</td>
 
-                    <td>
-                      <span className="registered-blood">
-                        {patient.blood_group || "Not provided"}
-                      </span>
-                    </td>
+                    <td>{formatDate(patient.date_of_birth)}</td>
 
                     <td>
                       <div className="registered-actions">
 
                         <button
                           title="View patient"
+                          aria-label="View patient details"
                           onClick={() => setSelectedPatient(patient)}
                         >
                           <Eye size={17} />
                         </button>
 
                         <button
-                          title="Print registration slip"
+                          title="Print patient details"
+                          aria-label="Print patient details"
                           onClick={() => handlePrint(patient)}
                         >
                           <Printer size={17} />
@@ -264,9 +268,11 @@ function RegisteredPatients() {
 
                   <tr>
                     <td colSpan="7" className="registered-empty">
+
                       {patients.length === 0
-                        ? "No registered patients yet. Register your first patient to see the record here."
+                        ? "Patient records will appear here after backend integration."
                         : "No patients found matching your search."}
+
                     </td>
                   </tr>
 
@@ -314,70 +320,86 @@ function RegisteredPatients() {
               </div>
 
               <div className="patient-modal-id">
-                <span>Patient ID</span>
-                <strong>{selectedPatient.patient_id}</strong>
+                <span>Patient Code</span>
+
+                <strong>
+                  {selectedPatient.patient_code || "Not assigned"}
+                </strong>
               </div>
 
               <div className="patient-modal-details">
 
                 <div>
                   <UserRound size={17} />
+
                   <section>
                     <span>Patient Name</span>
-                    <strong>{selectedPatient.patient_name}</strong>
+                    <strong>{getPatientName(selectedPatient)}</strong>
                   </section>
                 </div>
 
                 <div>
                   <Phone size={17} />
+
                   <section>
                     <span>Phone Number</span>
-                    <strong>{selectedPatient.phone}</strong>
+                    <strong>
+                      {selectedPatient.phone || "Not provided"}
+                    </strong>
+                  </section>
+                </div>
+
+                <div>
+                  <Mail size={17} />
+
+                  <section>
+                    <span>Email Address</span>
+                    <strong>
+                      {selectedPatient.email || "Not provided"}
+                    </strong>
                   </section>
                 </div>
 
                 <div>
                   <CalendarDays size={17} />
+
                   <section>
                     <span>Date of Birth</span>
-                    <strong>{selectedPatient.date_of_birth}</strong>
+                    <strong>
+                      {formatDate(selectedPatient.date_of_birth)}
+                    </strong>
                   </section>
                 </div>
 
                 <div>
                   <UserRound size={17} />
+
                   <section>
-                    <span>Gender / Age</span>
+                    <span>Gender</span>
                     <strong>
-                      {selectedPatient.gender} / {selectedPatient.age} years
+                      {selectedPatient.gender || "Not provided"}
                     </strong>
                   </section>
                 </div>
 
                 <div>
-                  <Droplet size={17} />
-                  <section>
-                    <span>Blood Group</span>
-                    <strong>
-                      {selectedPatient.blood_group || "Not provided"}
-                    </strong>
-                  </section>
-                </div>
+                  <CalendarDays size={17} />
 
-                <div>
-                  <MapPin size={17} />
                   <section>
-                    <span>Address</span>
-                    <strong>{selectedPatient.address}</strong>
+                    <span>Age</span>
+                    <strong>
+                      {calculateAge(selectedPatient.date_of_birth)} years
+                    </strong>
                   </section>
                 </div>
 
                 <div className="patient-modal-full">
-                  <ClipboardList size={17} />
+                  <MapPin size={17} />
+
                   <section>
-                    <span>Medical History</span>
+                    <span>Address</span>
                     <strong>
-                      {selectedPatient.medical_history || "Not provided"}
+                      {selectedPatient.address || "Not provided"}
                     </strong>
                   </section>
                 </div>
@@ -398,7 +420,7 @@ function RegisteredPatients() {
                   onClick={() => handlePrint(selectedPatient)}
                 >
                   <Printer size={17} />
-                  Print Slip
+                  Print Details
                 </button>
 
               </div>
@@ -409,57 +431,64 @@ function RegisteredPatients() {
 
         )}
 
-        {/* PRINT-ONLY REGISTRATION SLIP */}
+        {/* PRINT-ONLY PATIENT DETAILS */}
         {selectedPatient && (
 
           <div className="patient-print-only">
 
             <h1>IntelliTriage</h1>
-            <h2>Patient Registration Slip</h2>
+            <h2>Patient Details</h2>
 
             <hr />
 
             <h3>
-              Patient ID: {selectedPatient.patient_id}
+              Patient Code: {selectedPatient.patient_code || "Not assigned"}
             </h3>
 
             <p>
-              <strong>Name:</strong> {selectedPatient.patient_name}
+              <strong>Patient Name:</strong>{" "}
+              {getPatientName(selectedPatient)}
             </p>
 
             <p>
-              <strong>Phone:</strong> {selectedPatient.phone}
+              <strong>Phone Number:</strong>{" "}
+              {selectedPatient.phone || "Not provided"}
             </p>
 
             <p>
-              <strong>Gender:</strong> {selectedPatient.gender}
+              <strong>Email:</strong>{" "}
+              {selectedPatient.email || "Not provided"}
             </p>
 
             <p>
-              <strong>Age:</strong> {selectedPatient.age} years
+              <strong>Gender:</strong>{" "}
+              {selectedPatient.gender || "Not provided"}
             </p>
 
             <p>
-              <strong>DOB:</strong> {selectedPatient.date_of_birth}
+              <strong>Date of Birth:</strong>{" "}
+              {formatDate(selectedPatient.date_of_birth)}
             </p>
 
             <p>
-              <strong>Blood Group:</strong>{" "}
-              {selectedPatient.blood_group || "Not provided"}
+              <strong>Age:</strong>{" "}
+              {calculateAge(selectedPatient.date_of_birth)} years
             </p>
 
             <p>
-              <strong>Address:</strong> {selectedPatient.address}
+              <strong>Address:</strong>{" "}
+              {selectedPatient.address || "Not provided"}
             </p>
 
             <p>
-              <strong>Medical History:</strong>{" "}
-              {selectedPatient.medical_history || "Not provided"}
+              <strong>Record Created:</strong>{" "}
+              {formatDate(selectedPatient.created_at)}
             </p>
 
+            <hr />
+
             <p>
-              <strong>Registration Date:</strong>{" "}
-              {selectedPatient.registration_date}
+              This document displays patient registration information.
             </p>
 
           </div>
