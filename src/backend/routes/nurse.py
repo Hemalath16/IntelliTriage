@@ -23,7 +23,21 @@ def get_user_client(allowed_roles):
         return None, None, (jsonify({"error": error}), 401)
 
     auth_header = request.headers.get("Authorization")
+
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None, None, (
+            jsonify({"error": "Authentication token is required"}),
+            401
+        )
+
     token = auth_header.split(" ", 1)[1]
+
+    if not token:
+        return None, None, (
+            jsonify({"error": "Authentication token is required"}),
+            401
+        )
+
     client = get_authenticated_client(token)
 
     try:
@@ -39,7 +53,9 @@ def get_user_client(allowed_roles):
 
         if role not in allowed_roles:
             return None, None, (
-                jsonify({"error": "You are not authorized to perform this action"}),
+                jsonify({
+                    "error": "You are not authorized to perform this action"
+                }),
                 403
             )
 
@@ -82,7 +98,8 @@ def get_patients():
             "patients": result.data
         }), 200
 
-    except Exception:
+    except Exception as error:
+        print("GET PATIENTS ERROR:", repr(error))
         return jsonify({
             "error": "Unable to retrieve patients"
         }), 500
@@ -135,6 +152,7 @@ def create_visit():
     if visit_type is not None:
         if not isinstance(visit_type, str) or not visit_type.strip():
             return jsonify({"error": "Invalid visit type"}), 400
+
         visit_type = visit_type.strip()
 
     try:
@@ -156,14 +174,15 @@ def create_visit():
             "visit": result.data
         }), 201
 
-    except Exception:
+    except Exception as error:
+        print("VISIT CREATION ERROR:", repr(error))
         return jsonify({
             "error": "Visit creation failed"
         }), 500
 
 
 # --------------------------------------------------
-# POST: Record vital signs
+# POST: Record vital signs including AVPU
 # --------------------------------------------------
 
 @nurse_bp.route(
@@ -195,7 +214,8 @@ def record_vital_signs(visit_id):
         "respiratory_rate",
         "systolic_bp",
         "diastolic_bp",
-        "oxygen_saturation"
+        "oxygen_saturation",
+        "avpu"
     ]
 
     if not any(data.get(field) is not None for field in fields):
@@ -213,6 +233,21 @@ def record_vital_signs(visit_id):
             values[field] = None
             continue
 
+        # AVPU is categorical, not numeric.
+        if field == "avpu":
+
+            if (
+                not isinstance(value, str)
+                or value.strip().upper() not in ["A", "V", "P", "U"]
+            ):
+                return jsonify({
+                    "error": "avpu must be A, V, P, or U"
+                }), 400
+
+            values[field] = value.strip().upper()
+            continue
+
+        # All other vital signs must be numeric.
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return jsonify({
                 "error": f"{field} must be numeric"
@@ -261,7 +296,8 @@ def record_vital_signs(visit_id):
             "vital_signs": result.data
         }), 201
 
-    except Exception:
+    except Exception as error:
+        print("RECORD VITAL SIGNS ERROR:", repr(error))
         return jsonify({
             "error": "Failed to record vital signs"
         }), 500
@@ -314,7 +350,8 @@ def get_vital_signs(visit_id):
             "vital_signs": result.data
         }), 200
 
-    except Exception:
+    except Exception as error:
+        print("GET VITAL SIGNS ERROR:", repr(error))
         return jsonify({
             "error": "Failed to retrieve vital signs"
         }), 500
