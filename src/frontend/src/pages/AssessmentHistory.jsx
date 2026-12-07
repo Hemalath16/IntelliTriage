@@ -38,8 +38,10 @@ function AssessmentHistory() {
     }
 
     if (typeof value === "object") {
-      return JSON.stringify(value);
-    }
+  return Object.entries(value)
+    .map(([key, item]) => `${key}: ${formatValue(item)}`)
+    .join(" | ");
+}
 
     return String(value);
   };

@@ -29,6 +29,17 @@
   margin-bottom: 25px;
 }
 
+
+.vitals-back-button:hover {
+  color: #159b9a;
+}
+
+.vitals-back-button:focus-visible,
+.vitals-actions button:focus-visible {
+  outline: 3px solid rgba(21, 155, 154, 0.35);
+  outline-offset: 3px;
+}
+
 .vitals-heading {
   display: flex;
   align-items: center;

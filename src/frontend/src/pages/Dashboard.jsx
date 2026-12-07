@@ -95,7 +95,7 @@ function Dashboard({ role = "Receptionist", staffName = "Staff Member" }) {
         title: "Manage Roles",
         description: "Manage staff roles and access permissions",
         icon: Settings,
-        page: "Manage Roles"
+        action: "/manage-roles"
       },
       {
         title: "System Activity",
@@ -203,7 +203,8 @@ function Dashboard({ role = "Receptionist", staffName = "Staff Member" }) {
       "Assessment History": "/assessment-history",
       "AI Triage Results": "/ai-triage-results",
       "Vital Signs": "/vital-signs",
-      "Medical History": "/medical-history"
+      "Medical History": "/medical-history",
+      "Manage Roles": "/manage-roles"
     };
 
     if (routes[pageName]) {
