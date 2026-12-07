@@ -1,0 +1,296 @@
+
+.vitals-page {
+  min-height: 100vh;
+  padding: 35px 20px;
+  background: #f3f6fb;
+  color: #172b4d;
+}
+
+.vitals-container {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.vitals-header {
+  margin-bottom: 25px;
+}
+
+.vitals-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: #315b83;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 25px;
+}
+
+.vitals-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.vitals-heading-icon {
+  width: 58px;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  background: linear-gradient(135deg, #123b65, #159b9a);
+  border-radius: 15px;
+}
+
+.vitals-heading h1 {
+  margin: 0 0 6px;
+  font-size: 28px;
+  color: #17365b;
+}
+
+.vitals-heading p {
+  margin: 0;
+  color: #718096;
+  font-size: 14px;
+}
+
+.vitals-content {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.vitals-info-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+  background: #e8f5f5;
+  border: 1px solid #c8e7e5;
+  border-radius: 12px;
+  color: #167d7b;
+}
+
+.vitals-info-card strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #155e63;
+}
+
+.vitals-info-card p {
+  margin: 0;
+  color: #507477;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.vitals-form,
+.vitals-review {
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e3eaf2;
+  border-radius: 15px;
+  box-shadow: 0 5px 20px rgba(30, 55, 90, 0.05);
+}
+
+.vitals-section-heading {
+  margin-bottom: 22px;
+}
+
+.vitals-section-heading h2,
+.vitals-review h2 {
+  margin: 0 0 7px;
+  color: #17365b;
+  font-size: 19px;
+}
+
+.vitals-section-heading p {
+  margin: 0;
+  color: #7a8798;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.vitals-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vitals-field label {
+  color: #344b66;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vitals-field input {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 13px;
+  border: 1px solid #d8e1ec;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #253c58;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.vitals-field input:focus {
+  border-color: #159b9a;
+  box-shadow: 0 0 0 3px rgba(21, 155, 154, 0.12);
+}
+
+.vitals-field input::placeholder {
+  color: #a2adba;
+}
+
+.vitals-field small {
+  color: #8290a0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.vitals-divider {
+  height: 1px;
+  background: #e8edf3;
+  margin: 28px 0;
+}
+
+.vitals-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.vitals-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.vitals-actions button {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.vitals-reset {
+  background: #ffffff;
+  border: 1px solid #d5dfea;
+  color: #53677f;
+}
+
+.vitals-reset:hover {
+  background: #f3f6fa;
+}
+
+.vitals-submit {
+  background: linear-gradient(135deg, #123b65, #159b9a);
+  border: none;
+  color: #ffffff;
+}
+
+.vitals-submit:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.vitals-error {
+  margin-top: 20px;
+  padding: 12px 15px;
+  border: 1px solid #f0caca;
+  border-radius: 8px;
+  background: #fff2f2;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.vitals-review {
+  border-top: 4px solid #159b9a;
+}
+
+.vitals-review-patient {
+  color: #63758b;
+  font-size: 14px;
+  margin: 12px 0 20px;
+}
+
+.vitals-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vitals-review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 15px;
+  border: 1px solid #e5ebf2;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.vitals-review-item span {
+  color: #77879a;
+  font-size: 12px;
+}
+
+.vitals-review-item strong {
+  color: #244663;
+  font-size: 15px;
+}
+
+.vitals-review-note {
+  margin: 20px 0 0;
+  padding: 13px;
+  background: #fff8e9;
+  border-radius: 8px;
+  color: #89651e;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 650px) {
+  .vitals-page {
+    padding: 22px 13px;
+  }
+
+  .vitals-heading h1 {
+    font-size: 23px;
+  }
+
+  .vitals-form,
+  .vitals-review {
+    padding: 20px 16px;
+  }
+
+  .vitals-grid,
+  .vitals-review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vitals-actions {
+    flex-direction: column-reverse;
+  }
+
+  .vitals-actions button {
+    width: 100%;
+  }
+}

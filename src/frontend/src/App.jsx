@@ -9,6 +9,8 @@ import StaffManagement from "./pages/StaffManagement";
 import PatientRegistration from "./pages/PatientRegistration";
 import RegisteredPatients from "./pages/RegisteredPatients";
 import SymptomAssessment from "./pages/SymptomAssessment";
+import VitalSigns from "./pages/VitalSigns";
+import MedicalHistory from "./pages/MedicalHistory";
 import AssessmentHistory from "./pages/AssessmentHistory";
 import AITriageResults from "./pages/AITriageResults";
 
@@ -45,6 +47,16 @@ function App() {
         />
 
         <Route
+          path="/vital-signs"
+          element={<VitalSigns />}
+        />
+
+        <Route
+          path="/medical-history"
+          element={<MedicalHistory />}
+        />
+
+        <Route
           path="/assessment-history"
           element={<AssessmentHistory />}
         />
@@ -54,7 +66,6 @@ function App() {
           path="/ai-triage-results"
           element={<AITriageResults />}
         />
-
       </Routes>
     </BrowserRouter>
   );
