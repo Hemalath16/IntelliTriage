@@ -1,12 +1,14 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+
 import {
   Activity,
   ArrowLeft,
   ClipboardCheck,
   RotateCcw,
 } from "lucide-react";
+
 import "./VitalSigns.css";
 
 const initialForm = {
@@ -19,12 +21,39 @@ const initialForm = {
   oxygen_saturation: "",
 };
 
+const vitalFields = [
+  "temperature",
+  "heart_rate",
+  "respiratory_rate",
+  "systolic_bp",
+  "diastolic_bp",
+  "oxygen_saturation",
+];
+
+const vitalLabels = {
+  temperature: "Temperature",
+  heart_rate: "Heart Rate",
+  respiratory_rate: "Respiratory Rate",
+  systolic_bp: "Systolic Blood Pressure",
+  diastolic_bp: "Diastolic Blood Pressure",
+  oxygen_saturation: "Oxygen Saturation",
+};
+
+const units = {
+  temperature: "°C",
+  heart_rate: "bpm",
+  respiratory_rate: "breaths/min",
+  systolic_bp: "mmHg",
+  diastolic_bp: "mmHg",
+  oxygen_saturation: "%",
+};
+
 function VitalSigns() {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState(initialForm);
   const [reviewData, setReviewData] = useState(null);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState({});
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -34,33 +63,48 @@ function VitalSigns() {
       [name]: value,
     }));
 
+    setErrors((previous) => ({
+      ...previous,
+      [name]: "",
+      form: "",
+    }));
+
     setReviewData(null);
-    setError("");
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const validateForm = () => {
+    const newErrors = {};
 
     if (!formData.patient_code.trim()) {
-      setError("Please enter the Patient Code.");
-      return;
+      newErrors.patient_code = "Patient Code is required.";
     }
-
-    const vitalFields = [
-      "temperature",
-      "heart_rate",
-      "respiratory_rate",
-      "systolic_bp",
-      "diastolic_bp",
-      "oxygen_saturation",
-    ];
 
     const hasAtLeastOneVital = vitalFields.some(
       (field) => formData[field].trim() !== ""
     );
 
     if (!hasAtLeastOneVital) {
-      setError("Please enter at least one vital sign.");
+      newErrors.form = "Please enter at least one vital sign measurement.";
+    }
+
+    vitalFields.forEach((field) => {
+      const value = formData[field].trim();
+
+      if (value !== "" && !Number.isFinite(Number(value))) {
+        newErrors[field] = "Enter a valid numeric measurement.";
+      }
+    });
+
+    setErrors(newErrors);
+
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    if (!validateForm()) {
+      setReviewData(null);
       return;
     }
 
@@ -77,37 +121,25 @@ function VitalSigns() {
       patient_code: formData.patient_code.trim(),
       ...preview,
     });
-
-    setError("");
   };
 
   const handleReset = () => {
     setFormData(initialForm);
     setReviewData(null);
-    setError("");
+    setErrors({});
   };
 
-  const vitalLabels = {
-    temperature: "Temperature",
-    heart_rate: "Heart Rate",
-    respiratory_rate: "Respiratory Rate",
-    systolic_bp: "Systolic Blood Pressure",
-    diastolic_bp: "Diastolic Blood Pressure",
-    oxygen_saturation: "Oxygen Saturation",
-  };
-
-  const units = {
-    temperature: "°C",
-    heart_rate: "bpm",
-    respiratory_rate: "breaths/min",
-    systolic_bp: "mmHg",
-    diastolic_bp: "mmHg",
-    oxygen_saturation: "%",
-  };
+  const getFieldProps = (field) => ({
+    "aria-invalid": Boolean(errors[field]),
+    "aria-describedby": errors[field]
+      ? `${field}-error`
+      : undefined,
+  });
 
   return (
     <div className="vitals-page">
       <div className="vitals-container">
+
         <header className="vitals-header">
           <button
             type="button"
@@ -133,10 +165,13 @@ function VitalSigns() {
         </header>
 
         <main className="vitals-content">
+
           <section className="vitals-info-card">
             <Activity size={21} />
+
             <div>
               <strong>Patient Vital Signs Record</strong>
+
               <p>
                 Enter the available measurements accurately.
                 Clinical interpretation and backend integration
@@ -145,14 +180,25 @@ function VitalSigns() {
             </div>
           </section>
 
-          <form onSubmit={handleSubmit} className="vitals-form">
+          <form
+            onSubmit={handleSubmit}
+            className="vitals-form"
+            noValidate
+          >
+
             <div className="vitals-section-heading">
               <h2>Patient Information</h2>
-              <p>Identify the patient before recording measurements.</p>
+
+              <p>
+                Identify the patient before recording measurements.
+              </p>
             </div>
 
             <div className="vitals-field">
-              <label htmlFor="patient_code">Patient Code *</label>
+              <label htmlFor="patient_code">
+                Patient Code *
+              </label>
+
               <input
                 id="patient_code"
                 name="patient_code"
@@ -160,8 +206,20 @@ function VitalSigns() {
                 value={formData.patient_code}
                 onChange={handleChange}
                 placeholder="Enter Patient Code"
+                autoComplete="off"
                 required
+                {...getFieldProps("patient_code")}
               />
+
+              {errors.patient_code && (
+                <small
+                  id="patient_code-error"
+                  className="vitals-field-error"
+                >
+                  {errors.patient_code}
+                </small>
+              )}
+
               <small>
                 The active visit will be identified during backend
                 integration.
@@ -172,6 +230,7 @@ function VitalSigns() {
 
             <div className="vitals-section-heading">
               <h2>Vital Sign Measurements</h2>
+
               <p>
                 Enter the measurements available for this patient.
                 At least one measurement is required.
@@ -179,128 +238,83 @@ function VitalSigns() {
             </div>
 
             <div className="vitals-grid">
-              <div className="vitals-field">
-                <label htmlFor="temperature">
-                  Temperature ({units.temperature})
-                </label>
-                <input
-                  id="temperature"
-                  name="temperature"
-                  type="number"
-                  step="any"
-                  value={formData.temperature}
-                  onChange={handleChange}
-                  placeholder="Enter temperature"
-                />
-              </div>
 
-              <div className="vitals-field">
-                <label htmlFor="heart_rate">
-                  Heart Rate ({units.heart_rate})
-                </label>
-                <input
-                  id="heart_rate"
-                  name="heart_rate"
-                  type="number"
-                  step="any"
-                  value={formData.heart_rate}
-                  onChange={handleChange}
-                  placeholder="Enter heart rate"
-                />
-              </div>
+              {vitalFields.map((field) => (
+                <div className="vitals-field" key={field}>
+                  <label htmlFor={field}>
+                    {vitalLabels[field]} ({units[field]})
+                  </label>
 
-              <div className="vitals-field">
-                <label htmlFor="respiratory_rate">
-                  Respiratory Rate ({units.respiratory_rate})
-                </label>
-                <input
-                  id="respiratory_rate"
-                  name="respiratory_rate"
-                  type="number"
-                  step="any"
-                  value={formData.respiratory_rate}
-                  onChange={handleChange}
-                  placeholder="Enter respiratory rate"
-                />
-              </div>
+                  <input
+                    id={field}
+                    name={field}
+                    type="number"
+                    step="any"
+                    value={formData[field]}
+                    onChange={handleChange}
+                    placeholder={`Enter ${vitalLabels[field].toLowerCase()}`}
+                    {...getFieldProps(field)}
+                  />
 
-              <div className="vitals-field">
-                <label htmlFor="systolic_bp">
-                  Systolic Blood Pressure ({units.systolic_bp})
-                </label>
-                <input
-                  id="systolic_bp"
-                  name="systolic_bp"
-                  type="number"
-                  step="any"
-                  value={formData.systolic_bp}
-                  onChange={handleChange}
-                  placeholder="Enter systolic BP"
-                />
-              </div>
+                  {errors[field] && (
+                    <small
+                      id={`${field}-error`}
+                      className="vitals-field-error"
+                    >
+                      {errors[field]}
+                    </small>
+                  )}
+                </div>
+              ))}
 
-              <div className="vitals-field">
-                <label htmlFor="diastolic_bp">
-                  Diastolic Blood Pressure ({units.diastolic_bp})
-                </label>
-                <input
-                  id="diastolic_bp"
-                  name="diastolic_bp"
-                  type="number"
-                  step="any"
-                  value={formData.diastolic_bp}
-                  onChange={handleChange}
-                  placeholder="Enter diastolic BP"
-                />
-              </div>
-
-              <div className="vitals-field">
-                <label htmlFor="oxygen_saturation">
-                  Oxygen Saturation ({units.oxygen_saturation})
-                </label>
-                <input
-                  id="oxygen_saturation"
-                  name="oxygen_saturation"
-                  type="number"
-                  step="any"
-                  value={formData.oxygen_saturation}
-                  onChange={handleChange}
-                  placeholder="Enter oxygen saturation"
-                />
-              </div>
             </div>
 
-            {error && (
+            {errors.form && (
               <div className="vitals-error" role="alert">
-                {error}
+                {errors.form}
               </div>
             )}
 
             <div className="vitals-actions">
-              <button type="button" onClick={handleReset} className="vitals-reset">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="vitals-reset"
+              >
                 <RotateCcw size={17} />
                 Clear Form
               </button>
 
-              <button type="submit" className="vitals-submit">
+              <button
+                type="submit"
+                className="vitals-submit"
+              >
                 <ClipboardCheck size={18} />
                 Review Vital Signs
               </button>
             </div>
+
           </form>
 
           {reviewData && (
             <section className="vitals-review">
+
               <h2>Vital Signs Review</h2>
 
               <p className="vitals-review-patient">
-                Patient Code: <strong>{reviewData.patient_code}</strong>
+                Patient Code:{" "}
+                <strong>{reviewData.patient_code}</strong>
               </p>
 
               <div className="vitals-review-grid">
-                {Object.keys(vitalLabels).map((field) => (
-                  <div className="vitals-review-item" key={field}>
+
+                {vitalFields.map((field) => (
+                  <div
+                    className="vitals-review-item"
+                    key={field}
+                  >
                     <span>{vitalLabels[field]}</span>
+
                     <strong>
                       {reviewData[field] === ""
                         ? "Not entered"
@@ -308,14 +322,19 @@ function VitalSigns() {
                     </strong>
                   </div>
                 ))}
+
               </div>
 
               <p className="vitals-review-note">
                 This is a frontend review preview only. The
                 measurements have not been saved to the database.
+                No clinical interpretation or triage classification
+                has been generated.
               </p>
+
             </section>
           )}
+
         </main>
       </div>
     </div>

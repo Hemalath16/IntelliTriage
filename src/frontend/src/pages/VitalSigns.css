@@ -305,3 +305,46 @@
     width: 100%;
   }
 }
+
+
+
+/* FIELD-LEVEL VALIDATION */
+
+.vitals-field-error {
+  display: block;
+  margin-top: 2px;
+  color: #c43e4b !important;
+  font-size: 11px !important;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.vitals-field input[aria-invalid="true"] {
+  border-color: #dc6b75;
+  background: #fffafa;
+}
+
+.vitals-field input[aria-invalid="true"]:focus {
+  border-color: #c94350;
+  box-shadow: 0 0 0 3px rgba(220, 107, 117, 0.10);
+}
+
+/* ACCESSIBILITY */
+
+.vitals-field input:focus-visible,
+.vitals-actions button:focus-visible,
+.vitals-back-button:focus-visible {
+  outline: 3px solid rgba(21, 155, 154, 0.3);
+  outline-offset: 3px;
+}
+
+/* REVIEW READABILITY */
+
+.vitals-review-item {
+  min-width: 0;
+}
+
+.vitals-review-item strong {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
