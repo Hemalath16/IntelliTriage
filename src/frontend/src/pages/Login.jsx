@@ -14,13 +14,20 @@ function Login() {
   const [cameraError, setCameraError] = useState("");
   const [loginError, setLoginError] = useState("");
 
+  const [form, setForm] = useState({
+    staff_code: "",
+    password: "",
+  });
+
   // Start Camera
   const startCamera = async () => {
     try {
       setCameraError("");
 
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError("Camera access is not supported by this browser.");
+        setCameraError(
+          "Camera access is not supported by this browser."
+        );
         return;
       }
 
@@ -33,6 +40,7 @@ function Login() {
       setCameraActive(true);
     } catch (error) {
       console.error("Camera error:", error);
+
       setCameraError(
         "Unable to access camera. Please allow camera permission."
       );
@@ -54,16 +62,27 @@ function Login() {
     const context = canvas.getContext("2d");
 
     if (!context || !canvas.width || !canvas.height) {
-      setCameraError("Unable to capture photo. Please try again.");
+      setCameraError(
+        "Unable to capture photo. Please try again."
+      );
       return;
     }
 
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    context.drawImage(
+      video,
+      0,
+      0,
+      canvas.width,
+      canvas.height
+    );
 
     setCapturedPhoto(canvas.toDataURL("image/png"));
 
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current.getTracks().forEach(
+        (track) => track.stop()
+      );
+
       streamRef.current = null;
     }
 
@@ -77,37 +96,54 @@ function Login() {
     startCamera();
   };
 
-  // Login Validation
+  // Handle Input Changes
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
+    setForm((previousForm) => ({
+      ...previousForm,
+      [name]: value,
+    }));
+
+    setLoginError("");
+  };
+
+  // Frontend-only Login Validation
   const handleLogin = (event) => {
     event.preventDefault();
     setLoginError("");
 
-    const uniqueId = event.target.uniqueId.value.trim();
-    const password = event.target.password.value;
-
-    if (!uniqueId || !password) {
-      setLoginError("Please enter your Unique ID and password.");
+    if (!form.staff_code.trim()) {
+      setLoginError("Please enter your Staff Code / Unique ID.");
       return;
     }
 
-    if (!capturedPhoto) {
-      setLoginError("Please capture your live photo before continuing.");
+    if (!form.password) {
+      setLoginError("Please enter your password.");
       return;
     }
 
+    // Authentication will be connected by Member 3.
     setLoginError(
-      "Your details are ready. Backend authentication is not connected yet."
+      "Your details are ready. Backend authentication will be connected during integration."
     );
   };
 
   // Camera Preview
   useEffect(() => {
-    if (cameraActive && videoRef.current && streamRef.current) {
+    if (
+      cameraActive &&
+      videoRef.current &&
+      streamRef.current
+    ) {
       videoRef.current.srcObject = streamRef.current;
 
       videoRef.current.play().catch((error) => {
         console.error("Video playback error:", error);
-        setCameraError("Unable to start camera preview.");
+
+        setCameraError(
+          "Unable to start camera preview."
+        );
       });
     }
   }, [cameraActive]);
@@ -116,7 +152,10 @@ function Login() {
   useEffect(() => {
     return () => {
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current.getTracks().forEach(
+          (track) => track.stop()
+        );
+
         streamRef.current = null;
       }
     };
@@ -127,13 +166,17 @@ function Login() {
 
       {/* Left Welcome Section */}
       <div className="login-welcome">
+
         <div className="brand">
           <h1>IntelliTriage</h1>
           <span>SMARTER TRIAGE. BETTER CARE.</span>
         </div>
 
         <div className="welcome-content">
-          <h2>Welcome to the Future of Clinical Triage</h2>
+          <h2>
+            Welcome to the Future of Clinical Triage
+          </h2>
+
           <p>
             An intelligent clinical support system designed
             to assist healthcare professionals in patient
@@ -142,12 +185,15 @@ function Login() {
         </div>
 
         <div className="welcome-footer">
-          Supporting healthcare professionals with intelligent technology.
+          Supporting healthcare professionals with
+          intelligent technology.
         </div>
+
       </div>
 
       {/* Right Login Section */}
       <div className="login-section">
+
         <div className="login-box">
 
           <h2>Staff Login</h2>
@@ -158,40 +204,65 @@ function Login() {
 
           <form onSubmit={handleLogin}>
 
-            <label>Unique IntelliTriage ID</label>
+            {/* Staff Code / Unique ID */}
+            <label htmlFor="staff_code">
+              Staff Code / Unique ID
+            </label>
 
             <input
               type="text"
-              name="uniqueId"
-              placeholder="Enter your IntelliTriage ID"
+              id="staff_code"
+              name="staff_code"
+              placeholder="Enter your Staff Code / Unique ID"
+              value={form.staff_code}
+              onChange={handleChange}
+              autoComplete="username"
               required
             />
 
-            <label>Password</label>
+            {/* Password */}
+            <label htmlFor="password">
+              Password
+            </label>
 
             <input
               type={showPassword ? "text" : "password"}
+              id="password"
               name="password"
               placeholder="Enter your password"
+              value={form.password}
+              onChange={handleChange}
+              autoComplete="current-password"
               required
             />
 
             <button
               type="button"
               className="password-toggle"
-              onClick={() => setShowPassword(!showPassword)}
+              onClick={() =>
+                setShowPassword(!showPassword)
+              }
             >
-              {showPassword ? "Hide Password" : "Show Password"}
+              {showPassword
+                ? "Hide Password"
+                : "Show Password"}
             </button>
 
             <div className="forgot-password">
-              <a href="#">Forgot Password?</a>
+              <a href="#">
+                Forgot Password?
+              </a>
             </div>
 
-            {/* Live Photo Section */}
+            {/* Optional Live Photo */}
             <div className="login-camera">
 
-              <label>Live Photo</label>
+              <label>Live Photo (Optional)</label>
+
+              <p>
+                Camera capture is optional and is not
+                required by the current backend login request.
+              </p>
 
               {!capturedPhoto && !cameraActive && (
                 <button
@@ -244,14 +315,16 @@ function Login() {
               <canvas ref={canvasRef} hidden />
 
               {cameraError && (
-                <p className="camera-error">{cameraError}</p>
+                <p className="camera-error">
+                  {cameraError}
+                </p>
               )}
 
             </div>
 
-            {/* Login Validation Message */}
+            {/* Login Error Message */}
             {loginError && (
-              <p className="login-error">
+              <p className="login-error" role="alert">
                 {loginError}
               </p>
             )}
@@ -267,6 +340,7 @@ function Login() {
           </p>
 
         </div>
+
       </div>
 
     </div>

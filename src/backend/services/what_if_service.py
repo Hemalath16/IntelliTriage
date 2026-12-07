@@ -3,7 +3,9 @@ def validate_what_if_input(
     original_symptoms,
     original_vitals,
     modified_symptoms,
-    modified_vitals
+    modified_vitals,
+    original_observations=None,
+    modified_observations=None
 ):
     errors = []
 
@@ -19,7 +21,6 @@ def validate_what_if_input(
     if not isinstance(modified_vitals, dict):
         errors.append("Modified vital signs must be an object.")
 
-    # Support both symptom strings and symptom objects
     for label, symptoms in [
         ("Original", original_symptoms),
         ("Modified", modified_symptoms)
@@ -33,7 +34,6 @@ def validate_what_if_input(
                         )
                 elif isinstance(item, dict):
                     name = item.get("symptom_name")
-
                     if not isinstance(name, str) or not name.strip():
                         errors.append(
                             f"{label} symptom objects require symptom_name."
@@ -43,6 +43,54 @@ def validate_what_if_input(
                         f"{label} symptoms must contain strings or symptom objects."
                     )
 
+    for label, observations in [
+        ("Original", original_observations),
+        ("Modified", modified_observations)
+    ]:
+        if observations is None:
+            continue
+
+        if not isinstance(observations, list):
+            errors.append(
+                f"{label} clinical observations must be a list."
+            )
+            continue
+
+        seen_names = set()
+
+        for observation in observations:
+            if not isinstance(observation, dict):
+                errors.append(
+                    f"{label} clinical observations must contain objects."
+                )
+                continue
+
+            name = observation.get("observation_name")
+
+            if not isinstance(name, str) or not name.strip():
+                errors.append(
+                    f"{label} observations require observation_name."
+                )
+                continue
+
+            normalized_name = name.strip().casefold()
+
+            if normalized_name in seen_names:
+                errors.append(
+                    f"{label} observations contain duplicate names: {normalized_name}."
+                )
+
+            seen_names.add(normalized_name)
+
+            status = observation.get("status")
+
+            if not isinstance(status, str) or status.upper() not in [
+                "YES", "NO", "NOT_ASSESSED", "UNKNOWN"
+            ]:
+                errors.append(
+                    f"{label} observation {name} has an invalid status."
+                )
+
     return {
         "is_valid": len(errors) == 0,
         "validation_errors": errors
@@ -50,14 +98,11 @@ def validate_what_if_input(
 
 
 def get_symptom_name(item):
-    """Extract symptom name from either supported input format."""
-
     if isinstance(item, str):
         return item.strip()
 
     if isinstance(item, dict):
         name = item.get("symptom_name")
-
         if isinstance(name, str):
             return name.strip()
 
@@ -65,8 +110,6 @@ def get_symptom_name(item):
 
 
 def normalize_symptoms(symptoms):
-    """Create a case-insensitive symptom lookup."""
-
     normalized = {}
 
     for item in symptoms:
@@ -79,8 +122,6 @@ def normalize_symptoms(symptoms):
 
 
 def compare_vital_signs(original_vitals, modified_vitals):
-    """Identify changes between original and modified vital signs."""
-
     changes = []
 
     all_fields = set(original_vitals) | set(modified_vitals)
@@ -99,19 +140,66 @@ def compare_vital_signs(original_vitals, modified_vitals):
     return changes
 
 
+def normalize_observations(observations):
+    normalized = {}
+
+    if observations is None:
+        return normalized
+
+    for observation in observations:
+        name = observation["observation_name"].strip().casefold()
+        normalized[name] = observation
+
+    return normalized
+
+
+def compare_clinical_observations(
+    original_observations,
+    modified_observations
+):
+    original = normalize_observations(original_observations)
+    modified = normalize_observations(modified_observations)
+
+    added = []
+    removed = []
+    changed = []
+
+    for name in sorted(modified.keys() - original.keys()):
+        added.append(modified[name])
+
+    for name in sorted(original.keys() - modified.keys()):
+        removed.append(original[name])
+
+    for name in sorted(original.keys() & modified.keys()):
+        if original[name] != modified[name]:
+            changed.append({
+                "observation_name": name,
+                "original": original[name],
+                "modified": modified[name]
+            })
+
+    return {
+        "added_observations": added,
+        "removed_observations": removed,
+        "changed_observations": changed
+    }
+
+
 def simulate_assessment(
     original_symptoms,
     original_vitals,
     modified_symptoms,
-    modified_vitals
+    modified_vitals,
+    original_observations=None,
+    modified_observations=None
 ):
-    """Compare two assessment scenarios without predicting urgency."""
-
     validation = validate_what_if_input(
         original_symptoms,
         original_vitals,
         modified_symptoms,
-        modified_vitals
+        modified_vitals,
+        original_observations,
+        modified_observations
     )
 
     if not validation["is_valid"]:
@@ -140,33 +228,45 @@ def simulate_assessment(
         modified_vitals
     )
 
+    observation_comparison = compare_clinical_observations(
+        original_observations,
+        modified_observations
+    )
+
     total_changes = (
         len(added_symptoms)
         + len(removed_symptoms)
         + len(vital_changes)
+        + len(observation_comparison["added_observations"])
+        + len(observation_comparison["removed_observations"])
+        + len(observation_comparison["changed_observations"])
     )
 
     return {
         "is_valid": True,
         "original_scenario": {
             "symptoms": original_symptoms,
-            "vital_signs": original_vitals
+            "vital_signs": original_vitals,
+            "clinical_observations": original_observations
         },
         "modified_scenario": {
             "symptoms": modified_symptoms,
-            "vital_signs": modified_vitals
+            "vital_signs": modified_vitals,
+            "clinical_observations": modified_observations
         },
         "comparison": {
             "added_symptoms": added_symptoms,
             "removed_symptoms": removed_symptoms,
             "changed_vital_signs": vital_changes,
+            **observation_comparison,
             "total_changes": total_changes
         },
         "simulation_status": "comparison_completed",
         "urgency_prediction": None,
+        "requires_clinician_review": True,
         "note": (
-            "Input differences were identified successfully. "
-            "Clinical urgency prediction requires approved "
-            "clinical rules and has not been performed."
+            "Scenario differences were identified. "
+            "This comparison does not determine clinical urgency "
+            "or replace professional clinical assessment."
         )
     }

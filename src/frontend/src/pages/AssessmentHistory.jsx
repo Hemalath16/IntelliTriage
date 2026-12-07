@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -7,73 +7,69 @@ import {
   ArrowLeft,
   Search,
   ClipboardList,
-  CalendarDays,
   UserRound,
   Eye,
   X,
-  Clock,
   FileText,
   HeartPulse,
+  AlertTriangle,
+  BrainCircuit
 } from "lucide-react";
 
 import "./AssessmentHistory.css";
 
-const STORAGE_KEY = "intellitriage_assessments";
-
 function AssessmentHistory() {
   const navigate = useNavigate();
 
-  const [assessments, setAssessments] = useState([]);
+  // Assessment records will be populated during backend integration.
+  const [assessments] = useState([]);
+
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAssessment, setSelectedAssessment] = useState(null);
 
-  useEffect(() => {
-    const loadAssessments = () => {
-      const savedData = localStorage.getItem(STORAGE_KEY);
+  // Safely format array or text values.
+  const formatValue = (value) => {
+    if (Array.isArray(value)) {
+      return value.length > 0 ? value.join(", ") : "None recorded";
+    }
 
-      try {
-        const parsedData = savedData ? JSON.parse(savedData) : [];
-        setAssessments(Array.isArray(parsedData) ? parsedData : []);
-      } catch {
-        setAssessments([]);
-      }
-    };
+    if (value === null || value === undefined || value === "") {
+      return "Not available";
+    }
 
-    loadAssessments();
+    if (typeof value === "object") {
+      return JSON.stringify(value);
+    }
 
-    window.addEventListener("focus", loadAssessments);
+    return String(value);
+  };
 
-    return () => {
-      window.removeEventListener("focus", loadAssessments);
-    };
-  }, []);
-
+  // Search using verified backend assessment fields.
   const filteredAssessments = assessments.filter((item) => {
     const search = searchTerm.toLowerCase();
 
-    return (
-      item.assessment_id?.toLowerCase().includes(search) ||
-      item.patient_id?.toLowerCase().includes(search) ||
-      item.patient_name?.toLowerCase().includes(search) ||
-      item.chief_complaint?.toLowerCase().includes(search)
+    const searchableFields = [
+      item.patient_id,
+      item.visit_id,
+      item.urgency_level,
+      item.possible_conditions,
+      item.red_flags,
+      item.explanation,
+      item.missing_information,
+      item.created_by
+    ];
+
+    return searchableFields.some((field) =>
+      formatValue(field).toLowerCase().includes(search)
     );
   });
-
-  const formatDate = (date) => {
-    if (!date) return "N/A";
-
-    const parsedDate = new Date(date);
-
-    if (Number.isNaN(parsedDate.getTime())) return "N/A";
-
-    return parsedDate.toLocaleString();
-  };
 
   return (
     <div className="assessment-history-page">
 
       {/* TOP NAVIGATION */}
       <header className="history-topbar">
+
         <div className="history-brand">
           <div className="history-logo">
             <Activity size={23} />
@@ -92,12 +88,14 @@ function AssessmentHistory() {
           <ArrowLeft size={17} />
           Dashboard
         </button>
+
       </header>
 
       <main className="history-container">
 
         {/* PAGE HEADING */}
         <section className="history-heading">
+
           <div>
             <span className="history-eyebrow">
               <ClipboardList size={15} />
@@ -107,7 +105,7 @@ function AssessmentHistory() {
             <h1>Assessment History</h1>
 
             <p>
-              View and search previously recorded patient assessments.
+              View and search previously recorded patient triage assessments.
             </p>
           </div>
 
@@ -117,11 +115,14 @@ function AssessmentHistory() {
           >
             + New Assessment
           </button>
+
         </section>
 
         {/* STATISTICS */}
         <section className="history-stats">
+
           <div className="history-stat-card">
+
             <div className="stat-icon">
               <ClipboardList size={22} />
             </div>
@@ -130,88 +131,88 @@ function AssessmentHistory() {
               <span>Total Assessments</span>
               <h2>{assessments.length}</h2>
             </div>
+
           </div>
+
         </section>
 
         {/* ASSESSMENT TABLE */}
         <section className="history-table-card">
 
           <div className="history-table-header">
+
             <div>
               <h2>All Assessments</h2>
-              <p>Recorded assessment details</p>
+              <p>Recorded patient triage assessment details</p>
             </div>
 
             <div className="history-search">
+
               <Search size={18} />
 
               <input
                 type="text"
-                placeholder="Search assessments..."
+                placeholder="Search patient ID, visit ID or urgency..."
                 value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
+                onChange={(event) =>
+                  setSearchTerm(event.target.value)
+                }
+                aria-label="Search assessments"
               />
+
             </div>
+
           </div>
 
           <div className="history-table-wrapper">
+
             <table className="history-table">
 
               <thead>
                 <tr>
-                  <th>Assessment ID</th>
-                  <th>Patient</th>
-                  <th>Chief Complaint</th>
-                  <th>Date</th>
-                  <th>Status</th>
+                  <th>Patient ID</th>
+                  <th>Visit ID</th>
+                  <th>Urgency Level</th>
+                  <th>Possible Conditions</th>
                   <th>Action</th>
                 </tr>
               </thead>
 
               <tbody>
+
                 {filteredAssessments.length > 0 ? (
-                  filteredAssessments.map((item) => (
-                    <tr key={item.assessment_id}>
+
+                  filteredAssessments.map((item, index) => (
+
+                    <tr
+                      key={`${item.patient_id || "patient"}-${item.visit_id || "visit"}-${index}`}
+                    >
 
                       <td className="assessment-id-cell">
-                        {item.assessment_id}
+                        {formatValue(item.patient_id)}
                       </td>
 
                       <td>
-                        <div className="history-patient">
-                          <div className="patient-avatar">
-                            <UserRound size={17} />
-                          </div>
-
-                          <div>
-                            <strong>{item.patient_name || "N/A"}</strong>
-                            <span>{item.patient_id || "N/A"}</span>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td>{item.chief_complaint || "N/A"}</td>
-
-                      <td>
-                        <span className="history-date">
-                          <CalendarDays size={15} />
-                          {item.assessment_date
-                            ? new Date(item.assessment_date).toLocaleDateString()
-                            : "N/A"}
-                        </span>
+                        {formatValue(item.visit_id)}
                       </td>
 
                       <td>
                         <span className="history-status">
-                          {item.status || "Pending Clinical Review"}
+                          {formatValue(item.urgency_level)}
                         </span>
+                      </td>
+
+                      <td>
+                        {formatValue(item.possible_conditions)}
                       </td>
 
                       <td>
                         <button
                           className="view-assessment-btn"
-                          onClick={() => setSelectedAssessment(item)}
-                          aria-label={`View ${item.assessment_id}`}
+                          onClick={() =>
+                            setSelectedAssessment(item)
+                          }
+                          aria-label="View assessment details"
                           title="View assessment details"
                         >
                           <Eye size={17} />
@@ -219,47 +220,69 @@ function AssessmentHistory() {
                       </td>
 
                     </tr>
+
                   ))
+
                 ) : (
+
                   <tr>
-                    <td colSpan="6">
+                    <td colSpan="5">
+
                       <div className="history-empty">
+
                         <ClipboardList size={35} />
 
-                        <h3>No assessments found</h3>
+                        <h3>
+                          {searchTerm
+                            ? "No assessments found"
+                            : "No assessment records available"}
+                        </h3>
 
                         <p>
                           {searchTerm
                             ? "Try another search term."
-                            : "Saved assessments will appear here."}
+                            : "Patient assessment records will appear here after backend integration."}
                         </p>
+
                       </div>
+
                     </td>
                   </tr>
+
                 )}
+
               </tbody>
 
             </table>
+
           </div>
+
         </section>
+
       </main>
 
       {/* ASSESSMENT DETAILS MODAL */}
       {selectedAssessment && (
+
         <div
           className="assessment-modal-overlay"
           onClick={() => setSelectedAssessment(null)}
         >
+
           <div
             className="assessment-details-modal"
             onClick={(event) => event.stopPropagation()}
           >
 
+            {/* MODAL HEADER */}
             <div className="assessment-modal-header">
+
               <div>
                 <span>ASSESSMENT RECORD</span>
                 <h2>Assessment Details</h2>
-                <p>{selectedAssessment.assessment_id}</p>
+                <p>
+                  Patient ID: {formatValue(selectedAssessment.patient_id)}
+                </p>
               </div>
 
               <button
@@ -269,116 +292,148 @@ function AssessmentHistory() {
               >
                 <X size={21} />
               </button>
+
             </div>
 
             <div className="assessment-modal-body">
 
-              {/* PATIENT INFORMATION */}
+              {/* PATIENT AND VISIT INFORMATION */}
               <div className="assessment-detail-section">
+
                 <h3>
                   <UserRound size={18} />
-                  Patient Information
+                  Patient and Visit Information
                 </h3>
 
                 <div className="assessment-detail-grid">
-                  <div>
-                    <span>Patient Name</span>
-                    <strong>{selectedAssessment.patient_name || "N/A"}</strong>
-                  </div>
 
                   <div>
                     <span>Patient ID</span>
-                    <strong>{selectedAssessment.patient_id || "N/A"}</strong>
-                  </div>
-
-                  <div>
-                    <span>Age</span>
-                    <strong>{selectedAssessment.age || "N/A"}</strong>
-                  </div>
-
-                  <div>
-                    <span>Gender</span>
-                    <strong>{selectedAssessment.gender || "N/A"}</strong>
-                  </div>
-                </div>
-              </div>
-
-              {/* SYMPTOM INFORMATION */}
-              <div className="assessment-detail-section">
-                <h3>
-                  <HeartPulse size={18} />
-                  Symptom Information
-                </h3>
-
-                <div className="assessment-detail-grid">
-                  <div>
-                    <span>Chief Complaint</span>
-                    <strong>{selectedAssessment.chief_complaint || "N/A"}</strong>
-                  </div>
-
-                  <div>
-                    <span>Duration</span>
-                    <strong>{selectedAssessment.duration || "N/A"}</strong>
-                  </div>
-
-                  <div>
-                    <span>Pain Level</span>
-                    <strong>{selectedAssessment.pain_level || "N/A"}</strong>
-                  </div>
-                </div>
-
-                <div className="assessment-detail-full">
-                  <span>Symptoms Description</span>
-                  <p>{selectedAssessment.symptoms || "No description provided."}</p>
-                </div>
-              </div>
-
-              {/* ADDITIONAL NOTES */}
-              <div className="assessment-detail-section">
-                <h3>
-                  <FileText size={18} />
-                  Additional Notes
-                </h3>
-
-                <div className="assessment-detail-full">
-                  <p>{selectedAssessment.notes || "No additional notes."}</p>
-                </div>
-              </div>
-
-              {/* ASSESSMENT STATUS */}
-              <div className="assessment-detail-section">
-                <h3>
-                  <Clock size={18} />
-                  Assessment Information
-                </h3>
-
-                <div className="assessment-detail-grid">
-                  <div>
-                    <span>Assessment Date</span>
                     <strong>
-                      {formatDate(selectedAssessment.assessment_date)}
+                      {formatValue(selectedAssessment.patient_id)}
                     </strong>
                   </div>
 
                   <div>
-                    <span>Review Status</span>
-                    <strong>{selectedAssessment.status || "Pending Clinical Review"}</strong>
+                    <span>Visit ID</span>
+                    <strong>
+                      {formatValue(selectedAssessment.visit_id)}
+                    </strong>
                   </div>
+
+                  <div>
+                    <span>Created By</span>
+                    <strong>
+                      {formatValue(selectedAssessment.created_by)}
+                    </strong>
+                  </div>
+
                 </div>
+
+              </div>
+
+              {/* TRIAGE INFORMATION */}
+              <div className="assessment-detail-section">
+
+                <h3>
+                  <BrainCircuit size={18} />
+                  Triage Assessment Information
+                </h3>
+
+                <div className="assessment-detail-grid">
+
+                  <div>
+                    <span>Urgency Level</span>
+                    <strong>
+                      {formatValue(selectedAssessment.urgency_level)}
+                    </strong>
+                  </div>
+
+                </div>
+
+                <div className="assessment-detail-full">
+
+                  <span>Possible Conditions</span>
+
+                  <p>
+                    {formatValue(selectedAssessment.possible_conditions)}
+                  </p>
+
+                </div>
+
+              </div>
+
+              {/* RED FLAGS */}
+              <div className="assessment-detail-section">
+
+                <h3>
+                  <AlertTriangle size={18} />
+                  Red Flags
+                </h3>
+
+                <div className="assessment-detail-full">
+
+                  <p>
+                    {formatValue(selectedAssessment.red_flags)}
+                  </p>
+
+                </div>
+
+              </div>
+
+              {/* EXPLANATION */}
+              <div className="assessment-detail-section">
+
+                <h3>
+                  <FileText size={18} />
+                  Assessment Explanation
+                </h3>
+
+                <div className="assessment-detail-full">
+
+                  <p>
+                    {formatValue(selectedAssessment.explanation)}
+                  </p>
+
+                </div>
+
+              </div>
+
+              {/* MISSING INFORMATION */}
+              <div className="assessment-detail-section">
+
+                <h3>
+                  <HeartPulse size={18} />
+                  Missing Information
+                </h3>
+
+                <div className="assessment-detail-full">
+
+                  <p>
+                    {formatValue(selectedAssessment.missing_information)}
+                  </p>
+
+                </div>
+
               </div>
 
             </div>
 
+            {/* MODAL FOOTER */}
             <div className="assessment-modal-footer">
+
               <button
                 onClick={() => setSelectedAssessment(null)}
               >
                 Close
               </button>
+
             </div>
 
           </div>
+
         </div>
+
       )}
 
     </div>
