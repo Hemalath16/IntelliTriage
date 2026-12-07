@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -7,67 +7,75 @@ import {
   ArrowLeft,
   ClipboardList,
   Search,
-  UserRound,
-  CalendarDays,
   Eye,
   BrainCircuit,
-  Clock,
   ShieldCheck,
+  X,
 } from "lucide-react";
 
 import "./AITriageResults.css";
 
-const STORAGE_KEY = "intellitriage_assessments";
+function formatValue(value) {
+  if (value === null || value === undefined || value === "") {
+    return "Not available";
+  }
+
+  if (Array.isArray(value)) {
+    return value.length
+      ? value.map((item) => formatValue(item)).join(", ")
+      : "None recorded";
+  }
+
+  if (typeof value === "object") {
+    return Object.entries(value)
+      .map(([key, item]) => `${key}: ${formatValue(item)}`)
+      .join(" | ");
+  }
+
+  return String(value);
+}
 
 function AITriageResults() {
   const navigate = useNavigate();
 
-  const [assessments, setAssessments] = useState([]);
+  // Records will be supplied by Member 3 during integration.
+  const [assessments] = useState([]);
+
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAssessment, setSelectedAssessment] = useState(null);
 
-  useEffect(() => {
-    const loadAssessments = () => {
-      try {
-        const savedData = localStorage.getItem(STORAGE_KEY);
-        const parsedData = savedData ? JSON.parse(savedData) : [];
+  const filteredAssessments = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
 
-        setAssessments(
-          Array.isArray(parsedData) ? parsedData : []
-        );
-      } catch {
-        setAssessments([]);
-      }
-    };
+    if (!search) return assessments;
 
-    loadAssessments();
-
-    window.addEventListener("focus", loadAssessments);
-
-    return () => {
-      window.removeEventListener("focus", loadAssessments);
-    };
-  }, []);
-
-  const filteredAssessments = assessments.filter((item) => {
-    const search = searchTerm.toLowerCase();
-
-    return (
-      item.assessment_id?.toLowerCase().includes(search) ||
-      item.patient_id?.toLowerCase().includes(search) ||
-      item.patient_name?.toLowerCase().includes(search) ||
-      item.chief_complaint?.toLowerCase().includes(search)
+    return assessments.filter((item) =>
+      [
+        item.patient_id,
+        item.visit_id,
+        item.urgency_level,
+        item.created_by,
+        item.explanation,
+      ].some((value) =>
+        String(value ?? "").toLowerCase().includes(search)
+      )
     );
-  });
+  }, [assessments, searchTerm]);
 
   const formatDate = (date) => {
-    if (!date) return "N/A";
+    if (!date) return "Not available";
 
     const parsedDate = new Date(date);
 
-    if (Number.isNaN(parsedDate.getTime())) return "N/A";
+    if (Number.isNaN(parsedDate.getTime())) {
+      return "Not available";
+    }
 
     return parsedDate.toLocaleString();
+  };
+
+  const closeModal = () => {
+    setSelectedAssessment(null);
   };
 
   return (
@@ -108,7 +116,8 @@ function AITriageResults() {
             <h1>AI Triage Results</h1>
 
             <p>
-              Review patient assessments and clinical evaluation status.
+              Review triage assessment information and clinical
+              evaluation results.
             </p>
           </div>
         </section>
@@ -121,15 +130,16 @@ function AITriageResults() {
             <h3>Clinical Review Required</h3>
 
             <p>
-              Clinical severity classification and department
-              recommendations will appear after integration of the
-              clinically reviewed triage protocols. This page does
-              not independently diagnose or classify patients.
+              Triage results are intended to support clinical
+              decision-making. Urgency levels and possible conditions
+              must be reviewed by qualified healthcare professionals.
+              IntelliTriage does not replace professional medical
+              assessment.
             </p>
           </div>
         </section>
 
-        {/* STATISTICS */}
+        {/* ASSESSMENT STATISTICS */}
         <section className="ai-results-stats">
           <div className="ai-results-stat-card">
             <div className="ai-stat-icon">
@@ -144,29 +154,26 @@ function AITriageResults() {
 
           <div className="ai-results-stat-card">
             <div className="ai-stat-icon pending">
-              <Clock size={22} />
+              <ShieldCheck size={22} />
             </div>
 
             <div>
-              <span>Awaiting Clinical Review</span>
-              <h2>
-                {assessments.filter(
-                  (item) =>
-                    !item.status ||
-                    item.status === "Pending Clinical Review"
-                ).length}
-              </h2>
+              <span>Clinical Review</span>
+              <h2>Required</h2>
             </div>
           </div>
         </section>
 
-        {/* ASSESSMENT RECORDS */}
+        {/* ASSESSMENT TABLE */}
         <section className="ai-results-table-card">
 
           <div className="ai-results-table-header">
             <div>
               <h2>Patient Assessment Records</h2>
-              <p>Assessment records available for clinical review</p>
+
+              <p>
+                Triage assessment records available for review
+              </p>
             </div>
 
             <div className="ai-results-search">
@@ -174,7 +181,7 @@ function AITriageResults() {
 
               <input
                 type="text"
-                placeholder="Search patient or assessment..."
+                placeholder="Search Patient ID or Visit ID..."
                 value={searchTerm}
                 onChange={(event) =>
                   setSearchTerm(event.target.value)
@@ -188,62 +195,42 @@ function AITriageResults() {
 
               <thead>
                 <tr>
-                  <th>Assessment ID</th>
-                  <th>Patient</th>
-                  <th>Chief Complaint</th>
-                  <th>Assessment Date</th>
-                  <th>Review Status</th>
+                  <th>Patient ID</th>
+                  <th>Visit ID</th>
+                  <th>Urgency Level</th>
+                  <th>Possible Conditions</th>
+                  <th>Created By</th>
                   <th>Action</th>
                 </tr>
               </thead>
 
               <tbody>
                 {filteredAssessments.length > 0 ? (
-                  filteredAssessments.map((item) => (
-                    <tr key={item.assessment_id}>
-
+                  filteredAssessments.map((item, index) => (
+                    <tr
+                      key={
+                        item.assessment_id ||
+                        `${item.patient_id}-${item.visit_id}-${index}`
+                      }
+                    >
                       <td className="ai-assessment-id">
-                        {item.assessment_id || "N/A"}
+                        {formatValue(item.patient_id)}
                       </td>
 
                       <td>
-                        <div className="ai-patient-info">
-                          <div className="ai-patient-avatar">
-                            <UserRound size={17} />
-                          </div>
-
-                          <div>
-                            <strong>
-                              {item.patient_name || "N/A"}
-                            </strong>
-
-                            <span>
-                              {item.patient_id || "N/A"}
-                            </span>
-                          </div>
-                        </div>
+                        {formatValue(item.visit_id)}
                       </td>
 
                       <td>
-                        {item.chief_complaint || "N/A"}
+                        {formatValue(item.urgency_level)}
                       </td>
 
                       <td>
-                        <span className="ai-assessment-date">
-                          <CalendarDays size={15} />
-
-                          {item.assessment_date
-                            ? new Date(
-                                item.assessment_date
-                              ).toLocaleDateString()
-                            : "N/A"}
-                        </span>
+                        {formatValue(item.possible_conditions)}
                       </td>
 
                       <td>
-                        <span className="ai-review-status">
-                          {item.status || "Pending Clinical Review"}
-                        </span>
+                        {formatValue(item.created_by)}
                       </td>
 
                       <td>
@@ -252,13 +239,12 @@ function AITriageResults() {
                           onClick={() =>
                             setSelectedAssessment(item)
                           }
-                          title="View assessment"
-                          aria-label="View assessment"
+                          title="View triage details"
+                          aria-label="View triage details"
                         >
                           <Eye size={17} />
                         </button>
                       </td>
-
                     </tr>
                   ))
                 ) : (
@@ -267,10 +253,15 @@ function AITriageResults() {
                       <div className="ai-results-empty">
                         <ClipboardList size={35} />
 
-                        <h3>No assessment records found</h3>
+                        <h3>
+                          {searchTerm
+                            ? "No matching assessment records"
+                            : "No assessment records available"}
+                        </h3>
 
                         <p>
-                          Saved patient assessments will appear here.
+                          Triage assessment records will appear
+                          here after backend integration by Member 3.
                         </p>
                       </div>
                     </td>
@@ -281,117 +272,130 @@ function AITriageResults() {
             </table>
           </div>
         </section>
-
       </main>
 
-      {/* ASSESSMENT DETAILS */}
+      {/* TRIAGE ASSESSMENT DETAILS MODAL */}
       {selectedAssessment && (
         <div
           className="ai-modal-overlay"
-          onClick={() => setSelectedAssessment(null)}
+          onClick={closeModal}
         >
           <div
             className="ai-details-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ai-modal-title"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="ai-modal-header">
               <div>
-                <span>ASSESSMENT RECORD</span>
-                <h2>Patient Assessment</h2>
-                <p>{selectedAssessment.assessment_id}</p>
+                <span>TRIAGE ASSESSMENT RECORD</span>
+
+                <h2 id="ai-modal-title">
+                  Assessment Details
+                </h2>
+
+                <p>
+                  Patient ID:{" "}
+                  {formatValue(selectedAssessment.patient_id)}
+                </p>
               </div>
 
               <button
-                onClick={() => setSelectedAssessment(null)}
-                aria-label="Close"
+                onClick={closeModal}
+                aria-label="Close assessment details"
               >
-                ×
+                <X size={21} />
               </button>
             </div>
 
             <div className="ai-modal-body">
-              <div className="ai-detail-item">
-                <span>Patient Name</span>
-                <strong>
-                  {selectedAssessment.patient_name || "N/A"}
-                </strong>
-              </div>
 
               <div className="ai-detail-item">
                 <span>Patient ID</span>
                 <strong>
-                  {selectedAssessment.patient_id || "N/A"}
+                  {formatValue(selectedAssessment.patient_id)}
                 </strong>
               </div>
 
               <div className="ai-detail-item">
-                <span>Age / Gender</span>
+                <span>Visit ID</span>
                 <strong>
-                  {selectedAssessment.age || "N/A"} /{" "}
-                  {selectedAssessment.gender || "N/A"}
+                  {formatValue(selectedAssessment.visit_id)}
                 </strong>
               </div>
 
               <div className="ai-detail-item">
-                <span>Chief Complaint</span>
+                <span>Urgency Level</span>
                 <strong>
-                  {selectedAssessment.chief_complaint || "N/A"}
+                  {formatValue(selectedAssessment.urgency_level)}
                 </strong>
               </div>
 
               <div className="ai-detail-item">
-                <span>Symptoms</span>
+                <span>Created By</span>
                 <strong>
-                  {selectedAssessment.symptoms || "N/A"}
+                  {formatValue(selectedAssessment.created_by)}
                 </strong>
               </div>
 
-              <div className="ai-detail-item">
-                <span>Duration</span>
+              <div className="ai-detail-item ai-detail-full">
+                <span>Possible Conditions</span>
                 <strong>
-                  {selectedAssessment.duration || "N/A"}
+                  {formatValue(
+                    selectedAssessment.possible_conditions
+                  )}
                 </strong>
               </div>
 
-              <div className="ai-detail-item">
-                <span>Pain Level</span>
+              <div className="ai-detail-item ai-detail-full">
+                <span>Red Flags</span>
                 <strong>
-                  {selectedAssessment.pain_level || "N/A"}
+                  {formatValue(selectedAssessment.red_flags)}
                 </strong>
               </div>
 
-              <div className="ai-detail-item">
+              <div className="ai-detail-item ai-detail-full">
+                <span>Explanation</span>
+                <strong>
+                  {formatValue(selectedAssessment.explanation)}
+                </strong>
+              </div>
+
+              <div className="ai-detail-item ai-detail-full">
+                <span>Missing Information</span>
+                <strong>
+                  {formatValue(
+                    selectedAssessment.missing_information
+                  )}
+                </strong>
+              </div>
+
+              <div className="ai-detail-item ai-detail-full">
                 <span>Assessment Date</span>
                 <strong>
-                  {formatDate(selectedAssessment.assessment_date)}
-                </strong>
-              </div>
-
-              <div className="ai-detail-item">
-                <span>Additional Notes</span>
-                <strong>
-                  {selectedAssessment.notes || "No additional notes"}
+                  {formatDate(selectedAssessment.created_at)}
                 </strong>
               </div>
 
               <div className="ai-pending-message">
-                <Clock size={19} />
+                <ShieldCheck size={19} />
 
                 <div>
-                  <strong>Clinical classification pending</strong>
+                  <strong>Professional Clinical Review</strong>
 
                   <p>
-                    No AI severity level or department recommendation
-                    has been generated yet.
+                    Review the recorded triage information and
+                    make clinical decisions according to approved
+                    clinical protocols.
                   </p>
                 </div>
               </div>
+
             </div>
 
             <div className="ai-modal-footer">
-              <button
-                onClick={() => setSelectedAssessment(null)}
-              >
+              <button onClick={closeModal}>
                 Close
               </button>
             </div>
