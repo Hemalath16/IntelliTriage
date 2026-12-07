@@ -1,5 +1,5 @@
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from flask import Blueprint, request, jsonify
 from uuid import UUID
 import re
@@ -14,6 +14,46 @@ from services.triage_engine_service import (
 triage_bp = Blueprint("triage", __name__)
 
 ALLOWED_ROLES = ["nurse", "doctor"]
+
+
+def calculate_age(date_of_birth):
+    """
+    Calculate age accurately from a date of birth.
+
+    Supports Python date objects, datetime objects and ISO date strings.
+    Returns None if the date is missing, invalid or in the future.
+    """
+
+    if not date_of_birth:
+        return None
+
+    try:
+        if isinstance(date_of_birth, datetime):
+            dob = date_of_birth.date()
+
+        elif isinstance(date_of_birth, date):
+            dob = date_of_birth
+
+        elif isinstance(date_of_birth, str):
+            dob = date.fromisoformat(date_of_birth.strip())
+
+        else:
+            return None
+
+        today = date.today()
+
+        if dob > today:
+            return None
+
+        age = today.year - dob.year
+
+        if (today.month, today.day) < (dob.month, dob.day):
+            age -= 1
+
+        return age
+
+    except (ValueError, TypeError):
+        return None
 
 
 def valid_uuid(value):
@@ -48,6 +88,7 @@ def deduplicate_symptoms(symptoms):
         if normalized_name not in symptom_indexes:
             symptom_indexes[normalized_name] = len(unique_symptoms)
             unique_symptoms.append(dict(symptom))
+
         else:
             existing = unique_symptoms[symptom_indexes[normalized_name]]
 
@@ -87,7 +128,13 @@ def load_visit_assessment_records(client, patient_id, visit_id):
         .execute()
     )
 
-    patient = patient_result.data
+    patient = dict(patient_result.data)
+
+    # Calculate age from the stored date of birth.
+    # Missing or invalid DOB produces None, never an invented age.
+    patient["age"] = calculate_age(
+        patient.get("date_of_birth")
+    )
 
     visit_result = (
         client.table("visits")
@@ -131,7 +178,13 @@ def evaluate_saved_visit(client, patient_id, visit_id):
         visit_id
     )
 
-    return run_triage_engine(patient, symptoms, vital_signs)
+    # No verified clinical-observations database source exists yet.
+    return run_triage_engine(
+        patient,
+        symptoms,
+        vital_signs,
+        None
+    )
 
 
 # 1. Evaluate manually supplied assessment inputs
@@ -156,10 +209,13 @@ def evaluate_triage():
         if role not in ALLOWED_ROLES:
             return jsonify({"error": "Clinical staff access required"}), 403
 
+        clinical_observations = data.get("clinical_observations")
+
         result = run_triage_engine(
             data.get("patient"),
             data.get("symptoms"),
-            data.get("vital_signs")
+            data.get("vital_signs"),
+            clinical_observations
         )
 
         return jsonify({
@@ -525,5 +581,5 @@ def get_doctor_feedback_history(assessment_id):
     except Exception as error:
         print("FEEDBACK HISTORY ERROR:", repr(error))
         return jsonify({
-            "error": "Unable to retrieve doctor feedback history"
+            "error": "Unable to retrieve feedback history"
         }), 500
