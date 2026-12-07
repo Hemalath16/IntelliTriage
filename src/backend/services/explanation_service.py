@@ -62,9 +62,9 @@ def generate_assessment_explanation(
         "respiratory_rate",
         "systolic_bp",
         "diastolic_bp",
-        "oxygen_saturation"
+        "oxygen_saturation",
+        "avpu"
     ]
-
     recorded_vitals = {}
 
     for field in vital_fields:
