@@ -4,6 +4,7 @@ from uuid import UUID
 
 from services.auth_service import verify_user
 from config.supabase_client import get_authenticated_client
+from services.missing_info_service import check_missing_information
 
 
 clinical_records_bp = Blueprint(
@@ -21,11 +22,24 @@ def get_clinical_client():
         return None, None, (jsonify({"error": error}), 401)
 
     auth_header = request.headers.get("Authorization")
-    token = auth_header.split(" ", 1)[1]
 
-    client = get_authenticated_client(token)
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None, None, (
+            jsonify({"error": "Authorization token is required"}),
+            401
+        )
+
+    token = auth_header.split(" ", 1)[1].strip()
+
+    if not token:
+        return None, None, (
+            jsonify({"error": "Invalid authorization token"}),
+            401
+        )
 
     try:
+        client = get_authenticated_client(token)
+
         role_result = (
             client.table("user_roles")
             .select("role")
@@ -79,7 +93,7 @@ def record_symptoms():
 
     data = request.get_json(silent=True)
 
-    if not data:
+    if not isinstance(data, dict):
         return jsonify({"error": "Request data is required"}), 400
 
     visit_id = data.get("visit_id")
@@ -176,7 +190,7 @@ def record_medical_history():
 
     data = request.get_json(silent=True)
 
-    if not data:
+    if not isinstance(data, dict):
         return jsonify({"error": "Request data is required"}), 400
 
     patient_id = data.get("patient_id")
@@ -254,5 +268,104 @@ def get_medical_history(patient_id):
         print("MEDICAL HISTORY RETRIEVAL ERROR:", repr(error))
 
         return jsonify({
-            "error": "Unable to retrieve medical history"
+            "error": "Unable to retrieve patient medical history"
+        }), 500
+
+
+# 5. Check completeness of a patient assessment
+@clinical_records_bp.route(
+    "/api/clinical/assessment-completeness",
+    methods=["POST"]
+)
+def check_assessment_completeness():
+
+    client, user, error_response = get_clinical_client()
+
+    if error_response:
+        return error_response
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request data is required"}), 400
+
+    patient_id = data.get("patient_id")
+    visit_id = data.get("visit_id")
+
+    if not patient_id or not visit_id:
+        return jsonify({
+            "error": "Patient ID and visit ID are required"
+        }), 400
+
+    if not valid_uuid(patient_id) or not valid_uuid(visit_id):
+        return jsonify({
+            "error": "Invalid patient ID or visit ID"
+        }), 400
+
+    try:
+        patient_result = (
+            client.table("patients")
+            .select("id, date_of_birth, gender")
+            .eq("id", patient_id)
+            .single()
+            .execute()
+        )
+
+        visit_result = (
+            client.table("visits")
+            .select("id, patient_id")
+            .eq("id", visit_id)
+            .single()
+            .execute()
+        )
+
+        if visit_result.data["patient_id"] != patient_id:
+            return jsonify({
+                "error": "Visit does not belong to this patient"
+            }), 400
+
+        symptoms_result = (
+            client.table("patient_symptoms")
+            .select("symptom_name, duration")
+            .eq("visit_id", visit_id)
+            .execute()
+        )
+
+        # Retrieve all six required vital signs
+        vitals_result = (
+            client.table("vital_signs")
+            .select(
+                "temperature, heart_rate, respiratory_rate, "
+                "systolic_bp, diastolic_bp, oxygen_saturation"
+            )
+            .eq("visit_id", visit_id)
+            .order("recorded_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+
+        symptoms = symptoms_result.data or []
+        vital_records = vitals_result.data or []
+
+        vital_signs = (
+            vital_records[0] if vital_records else {}
+        )
+
+        result = check_missing_information(
+            patient_result.data,
+            symptoms,
+            vital_signs
+        )
+
+        return jsonify({
+            "patient_id": patient_id,
+            "visit_id": visit_id,
+            "assessment_completeness": result
+        }), 200
+
+    except Exception as error:
+        print("ASSESSMENT COMPLETENESS ERROR:", repr(error))
+
+        return jsonify({
+            "error": "Unable to check assessment completeness"
         }), 500
