@@ -21,14 +21,19 @@ REQUIRED_VITALS = [
     "oxygen_saturation",
 ]
 
-# Blood pressure is additionally required for the specified
-# pregnancy-related RED criteria when the patient is pregnant.
+# Blood pressure is additionally required when the patient
+# is recorded as pregnant.
 PREGNANCY_REQUIRED_VITALS = [
     "systolic_bp",
     "diastolic_bp",
 ]
 
-VALID_AVPU_VALUES = ["A", "V", "P", "U"]
+VALID_AVPU_VALUES = [
+    "A",
+    "V",
+    "P",
+    "U",
+]
 
 VALID_OBSERVATION_STATUSES = [
     "YES",
@@ -47,12 +52,28 @@ VALID_PREGNANCY_STATUSES = [
 
 def _is_numeric(value):
     """Return True only for finite numeric values."""
+
     if isinstance(value, bool):
         return False
 
     try:
         return math.isfinite(float(value))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def _is_valid_iso_datetime(value):
+    """Check whether a value is a valid ISO date-time string."""
+
+    if not isinstance(value, str) or not value.strip():
+        return False
+
+    try:
+        datetime.fromisoformat(
+            value.strip().replace("Z", "+00:00")
+        )
+        return True
+    except ValueError:
         return False
 
 
@@ -61,6 +82,7 @@ def _validate_observations(clinical_observations, errors, missing):
     Validate structured clinical observations.
 
     Expected format:
+
     [
         {
             "observation_name": "respiratory_distress",
@@ -71,6 +93,8 @@ def _validate_observations(clinical_observations, errors, missing):
             "recorded_at": None
         }
     ]
+
+    Missing observations are not interpreted as negative.
     """
 
     if clinical_observations is None:
@@ -90,6 +114,7 @@ def _validate_observations(clinical_observations, errors, missing):
             errors.append(f"{prefix} must be an object.")
             continue
 
+        # Validate observation name.
         name = observation.get("observation_name")
 
         if not isinstance(name, str) or not name.strip():
@@ -107,18 +132,20 @@ def _validate_observations(clinical_observations, errors, missing):
         else:
             seen_names.add(normalized_name)
 
+        # Validate observation status.
         status = observation.get("status")
 
         if not isinstance(status, str):
             errors.append(
                 f"{prefix} requires a valid observation status."
             )
-        elif status.upper() not in VALID_OBSERVATION_STATUSES:
+        elif status.strip().upper() not in VALID_OBSERVATION_STATUSES:
             errors.append(
                 f"{prefix} status must be YES, NO, "
                 "NOT_ASSESSED, or UNKNOWN."
             )
 
+        # Validate optional value.
         value = observation.get("value")
 
         if value is not None and not isinstance(
@@ -128,32 +155,31 @@ def _validate_observations(clinical_observations, errors, missing):
                 f"{prefix} value must be a simple data value."
             )
 
+        # Validate optional unit.
         unit = observation.get("unit")
 
         if unit is not None and not isinstance(unit, str):
-            errors.append(f"{prefix} unit must be text.")
+            errors.append(
+                f"{prefix} unit must be text."
+            )
 
+        # Validate optional notes.
         notes = observation.get("notes")
 
         if notes is not None and not isinstance(notes, str):
-            errors.append(f"{prefix} notes must be text.")
+            errors.append(
+                f"{prefix} notes must be text."
+            )
 
+        # Validate optional recording date and time.
         recorded_at = observation.get("recorded_at")
 
         if recorded_at is not None:
-            if not isinstance(recorded_at, str):
+            if not _is_valid_iso_datetime(recorded_at):
                 errors.append(
-                    f"{prefix} recorded_at must be an ISO date-time string."
+                    f"{prefix} recorded_at must be a valid "
+                    "ISO date-time string."
                 )
-            else:
-                try:
-                    datetime.fromisoformat(
-                        recorded_at.replace("Z", "+00:00")
-                    )
-                except ValueError:
-                    errors.append(
-                        f"{prefix} recorded_at is not a valid date-time."
-                    )
 
 
 def validate_adult_iitt_input(
@@ -167,6 +193,9 @@ def validate_adult_iitt_input(
 
     The fourth argument is optional to preserve compatibility
     with existing calls using three arguments.
+
+    This function validates input only. It does not perform
+    clinical urgency classification.
     """
 
     errors = []
@@ -176,10 +205,13 @@ def validate_adult_iitt_input(
     if not isinstance(patient, dict):
         return {
             "is_valid": False,
-            "errors": ["Patient information must be an object."],
+            "errors": [
+                "Patient information must be an object."
+            ],
             "missing_information": [],
         }
 
+    # 2. Validate patient age.
     age = patient.get("age")
 
     if not _is_numeric(age):
@@ -199,22 +231,36 @@ def validate_adult_iitt_input(
                 "aged 12 years and above."
             )
 
-    # 2. Validate pregnancy status when supplied.
+    # 3. Validate pregnancy status when supplied.
     pregnancy_status = patient.get("pregnancy_status")
 
+    normalized_pregnancy_status = None
+
     if pregnancy_status is not None:
-        if (
-            not isinstance(pregnancy_status, str)
-            or pregnancy_status.upper() not in VALID_PREGNANCY_STATUSES
-        ):
+
+        if not isinstance(pregnancy_status, str):
             errors.append(
                 "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
                 "UNKNOWN, or NOT_APPLICABLE."
             )
+        else:
+            normalized_pregnancy_status = (
+                pregnancy_status.strip().upper()
+            )
 
-    # 3. Validate symptoms.
+            if (
+                normalized_pregnancy_status
+                not in VALID_PREGNANCY_STATUSES
+            ):
+                errors.append(
+                    "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
+                    "UNKNOWN, or NOT_APPLICABLE."
+                )
+
+    # 4. Validate symptoms.
     if not isinstance(symptoms, list) or not symptoms:
         missing.append("Symptoms")
+
     elif not any(
         isinstance(item, dict)
         and isinstance(item.get("symptom_name"), str)
@@ -223,39 +269,45 @@ def validate_adult_iitt_input(
     ):
         missing.append("Main symptom")
 
-    # 4. Validate vital signs.
+    # 5. Validate vital signs.
     if not isinstance(vital_signs, dict):
-        errors.append("Vital signs must be an object.")
+        errors.append(
+            "Vital signs must be an object."
+        )
         vital_signs = {}
 
     required_vitals = list(REQUIRED_VITALS)
 
-    if (
-        isinstance(pregnancy_status, str)
-        and pregnancy_status.upper() == "PREGNANT"
-    ):
+    if normalized_pregnancy_status == "PREGNANT":
         required_vitals.extend(PREGNANCY_REQUIRED_VITALS)
 
     for field in required_vitals:
+
         value = vital_signs.get(field)
 
         if value is None or value == "":
             missing.append(field)
-        elif not _is_numeric(value):
-            errors.append(f"{field} must be a valid numeric value.")
 
-    # 5. Validate AVPU.
+        elif not _is_numeric(value):
+            errors.append(
+                f"{field} must be a valid numeric value."
+            )
+
+    # 6. Validate AVPU.
     avpu = vital_signs.get("avpu")
 
     if avpu is None or avpu == "":
         missing.append("avpu")
+
     elif (
         not isinstance(avpu, str)
-        or avpu.upper() not in VALID_AVPU_VALUES
+        or avpu.strip().upper() not in VALID_AVPU_VALUES
     ):
-        errors.append("avpu must be A, V, P, or U.")
+        errors.append(
+            "avpu must be A, V, P, or U."
+        )
 
-    # 6. Validate structured clinical observations.
+    # 7. Validate structured clinical observations.
     _validate_observations(
         clinical_observations,
         errors,
