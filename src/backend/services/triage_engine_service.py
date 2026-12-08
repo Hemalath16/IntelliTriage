@@ -13,10 +13,16 @@ from services.department_recommendation_service import (
     recommend_department,
 )
 
-from services.triage_rules_service import evaluate_triage_assessment
+from services.triage_rules_service import (
+    evaluate_triage_assessment,
+)
 
 
-ALLOWED_URGENCY_LEVELS = ["Emergency", "Urgent", "Routine"]
+ALLOWED_URGENCY_LEVELS = [
+    "Emergency",
+    "Urgent",
+    "Routine",
+]
 
 
 def validate_engine_input(
@@ -25,12 +31,7 @@ def validate_engine_input(
     vital_signs,
     clinical_observations=None,
 ):
-    """
-    Validate all adult IITT assessment inputs.
-
-    This function validates data completeness and structure only.
-    It does not assign clinical urgency.
-    """
+    """Validate adult IITT assessment structure and completeness."""
 
     validation = validate_adult_iitt_input(
         patient,
@@ -42,13 +43,14 @@ def validate_engine_input(
     errors = list(validation.get("errors", []))
     missing = list(validation.get("missing_information", []))
 
-    # Validate every supplied symptom entry.
     if isinstance(symptoms, list):
         for index, symptom in enumerate(symptoms):
+
             if not isinstance(symptom, dict):
                 errors.append(
                     f"Symptom at position {index} must be an object."
                 )
+
             elif (
                 not isinstance(symptom.get("symptom_name"), str)
                 or not symptom["symptom_name"].strip()
@@ -71,30 +73,30 @@ def validate_engine_output(result):
     if not isinstance(result, dict):
         return {
             "is_valid": False,
-            "error": "Triage engine output must be an object."
+            "error": "Triage engine output must be an object.",
         }
 
     if result.get("evaluation_status") != "completed":
         return {
             "is_valid": False,
-            "error": "Evaluation is not completed."
+            "error": "Evaluation is not completed.",
         }
 
     if result.get("urgency_level") not in ALLOWED_URGENCY_LEVELS:
         return {
             "is_valid": False,
-            "error": "Invalid urgency level."
+            "error": "Invalid urgency level.",
         }
 
     for field in [
         "red_flags",
         "possible_conditions",
-        "missing_information"
+        "missing_information",
     ]:
         if not isinstance(result.get(field), list):
             return {
                 "is_valid": False,
-                "error": f"{field} must be a list."
+                "error": f"{field} must be a list.",
             }
 
     explanation = result.get("explanation")
@@ -102,7 +104,7 @@ def validate_engine_output(result):
     if not isinstance(explanation, dict):
         return {
             "is_valid": False,
-            "error": "Explanation must be an object."
+            "error": "Explanation must be an object.",
         }
 
     if (
@@ -111,7 +113,7 @@ def validate_engine_output(result):
     ):
         return {
             "is_valid": False,
-            "error": "Explanation summary is required."
+            "error": "Explanation summary is required.",
         }
 
     if (
@@ -122,13 +124,53 @@ def validate_engine_output(result):
     ):
         return {
             "is_valid": False,
-            "error": "Clinical rule explanation is required."
+            "error": "Clinical rule explanation is required.",
         }
 
     return {
         "is_valid": True,
-        "error": None
+        "error": None,
     }
+
+
+def _pending_result(
+    evaluation_status,
+    evaluated_at,
+    missing_information=None,
+    clinical_observations=None,
+    explanation_summary=None,
+    explanation_detail=None,
+    is_complete=False,
+    clinical_rule_review=None,
+):
+    """Build a consistent non-classified result."""
+
+    result = {
+        "evaluation_status": evaluation_status,
+        "is_complete": is_complete,
+        "urgency_level": None,
+        "possible_conditions": [],
+        "red_flags": [],
+        "missing_information": missing_information or [],
+        "clinical_observations": clinical_observations or [],
+        "requires_clinician_review": True,
+        "explanation": {
+            "summary": (
+                explanation_summary
+                or "Clinical classification is pending."
+            ),
+            "clinical_rule_explanation": (
+                explanation_detail
+                or "No approved clinical classification was performed."
+            ),
+        },
+        "evaluated_at": evaluated_at,
+    }
+
+    if clinical_rule_review is not None:
+        result["clinical_rule_review"] = clinical_rule_review
+
+    return result
 
 
 def run_triage_engine(
@@ -138,9 +180,10 @@ def run_triage_engine(
     clinical_observations=None,
 ):
     """
-    Run the existing triage engine after validating adult IITT input.
+    Run the existing triage engine after input validation.
 
-    Clinical classification remains dependent on approved clinical rules.
+    Draft adult IITT rules can identify candidate matches,
+    but cannot assign a final category or urgency.
     """
 
     evaluated_at = datetime.now(timezone.utc).isoformat()
@@ -153,148 +196,158 @@ def run_triage_engine(
     )
 
     if not validation["is_valid"]:
-
         missing_information = list(
             validation["missing_information"]
         )
-
         missing_information.extend(
             validation["validation_errors"]
         )
 
-        return {
-            "evaluation_status": "incomplete",
-            "is_complete": False,
-            "urgency_level": None,
-            "possible_conditions": [],
-            "red_flags": [],
-            "missing_information": missing_information,
-            "explanation": {
-                "summary": (
-                    "Assessment information is incomplete or invalid."
-                ),
-                "clinical_rule_explanation": (
-                    "The clinical assessment was not executed because "
-                    "adult IITT input validation failed."
-                )
-            },
-            "evaluated_at": evaluated_at
-        }
+        return _pending_result(
+            evaluation_status="incomplete",
+            evaluated_at=evaluated_at,
+            missing_information=missing_information,
+            explanation_summary=(
+                "Assessment information is incomplete or invalid."
+            ),
+            explanation_detail=(
+                "The clinical assessment was not executed because "
+                "adult IITT input validation failed."
+            ),
+        )
 
-        # If structured clinical observations are supplied,
-    # send them to the adult IITT rules framework.
     if clinical_observations is not None:
 
         adult_iitt_result = evaluate_adult_iitt_rules(
-            clinical_observations
+            clinical_observations,
+            patient=patient,
+            symptoms=symptoms,
+            vital_signs=vital_signs,
         )
 
-        if adult_iitt_result["evaluation_status"] != "awaiting_clinical_approval":
-            return {
-                "evaluation_status": adult_iitt_result["evaluation_status"],
-                "is_complete": False,
-                "urgency_level": None,
-                "possible_conditions": [],
-                "red_flags": [],
-                "missing_information": adult_iitt_result.get(
-                    "validation_errors", []
+        if (
+            adult_iitt_result.get("evaluation_status")
+            != "awaiting_clinical_approval"
+        ):
+            missing_information = list(
+                adult_iitt_result.get("missing_information") or []
+            )
+            missing_information.extend(
+                adult_iitt_result.get("validation_errors") or []
+            )
+
+            return _pending_result(
+                evaluation_status=adult_iitt_result.get(
+                    "evaluation_status", "incomplete"
                 ),
-                "clinical_observations": adult_iitt_result.get(
+                evaluated_at=evaluated_at,
+                missing_information=missing_information,
+                clinical_observations=adult_iitt_result.get(
                     "observations", []
                 ),
-                "explanation": {
-                    "summary": (
-                        "Clinical observations require correction."
-                    ),
-                    "clinical_rule_explanation": (
-                        adult_iitt_result["reason"]
-                    )
-                },
-                "evaluated_at": evaluated_at
-            }
-
-        return {
-            "evaluation_status": "awaiting_clinical_approval",
-            "is_complete": True,
-            "urgency_level": None,
-            "possible_conditions": [],
-            "red_flags": [],
-            "missing_information": [],
-            "clinical_observations": adult_iitt_result["observations"],
-            "requires_clinician_review": True,
-            "explanation": {
-                "summary": (
-                    "Clinical observations were received and validated. "
-                    "Automated classification is pending clinical approval."
+                explanation_summary=(
+                    "Clinical observations require correction."
                 ),
-                "clinical_rule_explanation": adult_iitt_result["reason"]
-            },
-            "evaluated_at": evaluated_at
+                explanation_detail=adult_iitt_result.get(
+                    "reason",
+                    "Observation evaluation did not complete.",
+                ),
+            )
+
+        # Candidate matches are returned for draft review only.
+        # They are not copied into the final red_flags field.
+        clinical_rule_review = {
+            "mode": "draft_shadow_only",
+            "classification_enabled": False,
+            "ruleset_version": adult_iitt_result.get(
+                "ruleset_version"
+            ),
+            "candidate_matches": adult_iitt_result.get(
+                "candidate_matches", []
+            ),
+            "high_risk_vital_signs": adult_iitt_result.get(
+                "high_risk_vital_signs", []
+            ),
+            "unassessed_observations": adult_iitt_result.get(
+                "unassessed_observations", []
+            ),
+            "unresolved_criteria": adult_iitt_result.get(
+                "unresolved_criteria", []
+            ),
+            "unresolved_context": adult_iitt_result.get(
+                "unresolved_context", []
+            ),
+            "low_acuity_eligibility": adult_iitt_result.get(
+                "low_acuity_eligibility", "NOT_ESTABLISHED"
+            ),
+            "clinical_approval_status": "PENDING",
         }
 
-    # Preserve the existing three-argument evaluation path
-    # for requests that do not supply structured observations.
+        return _pending_result(
+            evaluation_status="awaiting_clinical_approval",
+            evaluated_at=evaluated_at,
+            clinical_observations=adult_iitt_result.get(
+                "observations", []
+            ),
+            explanation_summary=(
+                "Assessment information was validated. "
+                "Draft clinical rule review is available."
+            ),
+            explanation_detail=adult_iitt_result.get(
+                "reason",
+                "Clinical classification is pending approval.",
+            ),
+            is_complete=True,
+            clinical_rule_review=clinical_rule_review,
+        )
+
+    # Preserve the existing three-argument evaluation path.
     assessment = evaluate_triage_assessment(
         patient,
         symptoms,
-        vital_signs
+        vital_signs,
     )
 
     if not isinstance(assessment, dict):
-        return {
-            "evaluation_status": "engine_error",
-            "is_complete": False,
-            "urgency_level": None,
-            "possible_conditions": [],
-            "red_flags": [],
-            "missing_information": [],
-            "explanation": {
-                "summary": (
-                    "Clinical assessment could not be processed."
-                ),
-                "clinical_rule_explanation": (
-                    "The connected triage engine returned "
-                    "an invalid response."
-                )
-            },
-            "evaluated_at": evaluated_at
-        }
+        return _pending_result(
+            evaluation_status="engine_error",
+            evaluated_at=evaluated_at,
+            explanation_summary=(
+                "Clinical assessment could not be processed."
+            ),
+            explanation_detail=(
+                "The connected triage service returned an invalid response."
+            ),
+        )
 
     evaluation_status = assessment.get(
         "evaluation_status",
-        "awaiting_clinical_rules"
+        "awaiting_clinical_rules",
     )
 
-    # A completed result must pass output validation.
     if evaluation_status == "completed":
 
         engine_validation = validate_engine_output(assessment)
 
         if not engine_validation["is_valid"]:
-            return {
-                "evaluation_status": "invalid_engine_output",
-                "is_complete": False,
-                "urgency_level": None,
-                "possible_conditions": [],
-                "red_flags": [],
-                "missing_information": [
+            return _pending_result(
+                evaluation_status="invalid_engine_output",
+                evaluated_at=evaluated_at,
+                missing_information=[
                     engine_validation["error"]
                 ],
-                "explanation": {
-                    "summary": (
-                        "Clinical engine output failed validation."
-                    ),
-                    "clinical_rule_explanation": (
-                        "The assessment cannot be treated as completed "
-                        "or saved until valid engine output is received."
-                    )
-                },
-                "evaluated_at": evaluated_at
-            }
+                explanation_summary=(
+                    "Clinical engine output failed validation."
+                ),
+                explanation_detail=(
+                    "The assessment cannot be treated as completed "
+                    "or saved until valid engine output is received."
+                ),
+            )
 
         department_result = recommend_department(
-        clinical_presentation=(
-                assessment.get("clinical_presentation")
+            clinical_presentation=assessment.get(
+                "clinical_presentation"
             )
         )
 
@@ -305,37 +358,36 @@ def run_triage_engine(
             "possible_conditions": assessment["possible_conditions"],
             "red_flags": assessment["red_flags"],
             "missing_information": assessment["missing_information"],
+            "requires_clinician_review": True,
             "department_recommendation": {
                 "status": department_result["recommendation_status"],
                 "department": department_result["department"],
                 "speciality": department_result["speciality"],
                 "requires_clinician_review": True,
-                "reason": department_result["reason"]
+                "reason": department_result["reason"],
             },
             "explanation": assessment["explanation"],
-            "evaluated_at": evaluated_at
+            "evaluated_at": evaluated_at,
         }
 
-    # Never invent urgency for pending or incomplete assessments.
-    return {
-        "evaluation_status": evaluation_status,
-        "is_complete": assessment.get("is_complete", False),
-        "urgency_level": None,
-        "possible_conditions": assessment.get(
-            "possible_conditions", []
-        ),
-        "red_flags": assessment.get("red_flags", []),
-        "missing_information": assessment.get(
+    explanation = assessment.get("explanation", {})
+
+    if not isinstance(explanation, dict):
+        explanation = {}
+
+    return _pending_result(
+        evaluation_status=evaluation_status,
+        evaluated_at=evaluated_at,
+        missing_information=assessment.get(
             "missing_information", []
         ),
-        "explanation": assessment.get(
-            "explanation",
-            {
-                "summary": "Clinical classification is pending.",
-                "clinical_rule_explanation": (
-                    "No approved clinical engine output is available."
-                )
-            }
+        explanation_summary=explanation.get(
+            "summary",
+            "Clinical classification is pending.",
         ),
-        "evaluated_at": evaluated_at
-    }
+        explanation_detail=explanation.get(
+            "clinical_rule_explanation",
+            "No approved clinical engine output is available.",
+        ),
+        is_complete=assessment.get("is_complete", False),
+    )

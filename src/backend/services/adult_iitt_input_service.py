@@ -63,17 +63,34 @@ def _is_numeric(value):
 
 
 def _is_valid_iso_datetime(value):
-    """Check whether a value is a valid ISO date-time string."""
+    """
+    Validate a timezone-aware ISO 8601 date-time string.
+
+    Date-only values and timestamps without a timezone are rejected.
+    Example accepted value: 2026-12-07T15:30:00+05:30
+    """
 
     if not isinstance(value, str) or not value.strip():
         return False
 
+    timestamp = value.strip()
+
+    # A date alone is not a date-time.
+    if "T" not in timestamp.upper():
+        return False
+
     try:
-        datetime.fromisoformat(
-            value.strip().replace("Z", "+00:00")
+        parsed = datetime.fromisoformat(
+            timestamp.replace("Z", "+00:00")
         )
-        return True
-    except ValueError:
+
+        # Require an explicit timezone offset.
+        return (
+            parsed.tzinfo is not None
+            and parsed.utcoffset() is not None
+        )
+
+    except (ValueError, OverflowError):
         return False
 
 
@@ -178,7 +195,7 @@ def _validate_observations(clinical_observations, errors, missing):
             if not _is_valid_iso_datetime(recorded_at):
                 errors.append(
                     f"{prefix} recorded_at must be a valid "
-                    "ISO date-time string."
+                    "timezone-aware ISO 8601 date-time string."
                 )
 
 
