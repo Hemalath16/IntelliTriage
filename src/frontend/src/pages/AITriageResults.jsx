@@ -10,7 +10,7 @@ import {
   Eye,
   BrainCircuit,
   ShieldCheck,
-  X
+  X,
 } from "lucide-react";
 
 import "./AITriageResults.css";
@@ -49,14 +49,38 @@ function formatDate(date) {
   return parsedDate.toLocaleString();
 }
 
+// Get the actual assessment ID.
+function getAssessmentId(item) {
+  return item.assessment_id || item.id || "";
+}
+
+// Get evaluation status without inventing a result.
+function getEvaluationStatus(item) {
+  return item.evaluation_status || "Not available";
+}
+
+// Get urgency only when supplied by the backend.
+function getUrgencyLevel(item) {
+  return item.urgency_level || "Not available";
+}
+
 function AITriageResults() {
   const navigate = useNavigate();
 
-  // Member 3 will provide assessment records during integration.
+  // Backend integration will populate these records.
   const [assessments] = useState([]);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAssessment, setSelectedAssessment] = useState(null);
+
+  // Statistics based only on available records.
+  const totalAssessments = assessments.length;
+
+  const completedAssessments = assessments.filter(
+    (item) =>
+      String(item.evaluation_status || "").toLowerCase() ===
+      "completed"
+  ).length;
 
   // Search assessment records.
   const filteredAssessments = useMemo(() => {
@@ -66,14 +90,19 @@ function AITriageResults() {
 
     return assessments.filter((item) => {
       const searchableFields = [
+        item.assessment_id,
+        item.id,
         item.patient_id,
+        item.patient_code,
         item.visit_id,
+        item.evaluation_status,
         item.urgency_level,
         item.possible_conditions,
         item.red_flags,
         item.created_by,
         item.explanation,
-        item.missing_information
+        item.missing_information,
+        item.created_at,
       ];
 
       return searchableFields.some((value) =>
@@ -188,7 +217,7 @@ function AITriageResults() {
 
             <div>
               <span>Total Assessments</span>
-              <h2>{assessments.length}</h2>
+              <h2>{totalAssessments}</h2>
             </div>
 
           </div>
@@ -200,8 +229,8 @@ function AITriageResults() {
             </div>
 
             <div>
-              <span>Clinical Review</span>
-              <h2>Required</h2>
+              <span>Completed Evaluations</span>
+              <h2>{completedAssessments}</h2>
             </div>
 
           </div>
@@ -227,7 +256,7 @@ function AITriageResults() {
 
               <input
                 type="text"
-                placeholder="Search Patient ID or Visit ID..."
+                placeholder="Search assessment, patient or visit ID..."
                 value={searchTerm}
                 onChange={(event) =>
                   setSearchTerm(event.target.value)
@@ -257,11 +286,12 @@ function AITriageResults() {
 
               <thead>
                 <tr>
+                  <th>Assessment ID</th>
+                  <th>Patient Code</th>
                   <th>Patient ID</th>
                   <th>Visit ID</th>
+                  <th>Evaluation Status</th>
                   <th>Urgency Level</th>
-                  <th>Possible Conditions</th>
-                  <th>Created By</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -274,12 +304,20 @@ function AITriageResults() {
 
                     <tr
                       key={
-                        item.assessment_id ||
+                        getAssessmentId(item) ||
                         `${item.patient_id || "patient"}-${item.visit_id || "visit"}-${index}`
                       }
                     >
 
                       <td className="ai-assessment-id">
+                        {formatValue(getAssessmentId(item))}
+                      </td>
+
+                      <td>
+                        {formatValue(item.patient_code)}
+                      </td>
+
+                      <td>
                         {formatValue(item.patient_id)}
                       </td>
 
@@ -288,15 +326,11 @@ function AITriageResults() {
                       </td>
 
                       <td>
-                        {formatValue(item.urgency_level)}
+                        {formatValue(getEvaluationStatus(item))}
                       </td>
 
                       <td>
-                        {formatValue(item.possible_conditions)}
-                      </td>
-
-                      <td>
-                        {formatValue(item.created_by)}
+                        {formatValue(getUrgencyLevel(item))}
                       </td>
 
                       <td>
@@ -322,7 +356,7 @@ function AITriageResults() {
                 ) : (
 
                   <tr>
-                    <td colSpan="6">
+                    <td colSpan="7">
 
                       <div className="ai-results-empty">
 
@@ -395,7 +429,8 @@ function AITriageResults() {
                 </h2>
 
                 <p>
-                  Patient ID: {formatValue(selectedAssessment.patient_id)}
+                  Assessment ID:{" "}
+                  {formatValue(getAssessmentId(selectedAssessment))}
                 </p>
 
               </div>
@@ -416,7 +451,27 @@ function AITriageResults() {
 
               <div className="ai-detail-item">
 
-                <span>Patient ID</span>
+                <span>Assessment ID</span>
+
+                <strong>
+                  {formatValue(getAssessmentId(selectedAssessment))}
+                </strong>
+
+              </div>
+
+              <div className="ai-detail-item">
+
+                <span>Patient Code</span>
+
+                <strong>
+                  {formatValue(selectedAssessment.patient_code)}
+                </strong>
+
+              </div>
+
+              <div className="ai-detail-item">
+
+                <span>Patient UUID</span>
 
                 <strong>
                   {formatValue(selectedAssessment.patient_id)}
@@ -436,10 +491,24 @@ function AITriageResults() {
 
               <div className="ai-detail-item">
 
+                <span>Evaluation Status</span>
+
+                <strong>
+                  {formatValue(
+                    getEvaluationStatus(selectedAssessment)
+                  )}
+                </strong>
+
+              </div>
+
+              <div className="ai-detail-item">
+
                 <span>Urgency Level</span>
 
                 <strong>
-                  {formatValue(selectedAssessment.urgency_level)}
+                  {formatValue(
+                    getUrgencyLevel(selectedAssessment)
+                  )}
                 </strong>
 
               </div>
@@ -454,12 +523,24 @@ function AITriageResults() {
 
               </div>
 
+              <div className="ai-detail-item">
+
+                <span>Assessment Date</span>
+
+                <strong>
+                  {formatDate(selectedAssessment.created_at)}
+                </strong>
+
+              </div>
+
               <div className="ai-detail-item ai-detail-full">
 
                 <span>Possible Conditions</span>
 
                 <strong>
-                  {formatValue(selectedAssessment.possible_conditions)}
+                  {formatValue(
+                    selectedAssessment.possible_conditions
+                  )}
                 </strong>
 
               </div>
@@ -489,17 +570,9 @@ function AITriageResults() {
                 <span>Missing Information</span>
 
                 <strong>
-                  {formatValue(selectedAssessment.missing_information)}
-                </strong>
-
-              </div>
-
-              <div className="ai-detail-item ai-detail-full">
-
-                <span>Assessment Date</span>
-
-                <strong>
-                  {formatDate(selectedAssessment.created_at)}
+                  {formatValue(
+                    selectedAssessment.missing_information
+                  )}
                 </strong>
 
               </div>

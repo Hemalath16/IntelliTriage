@@ -1,0 +1,284 @@
+
+.visit-page {
+  min-height: 100vh;
+  padding: 32px 20px;
+  background: #f3f6fb;
+}
+
+.visit-container {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+}
+
+.visit-header {
+  margin-bottom: 28px;
+}
+
+.visit-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: #334155;
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 24px;
+}
+
+.visit-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.visit-title-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 55px;
+  height: 55px;
+  border-radius: 14px;
+  background: #e0eaff;
+  color: #2457c5;
+}
+
+.visit-title h1 {
+  margin: 0 0 6px;
+  color: #172554;
+  font-size: 28px;
+}
+
+.visit-title p {
+  margin: 0;
+  color: #64748b;
+}
+
+.visit-content {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.visit-info-card,
+.visit-patient-card,
+.visit-form,
+.visit-review,
+.visit-warning {
+  padding: 25px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  box-shadow: 0 5px 18px rgba(15, 23, 42, 0.04);
+}
+
+.visit-info-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  color: #2457c5;
+}
+
+.visit-info-card strong {
+  color: #172554;
+}
+
+.visit-info-card p {
+  margin: 7px 0 0;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.visit-patient-card h2,
+.visit-section-heading h2,
+.visit-review h2 {
+  margin: 0 0 18px;
+  color: #172554;
+  font-size: 20px;
+}
+
+.visit-patient-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.visit-patient-details div,
+.visit-review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.visit-patient-details span,
+.visit-review-item span {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.visit-patient-details strong,
+.visit-review-item strong {
+  color: #1e293b;
+  overflow-wrap: anywhere;
+}
+
+.visit-uuid {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.visit-section-heading p {
+  margin: -10px 0 22px;
+  color: #64748b;
+}
+
+.visit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.visit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.visit-field label {
+  color: #334155;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.visit-field input,
+.visit-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  outline: none;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+}
+
+.visit-field input:focus,
+.visit-field textarea:focus {
+  border-color: #3569d4;
+  box-shadow: 0 0 0 3px rgba(53, 105, 212, 0.12);
+}
+
+.visit-field textarea {
+  resize: vertical;
+}
+
+.visit-field-error,
+.visit-error {
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.visit-error {
+  padding: 12px;
+  background: #fef2f2;
+  border-radius: 8px;
+}
+
+.visit-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 5px;
+}
+
+.visit-actions button,
+.visit-warning button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.visit-reset-button {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.visit-submit-button,
+.visit-warning button {
+  background: #2457c5;
+  color: #fff;
+}
+
+.visit-review {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.visit-review-item {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.visit-review-note {
+  margin: 0;
+  padding: 13px;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e40af;
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.visit-warning {
+  text-align: center;
+  padding: 45px 25px;
+  color: #64748b;
+}
+
+.visit-warning h2 {
+  color: #172554;
+}
+
+.visit-warning p {
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .visit-page {
+    padding: 20px 12px;
+  }
+
+  .visit-title h1 {
+    font-size: 23px;
+  }
+
+  .visit-patient-details {
+    grid-template-columns: 1fr;
+  }
+
+  .visit-info-card,
+  .visit-patient-card,
+  .visit-form,
+  .visit-review {
+    padding: 18px;
+  }
+
+  .visit-actions {
+    flex-direction: column;
+  }
+
+  .visit-actions button {
+    width: 100%;
+  }
+}

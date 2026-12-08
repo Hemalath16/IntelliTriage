@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -16,8 +16,10 @@ import {
   Phone,
   MapPin,
   Mail,
+  RefreshCw,
 } from "lucide-react";
 
+import { apiRequest } from "../services/api";
 import "./RegisteredPatients.css";
 
 function calculateAge(dateOfBirth) {
@@ -59,22 +61,106 @@ function getPatientName(patient) {
   );
 }
 
+// Supports the common response structures returned by the API.
+function extractPatients(response) {
+  if (Array.isArray(response)) {
+    return response;
+  }
+
+  if (Array.isArray(response?.patients)) {
+    return response.patients;
+  }
+
+  if (Array.isArray(response?.data)) {
+    return response.data;
+  }
+
+  if (Array.isArray(response?.data?.patients)) {
+    return response.data.patients;
+  }
+
+  return [];
+}
+
+function getAccessToken() {
+  return (
+    localStorage.getItem("access_token") ||
+    localStorage.getItem("accessToken") ||
+    ""
+  );
+}
+
 function RegisteredPatients() {
   const navigate = useNavigate();
 
+  const [patients, setPatients] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatient, setSelectedPatient] = useState(null);
 
-  // Patient records will be supplied during Member 3's integration.
-  // No fake records or localStorage data are used here.
-  const [patients] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
-  // Clear the current search.
+  // Retrieve registered patients from the backend.
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchPatients() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const accessToken = getAccessToken();
+
+        const response = await apiRequest("/api/nurse/patients", {
+          method: "GET",
+          accessToken,
+        });
+
+        const patientRecords = extractPatients(response);
+
+        if (isMounted) {
+          setPatients(patientRecords);
+        }
+      } catch (err) {
+        console.error("Failed to retrieve patients:", err);
+
+        if (isMounted) {
+          setPatients([]);
+
+          if (err.status === 401) {
+            setError(
+              "Your session may have expired. Please log in again."
+            );
+          } else if (err.status === 403) {
+            setError(
+              "You do not have permission to access patient records."
+            );
+          } else {
+            setError(
+              err.message ||
+              "Unable to load patient records. Please try again."
+            );
+          }
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchPatients();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [retryCount]);
+
   const clearSearch = () => {
     setSearchTerm("");
   };
 
-  // Search patient information.
   const filteredPatients = useMemo(() => {
     const search = searchTerm.toLowerCase().trim();
 
@@ -103,6 +189,23 @@ function RegisteredPatients() {
     }, 300);
   };
 
+  const handleCreateVisit = (patient) => {
+    if (!patient?.id) {
+      alert(
+        "Patient ID is missing. A valid patient record is required."
+      );
+      return;
+    }
+
+    navigate("/create-visit", {
+      state: { patient },
+    });
+  };
+
+  const handleRetry = () => {
+    setRetryCount((previous) => previous + 1);
+  };
+
   return (
     <div className="registered-patients-page">
 
@@ -121,6 +224,7 @@ function RegisteredPatients() {
         </div>
 
         <button
+          type="button"
           className="registered-back-button"
           onClick={() => navigate("/dashboard")}
         >
@@ -148,6 +252,7 @@ function RegisteredPatients() {
           </div>
 
           <button
+            type="button"
             className="registered-add-button"
             onClick={() => navigate("/patient-registration")}
           >
@@ -171,7 +276,7 @@ function RegisteredPatients() {
 
         </div>
 
-        {/* PATIENT RECORDS TABLE */}
+        {/* PATIENT TABLE */}
         <section className="registered-table-card">
 
           <div className="registered-table-heading">
@@ -185,7 +290,6 @@ function RegisteredPatients() {
               </p>
             </div>
 
-            {/* SEARCH */}
             <div className="registered-search">
 
               <Search size={18} />
@@ -216,103 +320,166 @@ function RegisteredPatients() {
 
           </div>
 
-          <div className="registered-table-wrapper">
+          {/* LOADING STATE */}
+          {loading && (
+            <div className="registered-empty">
+              Loading registered patients...
+            </div>
+          )}
 
-            <table className="registered-table">
+          {/* ERROR STATE */}
+          {!loading && error && (
+            <div className="registered-empty">
+              <p>{error}</p>
 
-              <thead>
-                <tr>
-                  <th>Patient Code</th>
-                  <th>Patient Name</th>
-                  <th>Phone Number</th>
-                  <th>Email</th>
-                  <th>Gender</th>
-                  <th>Date of Birth</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
+              <button
+                type="button"
+                className="registered-add-button"
+                onClick={handleRetry}
+                style={{ marginTop: "12px" }}
+              >
+                <RefreshCw size={16} />
+                Retry
+              </button>
 
-              <tbody>
+              {error.includes("log in") && (
+                <button
+                  type="button"
+                  className="registered-back-button"
+                  onClick={() => navigate("/login")}
+                  style={{ marginTop: "10px" }}
+                >
+                  Go to Login
+                </button>
+              )}
+            </div>
+          )}
 
-                {filteredPatients.map((patient) => (
+          {/* TABLE */}
+          {!loading && !error && (
+            <>
+              <div className="registered-table-wrapper">
 
-                  <tr key={patient.id}>
+                <table className="registered-table">
 
-                    <td>
-                      <span className="registered-id">
-                        {patient.patient_code || "Not assigned"}
-                      </span>
-                    </td>
+                  <thead>
+                    <tr>
+                      <th>Patient Code</th>
+                      <th>Patient Name</th>
+                      <th>Phone Number</th>
+                      <th>Email</th>
+                      <th>Gender</th>
+                      <th>Date of Birth</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
 
-                    <td>
-                      <div className="registered-name">
+                  <tbody>
 
-                        <div className="registered-avatar">
-                          {patient.first_name?.charAt(0) || "P"}
-                        </div>
+                    {filteredPatients.map((patient) => (
 
-                        <strong>{getPatientName(patient)}</strong>
+                      <tr key={patient.id}>
 
-                      </div>
-                    </td>
+                        <td>
+                          <span className="registered-id">
+                            {patient.patient_code || "Not assigned"}
+                          </span>
+                        </td>
 
-                    <td>{patient.phone || "Not provided"}</td>
+                        <td>
+                          <div className="registered-name">
 
-                    <td>{patient.email || "Not provided"}</td>
+                            <div className="registered-avatar">
+                              {patient.first_name?.charAt(0) || "P"}
+                            </div>
 
-                    <td>{patient.gender || "Not provided"}</td>
+                            <strong>{getPatientName(patient)}</strong>
 
-                    <td>{formatDate(patient.date_of_birth)}</td>
+                          </div>
+                        </td>
 
-                    <td>
-                      <div className="registered-actions">
+                        <td>
+                          {patient.phone || "Not provided"}
+                        </td>
 
-                        <button
-                          title="View patient"
-                          aria-label="View patient details"
-                          onClick={() => setSelectedPatient(patient)}
-                        >
-                          <Eye size={17} />
-                        </button>
+                        <td>
+                          {patient.email || "Not provided"}
+                        </td>
 
-                        <button
-                          title="Print patient details"
-                          aria-label="Print patient details"
-                          onClick={() => handlePrint(patient)}
-                        >
-                          <Printer size={17} />
-                        </button>
+                        <td>
+                          {patient.gender || "Not provided"}
+                        </td>
 
-                      </div>
-                    </td>
+                        <td>
+                          {formatDate(patient.date_of_birth)}
+                        </td>
 
-                  </tr>
+                        <td>
+                          <div className="registered-actions">
 
-                ))}
+                            <button
+                              type="button"
+                              title="View patient"
+                              aria-label="View patient details"
+                              onClick={() =>
+                                setSelectedPatient(patient)
+                              }
+                            >
+                              <Eye size={17} />
+                            </button>
 
-                {filteredPatients.length === 0 && (
+                            <button
+                              type="button"
+                              title="Create patient visit"
+                              aria-label={`Create visit for ${getPatientName(patient)}`}
+                              onClick={() =>
+                                handleCreateVisit(patient)
+                              }
+                            >
+                              <CalendarDays size={17} />
+                            </button>
 
-                  <tr>
-                    <td colSpan="7" className="registered-empty">
+                            <button
+                              type="button"
+                              title="Print patient details"
+                              aria-label="Print patient details"
+                              onClick={() => handlePrint(patient)}
+                            >
+                              <Printer size={17} />
+                            </button>
 
-                      {patients.length === 0
-                        ? "No patient records are available yet. Records will appear here when patient data is connected."
-                        : "No patients match your search. Try another name, Patient Code, phone, email or address."}
+                          </div>
+                        </td>
 
-                    </td>
-                  </tr>
+                      </tr>
 
-                )}
+                    ))}
 
-              </tbody>
+                    {filteredPatients.length === 0 && (
 
-            </table>
+                      <tr>
+                        <td colSpan="7" className="registered-empty">
 
-          </div>
+                          {patients.length === 0
+                            ? "No patient records are available yet."
+                            : "No patients match your search. Try another search term."}
 
-          <div className="registered-table-footer">
-            Showing {filteredPatients.length} of {patients.length} patients
-          </div>
+                        </td>
+                      </tr>
+
+                    )}
+
+                  </tbody>
+
+                </table>
+
+              </div>
+
+              <div className="registered-table-footer">
+                Showing {filteredPatients.length} of {patients.length} patients
+              </div>
+            </>
+          )}
 
         </section>
 
@@ -337,6 +504,7 @@ function RegisteredPatients() {
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => setSelectedPatient(null)}
                   aria-label="Close patient details"
                 >
@@ -435,6 +603,7 @@ function RegisteredPatients() {
               <div className="patient-modal-footer">
 
                 <button
+                  type="button"
                   className="patient-modal-close"
                   onClick={() => setSelectedPatient(null)}
                 >
@@ -442,11 +611,21 @@ function RegisteredPatients() {
                 </button>
 
                 <button
+                  type="button"
                   className="patient-modal-print"
                   onClick={() => handlePrint(selectedPatient)}
                 >
                   <Printer size={17} />
                   Print Details
+                </button>
+
+                <button
+                  type="button"
+                  className="patient-modal-print"
+                  onClick={() => handleCreateVisit(selectedPatient)}
+                >
+                  <CalendarDays size={17} />
+                  Create Visit
                 </button>
 
               </div>
@@ -457,7 +636,7 @@ function RegisteredPatients() {
 
         )}
 
-        {/* PRINT-ONLY PATIENT DETAILS */}
+        {/* PRINT CONTENT */}
         {selectedPatient && (
 
           <div className="patient-print-only">

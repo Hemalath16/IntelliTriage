@@ -861,3 +861,32 @@
     padding: 12px;
   }
 }
+
+
+
+/* Doctor Review action button */
+
+.assessment-modal-footer .doctor-review-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  background: #3156a5;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.assessment-modal-footer .doctor-review-action-btn:hover {
+  background: #24458e;
+}
+
+.assessment-modal-footer .doctor-review-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

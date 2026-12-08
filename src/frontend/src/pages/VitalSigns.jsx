@@ -13,12 +13,15 @@ import "./VitalSigns.css";
 
 const initialForm = {
   patient_code: "",
+  patient_name: "",
+  visit_id: "",
   temperature: "",
   heart_rate: "",
   respiratory_rate: "",
   systolic_bp: "",
   diastolic_bp: "",
   oxygen_saturation: "",
+  avpu: "",
 };
 
 const vitalFields = [
@@ -47,6 +50,13 @@ const units = {
   diastolic_bp: "mmHg",
   oxygen_saturation: "%",
 };
+
+const avpuOptions = [
+  { value: "A", label: "A - Alert" },
+  { value: "V", label: "V - Responds to Voice" },
+  { value: "P", label: "P - Responds to Pain" },
+  { value: "U", label: "U - Unresponsive" },
+];
 
 function VitalSigns() {
   const navigate = useNavigate();
@@ -79,12 +89,14 @@ function VitalSigns() {
       newErrors.patient_code = "Patient Code is required.";
     }
 
-    const hasAtLeastOneVital = vitalFields.some(
-      (field) => formData[field].trim() !== ""
-    );
+    const hasAtLeastOneMeasurement =
+      vitalFields.some(
+        (field) => formData[field].trim() !== ""
+      ) || formData.avpu !== "";
 
-    if (!hasAtLeastOneVital) {
-      newErrors.form = "Please enter at least one vital sign measurement.";
+    if (!hasAtLeastOneMeasurement) {
+      newErrors.form =
+        "Please enter at least one vital sign measurement or AVPU finding.";
     }
 
     vitalFields.forEach((field) => {
@@ -94,6 +106,13 @@ function VitalSigns() {
         newErrors[field] = "Enter a valid numeric measurement.";
       }
     });
+
+    if (
+      formData.avpu !== "" &&
+      !["A", "V", "P", "U"].includes(formData.avpu)
+    ) {
+      newErrors.avpu = "Select a valid AVPU value.";
+    }
 
     setErrors(newErrors);
 
@@ -119,6 +138,9 @@ function VitalSigns() {
 
     setReviewData({
       patient_code: formData.patient_code.trim(),
+      patient_name: formData.patient_name.trim(),
+      visit_id: formData.visit_id.trim(),
+      avpu: formData.avpu,
       ...preview,
     });
   };
@@ -190,40 +212,77 @@ function VitalSigns() {
               <h2>Patient Information</h2>
 
               <p>
-                Identify the patient before recording measurements.
+                Identify the patient and the visit associated
+                with these measurements.
               </p>
             </div>
 
-            <div className="vitals-field">
-              <label htmlFor="patient_code">
-                Patient Code *
-              </label>
+            <div className="vitals-grid">
 
-              <input
-                id="patient_code"
-                name="patient_code"
-                type="text"
-                value={formData.patient_code}
-                onChange={handleChange}
-                placeholder="Enter Patient Code"
-                autoComplete="off"
-                required
-                {...getFieldProps("patient_code")}
-              />
+              <div className="vitals-field">
+                <label htmlFor="patient_code">
+                  Patient Code *
+                </label>
 
-              {errors.patient_code && (
-                <small
-                  id="patient_code-error"
-                  className="vitals-field-error"
-                >
-                  {errors.patient_code}
+                <input
+                  id="patient_code"
+                  name="patient_code"
+                  type="text"
+                  value={formData.patient_code}
+                  onChange={handleChange}
+                  placeholder="Enter Patient Code"
+                  autoComplete="off"
+                  required
+                  {...getFieldProps("patient_code")}
+                />
+
+                {errors.patient_code && (
+                  <small
+                    id="patient_code-error"
+                    className="vitals-field-error"
+                  >
+                    {errors.patient_code}
+                  </small>
+                )}
+              </div>
+
+              <div className="vitals-field">
+                <label htmlFor="patient_name">
+                  Patient Name
+                </label>
+
+                <input
+                  id="patient_name"
+                  name="patient_name"
+                  type="text"
+                  value={formData.patient_name}
+                  onChange={handleChange}
+                  placeholder="Enter Patient Name"
+                />
+              </div>
+
+              <div className="vitals-field">
+                <label htmlFor="visit_id">
+                  Visit ID
+                </label>
+
+                <input
+                  id="visit_id"
+                  name="visit_id"
+                  type="text"
+                  value={formData.visit_id}
+                  onChange={handleChange}
+                  placeholder="Enter Visit UUID when available"
+                  autoComplete="off"
+                />
+
+                <small>
+                  This is the visit identifier, not the patient code.
+                  Visit selection will be connected to the visit
+                  workflow later.
                 </small>
-              )}
+              </div>
 
-              <small>
-                The active visit will be identified during backend
-                integration.
-              </small>
             </div>
 
             <div className="vitals-divider" />
@@ -233,7 +292,7 @@ function VitalSigns() {
 
               <p>
                 Enter the measurements available for this patient.
-                At least one measurement is required.
+                At least one measurement or AVPU finding is required.
               </p>
             </div>
 
@@ -267,6 +326,50 @@ function VitalSigns() {
                 </div>
               ))}
 
+            </div>
+
+            <div className="vitals-divider" />
+
+            <div className="vitals-section-heading">
+              <h2>Consciousness Assessment (AVPU)</h2>
+
+              <p>
+                Record the observed AVPU response.
+              </p>
+            </div>
+
+            <div className="vitals-field">
+              <label htmlFor="avpu">
+                AVPU Status
+              </label>
+
+              <select
+                id="avpu"
+                name="avpu"
+                value={formData.avpu}
+                onChange={handleChange}
+                {...getFieldProps("avpu")}
+              >
+                <option value="">Select AVPU status</option>
+
+                {avpuOptions.map((option) => (
+                  <option
+                    key={option.value}
+                    value={option.value}
+                  >
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+
+              {errors.avpu && (
+                <small
+                  id="avpu-error"
+                  className="vitals-field-error"
+                >
+                  {errors.avpu}
+                </small>
+              )}
             </div>
 
             {errors.form && (
@@ -306,6 +409,20 @@ function VitalSigns() {
                 <strong>{reviewData.patient_code}</strong>
               </p>
 
+              {reviewData.patient_name && (
+                <p className="vitals-review-patient">
+                  Patient Name:{" "}
+                  <strong>{reviewData.patient_name}</strong>
+                </p>
+              )}
+
+              {reviewData.visit_id && (
+                <p className="vitals-review-patient">
+                  Visit ID:{" "}
+                  <strong>{reviewData.visit_id}</strong>
+                </p>
+              )}
+
               <div className="vitals-review-grid">
 
                 {vitalFields.map((field) => (
@@ -322,6 +439,19 @@ function VitalSigns() {
                     </strong>
                   </div>
                 ))}
+
+                <div className="vitals-review-item">
+                  <span>AVPU Status</span>
+
+                  <strong>
+                    {reviewData.avpu
+                      ? avpuOptions.find(
+                          (option) =>
+                            option.value === reviewData.avpu
+                        )?.label
+                      : "Not entered"}
+                  </strong>
+                </div>
 
               </div>
 
