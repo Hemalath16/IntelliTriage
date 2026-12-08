@@ -14,8 +14,11 @@ import {
   ShieldCheck,
   UserRound,
   Users,
+  LoaderCircle,
+  CalendarDays,
 } from "lucide-react";
 
+import { apiRequest } from "../services/api";
 import "./PatientRegistration.css";
 
 const initialForm = {
@@ -28,13 +31,25 @@ const initialForm = {
   address: "",
 };
 
+function getTodayDate() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 function calculateAge(dateOfBirth) {
   if (!dateOfBirth) return "";
 
-  const birthDate = new Date(dateOfBirth);
+  const birthDate = new Date(`${dateOfBirth}T00:00:00`);
   const today = new Date();
 
-  if (Number.isNaN(birthDate.getTime()) || birthDate > today) {
+  if (
+    Number.isNaN(birthDate.getTime()) ||
+    birthDate > today
+  ) {
     return "";
   }
 
@@ -49,86 +64,199 @@ function calculateAge(dateOfBirth) {
     age--;
   }
 
-  return age;
+  return age >= 0 ? age : "";
+}
+
+function getAccessToken() {
+  return (
+    localStorage.getItem("access_token") ||
+    localStorage.getItem("accessToken") ||
+    ""
+  );
+}
+
+function extractPatient(response) {
+  if (response?.patient) return response.patient;
+  if (response?.data?.patient) return response.data.patient;
+  if (response?.data && response.data.id) return response.data;
+  if (response?.id) return response;
+
+  return null;
 }
 
 function PatientRegistration() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState(initialForm);
-  const [previewPatient, setPreviewPatient] = useState(null);
-  const [error, setError] = useState("");
+  const [registeredPatient, setRegisteredPatient] = useState(null);
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
 
   const age = calculateAge(form.date_of_birth);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
 
+    const updatedValue =
+      name === "phone"
+        ? value.replace(/\D/g, "").slice(0, 10)
+        : value;
+
     setForm((previousForm) => ({
       ...previousForm,
-      [name]: value,
+      [name]: updatedValue,
     }));
 
-    setError("");
-    setPreviewPatient(null);
+    setErrors((previousErrors) => ({
+      ...previousErrors,
+      [name]: "",
+      form: "",
+    }));
+  };
+
+  const validateForm = () => {
+    const newErrors = {};
+
+    if (!form.first_name.trim()) {
+      newErrors.first_name = "Please enter the patient's first name.";
+    }
+
+    if (!form.last_name.trim()) {
+      newErrors.last_name = "Please enter the patient's last name.";
+    }
+
+    if (!/^[0-9]{10}$/.test(form.phone)) {
+      newErrors.phone = "Enter a valid 10-digit phone number.";
+    }
+
+    if (!form.gender) {
+      newErrors.gender = "Please select the patient's gender.";
+    }
+
+    if (!form.date_of_birth) {
+      newErrors.date_of_birth = "Please enter the date of birth.";
+    } else if (form.date_of_birth > getTodayDate()) {
+      newErrors.date_of_birth = "Date of birth cannot be in the future.";
+    } else if (age === "") {
+      newErrors.date_of_birth = "Please enter a valid date of birth.";
+    }
+
+    const email = form.email.trim();
+
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      newErrors.email = "Please enter a valid email address.";
+    }
+
+    if (!form.address.trim()) {
+      newErrors.address = "Please enter the patient's residential address.";
+    }
+
+    return newErrors;
   };
 
   const handleReset = () => {
     setForm(initialForm);
-    setPreviewPatient(null);
-    setError("");
+    setRegisteredPatient(null);
+    setErrors({});
   };
 
-  const handleSubmit = (event) => {
+  // Submit patient details to the backend.
+  const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (!form.first_name.trim() || !form.last_name.trim()) {
-      setError("Please enter the patient's first name and last name.");
+    const validationErrors = validateForm();
+
+    setErrors(validationErrors);
+    setRegisteredPatient(null);
+
+    if (Object.keys(validationErrors).length > 0) {
       return;
     }
 
-    if (!/^[0-9]{10}$/.test(form.phone)) {
-      setError("Please enter a valid 10-digit phone number.");
+    const accessToken = getAccessToken();
+
+    if (!accessToken) {
+      setErrors({
+        form: "Your login session is missing. Please log in again.",
+      });
       return;
     }
 
-    if (!form.gender) {
-      setError("Please select the patient's gender.");
-      return;
+    try {
+      setLoading(true);
+
+      const patientData = {
+        first_name: form.first_name.trim(),
+        last_name: form.last_name.trim(),
+        date_of_birth: form.date_of_birth,
+        gender: form.gender,
+        phone: form.phone,
+        email: form.email.trim(),
+        address: form.address.trim(),
+      };
+
+      const response = await apiRequest("/api/patients", {
+        method: "POST",
+        body: patientData,
+        accessToken,
+      });
+
+      const savedPatient = extractPatient(response);
+
+      if (!savedPatient) {
+        throw new Error(
+          "The server responded, but the registered patient details were not returned in the expected format. Please check the patient list before submitting again."
+        );
+      }
+
+      setRegisteredPatient({
+        ...patientData,
+        ...savedPatient,
+        age,
+        registered_date: new Date().toLocaleDateString(),
+      });
+
+      setErrors({});
+    } catch (error) {
+      console.error("Patient registration failed:", error);
+
+      let message = error.message || "Patient registration failed.";
+
+      if (error.status === 400) {
+        message =
+          error.message || "Please check the patient information and try again.";
+      } else if (error.status === 401) {
+        message = "Your login session has expired. Please log in again.";
+      } else if (error.status === 403) {
+        message = "You do not have permission to register patients.";
+      } else if (error.status === 409) {
+        message =
+          error.message || "A patient with these details may already exist.";
+      }
+
+      setErrors({ form: message });
+    } finally {
+      setLoading(false);
     }
-
-    if (!form.date_of_birth || age === "" || age < 0) {
-      setError("Please enter a valid date of birth.");
-      return;
-    }
-
-    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      setError("Please enter a valid email address.");
-      return;
-    }
-
-    if (!form.address.trim()) {
-      setError("Please enter the patient's address.");
-      return;
-    }
-
-    // Frontend preview only. No database registration takes place here.
-    const patientPreview = {
-      ...form,
-      first_name: form.first_name.trim(),
-      last_name: form.last_name.trim(),
-      email: form.email.trim(),
-      address: form.address.trim(),
-      age,
-      preview_date: new Date().toLocaleDateString(),
-    };
-
-    setPreviewPatient(patientPreview);
-    setError("");
   };
 
   const handlePrint = () => {
     window.print();
+  };
+
+  const handleCreateVisit = () => {
+    if (!registeredPatient?.id) {
+      setErrors({
+        form: "Patient UUID was not returned. Please check the patient record.",
+      });
+      return;
+    }
+
+    navigate("/create-visit", {
+      state: {
+        patient: registeredPatient,
+      },
+    });
   };
 
   return (
@@ -162,8 +290,7 @@ function PatientRegistration() {
             </h1>
 
             <p>
-              Enter patient details to prepare a new patient registration
-              record.
+              Enter patient details to register a new patient.
             </p>
           </div>
 
@@ -281,16 +408,19 @@ function PatientRegistration() {
             <div>
               <strong>Patient Code Assignment</strong>
               <p>
-                The Patient Code will be assigned by the backend during
-                integration. It must not be generated manually in the
-                frontend.
+                The backend automatically assigns the Patient Code
+                after successful registration.
               </p>
             </div>
 
           </div>
 
           {/* REGISTRATION FORM */}
-          <form className="patient-form" onSubmit={handleSubmit}>
+          <form
+            className="patient-form"
+            onSubmit={handleSubmit}
+            noValidate
+          >
 
             <div className="patient-section-heading">
 
@@ -319,8 +449,16 @@ function PatientRegistration() {
                   placeholder="Enter first name"
                   value={form.first_name}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.first_name)}
                   required
+                  disabled={loading || Boolean(registeredPatient)}
                 />
+
+                {errors.first_name && (
+                  <small className="patient-field-error">
+                    {errors.first_name}
+                  </small>
+                )}
               </div>
 
               <div className="patient-field">
@@ -335,8 +473,16 @@ function PatientRegistration() {
                   placeholder="Enter last name"
                   value={form.last_name}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.last_name)}
                   required
+                  disabled={loading || Boolean(registeredPatient)}
                 />
+
+                {errors.last_name && (
+                  <small className="patient-field-error">
+                    {errors.last_name}
+                  </small>
+                )}
               </div>
 
               <div className="patient-field">
@@ -353,8 +499,16 @@ function PatientRegistration() {
                   onChange={handleChange}
                   maxLength={10}
                   inputMode="numeric"
+                  aria-invalid={Boolean(errors.phone)}
                   required
+                  disabled={loading || Boolean(registeredPatient)}
                 />
+
+                {errors.phone && (
+                  <small className="patient-field-error">
+                    {errors.phone}
+                  </small>
+                )}
               </div>
 
               <div className="patient-field">
@@ -369,7 +523,15 @@ function PatientRegistration() {
                   placeholder="Enter email address"
                   value={form.email}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.email)}
+                  disabled={loading || Boolean(registeredPatient)}
                 />
+
+                {errors.email && (
+                  <small className="patient-field-error">
+                    {errors.email}
+                  </small>
+                )}
               </div>
 
               <div className="patient-field">
@@ -382,7 +544,9 @@ function PatientRegistration() {
                   name="gender"
                   value={form.gender}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.gender)}
                   required
+                  disabled={loading || Boolean(registeredPatient)}
                 >
                   <option value="">Select gender</option>
                   <option value="Male">Male</option>
@@ -392,6 +556,12 @@ function PatientRegistration() {
                     Prefer not to say
                   </option>
                 </select>
+
+                {errors.gender && (
+                  <small className="patient-field-error">
+                    {errors.gender}
+                  </small>
+                )}
               </div>
 
               <div className="patient-field">
@@ -405,9 +575,17 @@ function PatientRegistration() {
                   name="date_of_birth"
                   value={form.date_of_birth}
                   onChange={handleChange}
-                  max={new Date().toISOString().split("T")[0]}
+                  max={getTodayDate()}
+                  aria-invalid={Boolean(errors.date_of_birth)}
                   required
+                  disabled={loading || Boolean(registeredPatient)}
                 />
+
+                {errors.date_of_birth && (
+                  <small className="patient-field-error">
+                    {errors.date_of_birth}
+                  </small>
+                )}
               </div>
 
               <div className="patient-field">
@@ -438,15 +616,27 @@ function PatientRegistration() {
                   value={form.address}
                   onChange={handleChange}
                   rows={3}
+                  aria-invalid={Boolean(errors.address)}
                   required
+                  disabled={loading || Boolean(registeredPatient)}
                 />
+
+                {errors.address && (
+                  <small className="patient-field-error">
+                    {errors.address}
+                  </small>
+                )}
               </div>
 
             </div>
 
-            {error && (
-              <div className="patient-error-message">
-                {error}
+            {/* GENERAL ERROR */}
+            {errors.form && (
+              <div
+                className="patient-error-message"
+                role="alert"
+              >
+                {errors.form}
               </div>
             )}
 
@@ -458,22 +648,37 @@ function PatientRegistration() {
 
               <div className="patient-form-actions">
 
-                <button
-                  type="button"
-                  className="patient-reset-button"
-                  onClick={handleReset}
-                >
-                  <RotateCcw size={17} />
-                  Reset
-                </button>
+                {!registeredPatient && (
+                  <>
+                    <button
+                      type="button"
+                      className="patient-reset-button"
+                      onClick={handleReset}
+                      disabled={loading}
+                    >
+                      <RotateCcw size={17} />
+                      Reset
+                    </button>
 
-                <button
-                  type="submit"
-                  className="patient-submit-button"
-                >
-                  <CheckCircle2 size={18} />
-                  Review Patient Details
-                </button>
+                    <button
+                      type="submit"
+                      className="patient-submit-button"
+                      disabled={loading}
+                    >
+                      {loading ? (
+                        <>
+                          <LoaderCircle size={18} />
+                          Registering...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 size={18} />
+                          Register Patient
+                        </>
+                      )}
+                    </button>
+                  </>
+                )}
 
               </div>
 
@@ -481,19 +686,18 @@ function PatientRegistration() {
 
           </form>
 
-          {/* FRONTEND PREVIEW */}
-          {previewPatient && (
+          {/* SUCCESSFUL REGISTRATION */}
+          {registeredPatient && (
 
             <div className="patient-success-area">
 
-              <div className="patient-success-message">
+              <div className="patient-success-message" role="status">
                 <CheckCircle2 size={23} />
 
                 <div>
-                  <strong>Patient Details Validated Successfully!</strong>
+                  <strong>Patient Registered Successfully!</strong>
                   <p>
-                    This is a frontend preview only. Actual registration
-                    will take place after backend integration.
+                    The patient record has been submitted to the backend.
                   </p>
                 </div>
               </div>
@@ -508,86 +712,120 @@ function PatientRegistration() {
 
                   <div>
                     <h3>IntelliTriage</h3>
-                    <p>Patient Registration Preview</p>
+                    <p>Patient Registration Record</p>
                   </div>
 
                   <span className="print-slip-label">
-                    PREVIEW
+                    REGISTERED
                   </span>
 
                 </div>
 
                 <div className="print-patient-id">
                   <span>PATIENT CODE</span>
-                  <strong>To be assigned by backend</strong>
+                  <strong>
+                    {registeredPatient.patient_code || "Not returned"}
+                  </strong>
                 </div>
 
                 <div className="print-details-grid">
 
                   <div>
                     <span>First Name</span>
-                    <strong>{previewPatient.first_name}</strong>
+                    <strong>{registeredPatient.first_name}</strong>
                   </div>
 
                   <div>
                     <span>Last Name</span>
-                    <strong>{previewPatient.last_name}</strong>
+                    <strong>{registeredPatient.last_name}</strong>
                   </div>
 
                   <div>
                     <span>Phone Number</span>
-                    <strong>{previewPatient.phone}</strong>
+                    <strong>{registeredPatient.phone}</strong>
                   </div>
 
                   <div>
                     <span>Email Address</span>
                     <strong>
-                      {previewPatient.email || "Not provided"}
+                      {registeredPatient.email || "Not provided"}
                     </strong>
                   </div>
 
                   <div>
                     <span>Gender</span>
-                    <strong>{previewPatient.gender}</strong>
+                    <strong>{registeredPatient.gender}</strong>
                   </div>
 
                   <div>
                     <span>Date of Birth</span>
-                    <strong>{previewPatient.date_of_birth}</strong>
+                    <strong>{registeredPatient.date_of_birth}</strong>
                   </div>
 
                   <div>
                     <span>Age</span>
-                    <strong>{previewPatient.age} years</strong>
+                    <strong>{registeredPatient.age} years</strong>
                   </div>
 
                   <div className="print-full-width">
                     <span>Address</span>
-                    <strong>{previewPatient.address}</strong>
+                    <strong>{registeredPatient.address}</strong>
                   </div>
 
                   <div>
-                    <span>Preview Date</span>
-                    <strong>{previewPatient.preview_date}</strong>
+                    <span>Registration Date</span>
+                    <strong>
+                      {registeredPatient.registered_date}
+                    </strong>
                   </div>
 
                 </div>
 
                 <div className="print-card-footer">
                   <span>IntelliTriage Clinical Care System</span>
-                  <span>Not an official registration slip</span>
+                  <span>Patient Registration Record</span>
                 </div>
 
               </div>
 
-              <button
-                type="button"
-                className="patient-print-button"
-                onClick={handlePrint}
-              >
-                <Printer size={18} />
-                Print Preview
-              </button>
+              <div className="patient-form-actions">
+
+                <button
+                  type="button"
+                  className="patient-reset-button"
+                  onClick={handlePrint}
+                >
+                  <Printer size={18} />
+                  Print Details
+                </button>
+
+                <button
+                  type="button"
+                  className="patient-submit-button"
+                  onClick={handleCreateVisit}
+                  disabled={!registeredPatient.id}
+                >
+                  <CalendarDays size={18} />
+                  Create Patient Visit
+                </button>
+
+                <button
+                  type="button"
+                  className="patient-reset-button"
+                  onClick={() => navigate("/registered-patients")}
+                >
+                  <Users size={18} />
+                  View Patients
+                </button>
+
+              </div>
+
+              {!registeredPatient.id && (
+                <p>
+                  The server did not return a patient UUID. Open Registered
+                  Patients to retrieve the saved record before creating a visit.
+                </p>
+              )}
 
             </div>
 

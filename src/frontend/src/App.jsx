@@ -6,6 +6,7 @@ import Registration from "./pages/Registration";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import StaffManagement from "./pages/StaffManagement";
+import ManageRoles from "./pages/ManageRoles";
 import PatientRegistration from "./pages/PatientRegistration";
 import RegisteredPatients from "./pages/RegisteredPatients";
 import SymptomAssessment from "./pages/SymptomAssessment";
@@ -13,6 +14,8 @@ import VitalSigns from "./pages/VitalSigns";
 import MedicalHistory from "./pages/MedicalHistory";
 import AssessmentHistory from "./pages/AssessmentHistory";
 import AITriageResults from "./pages/AITriageResults";
+import VisitCreation from "./pages/VisitCreation";
+import DoctorReview from "./pages/DoctorReview";
 
 function App() {
   return (
@@ -32,6 +35,11 @@ function App() {
         />
 
         <Route
+          path="/manage-roles"
+          element={<ManageRoles />}
+        />
+
+        <Route
           path="/patient-registration"
           element={<PatientRegistration />}
         />
@@ -39,6 +47,11 @@ function App() {
         <Route
           path="/registered-patients"
           element={<RegisteredPatients />}
+        />
+
+        <Route
+          path="/create-visit"
+          element={<VisitCreation />}
         />
 
         <Route
@@ -61,11 +74,17 @@ function App() {
           element={<AssessmentHistory />}
         />
 
-        {/* AI TRIAGE RESULTS */}
         <Route
           path="/ai-triage-results"
           element={<AITriageResults />}
         />
+
+        {/* Doctor Clinical Review and Feedback */}
+        <Route
+          path="/doctor-review/:assessmentId"
+          element={<DoctorReview />}
+        />
+
       </Routes>
     </BrowserRouter>
   );

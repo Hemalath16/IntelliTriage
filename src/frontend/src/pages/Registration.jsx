@@ -462,7 +462,7 @@ function Registration() {
             />
 
             {/* LIVE PHOTO */}
-            <h3>Live Photo Verification</h3>
+            <h3>Optional Profile Photo</h3>
 
             <div className="camera-section">
 

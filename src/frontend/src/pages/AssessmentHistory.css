@@ -783,3 +783,110 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+
+/* INFORMATION NOTICE */
+.history-information-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 17px;
+  margin-bottom: 20px;
+  background: #edf7f7;
+  border: 1px solid #cce7e5;
+  border-radius: 12px;
+  color: #245f60;
+}
+
+.history-information-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.history-information-notice p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* SEARCH CLEAR BUTTON */
+.history-search-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 5px;
+  border-radius: 6px;
+}
+
+.history-search-clear:hover {
+  background: #edf1f5;
+}
+
+/* CLEAR SEARCH BUTTON */
+.history-clear-search-btn {
+  margin-top: 12px;
+  padding: 9px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #087f80;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-clear-search-btn:hover {
+  background: #066b6c;
+}
+
+/* ACCESSIBILITY */
+.history-back-btn:focus-visible,
+.new-assessment-btn:focus-visible,
+.view-assessment-btn:focus-visible,
+.history-search-clear:focus-visible,
+.history-clear-search-btn:focus-visible,
+.assessment-modal-close:focus-visible,
+.assessment-modal-footer button:focus-visible {
+  outline: 3px solid rgba(8, 127, 128, 0.3);
+  outline-offset: 3px;
+}
+
+/* RESPONSIVE NOTICE */
+@media (max-width: 600px) {
+  .history-information-notice {
+    padding: 12px;
+  }
+}
+
+
+
+/* Doctor Review action button */
+
+.assessment-modal-footer .doctor-review-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  background: #3156a5;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.assessment-modal-footer .doctor-review-action-btn:hover {
+  background: #24458e;
+}
+
+.assessment-modal-footer .doctor-review-action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

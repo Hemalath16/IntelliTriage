@@ -502,3 +502,47 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+
+/* FIELD-LEVEL VALIDATION */
+
+.symptom-field-error {
+  display: block;
+  margin-top: 2px;
+  color: #c43e4b !important;
+  font-size: 11px !important;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.symptom-field input[aria-invalid="true"],
+.symptom-field textarea[aria-invalid="true"] {
+  border-color: #dc6b75;
+  background: #fffafa;
+}
+
+.symptom-field input[aria-invalid="true"]:focus,
+.symptom-field textarea[aria-invalid="true"]:focus {
+  border-color: #c94350;
+  box-shadow: 0 0 0 3px rgba(220, 107, 117, 0.10);
+}
+
+/* SUCCESS NOTICE */
+
+.symptom-success-notice {
+  background: #eaf7f2;
+  border-color: #b8dfd0;
+  color: #176b54;
+}
+
+/* ACCESSIBILITY */
+
+.symptom-field input:focus-visible,
+.symptom-field textarea:focus-visible,
+.symptom-back-button:focus-visible,
+.symptom-reset:focus-visible,
+.symptom-submit:focus-visible {
+  outline: 3px solid rgba(7, 139, 128, 0.25);
+  outline-offset: 2px;
+}

@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Search,
   Users,
@@ -12,45 +13,30 @@ import {
 import "./StaffManagement.css";
 
 function StaffManagement() {
+  const navigate = useNavigate();
+
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Temporary sample data for frontend preview
-  const [staffList] = useState([
-    {
-      id: "ITR-2026-0001",
-      name: "Dr. Sample Doctor",
-      role: "Doctor",
-      qualification: "MBBS",
-      status: "Active"
-    },
-    {
-      id: "ITR-2026-0002",
-      name: "Sample Nurse",
-      role: "Nurse",
-      qualification: "B.Sc Nursing",
-      status: "Active"
-    },
-    {
-      id: "ITR-2026-0003",
-      name: "Sample Receptionist",
-      role: "Receptionist",
-      qualification: "General",
-      status: "Active"
-    },
-    {
-      id: "ITR-2026-0004",
-      name: "Sample Admin",
-      role: "Admin",
-      qualification: "Administration",
-      status: "Active"
-    }
-  ]);
+  // Real staff records will be supplied during backend integration.
+  const [staffList] = useState([]);
 
   const filteredStaff = staffList.filter((staff) =>
-    `${staff.name} ${staff.id} ${staff.role}`
+    `${staff.name || ""} ${staff.staff_code || ""} ${staff.role || ""}`
       .toLowerCase()
       .includes(searchTerm.toLowerCase())
   );
+
+  const activeStaff = staffList.filter(
+    (staff) => staff.status?.toLowerCase() === "active"
+  ).length;
+
+  const inactiveStaff = staffList.filter(
+    (staff) => staff.status?.toLowerCase() === "inactive"
+  ).length;
+
+  const administrators = staffList.filter(
+    (staff) => staff.role?.toLowerCase() === "admin"
+  ).length;
 
   return (
     <div className="staff-management">
@@ -61,7 +47,11 @@ function StaffManagement() {
           <p>Manage and review IntelliTriage staff accounts.</p>
         </div>
 
-        <button className="add-staff-button" type="button">
+        <button
+          className="add-staff-button"
+          type="button"
+          onClick={() => navigate("/register")}
+        >
           <UserPlus size={18} />
           Add Staff
         </button>
@@ -80,7 +70,7 @@ function StaffManagement() {
         <div className="staff-summary-card">
           <UserCheck />
           <div>
-            <h3>{staffList.filter(s => s.status === "Active").length}</h3>
+            <h3>{activeStaff}</h3>
             <p>Active Staff</p>
           </div>
         </div>
@@ -88,7 +78,7 @@ function StaffManagement() {
         <div className="staff-summary-card">
           <ShieldCheck />
           <div>
-            <h3>{staffList.filter(s => s.role === "Admin").length}</h3>
+            <h3>{administrators}</h3>
             <p>Administrators</p>
           </div>
         </div>
@@ -96,7 +86,7 @@ function StaffManagement() {
         <div className="staff-summary-card">
           <UserX />
           <div>
-            <h3>0</h3>
+            <h3>{inactiveStaff}</h3>
             <p>Inactive Staff</p>
           </div>
         </div>
@@ -138,14 +128,14 @@ function StaffManagement() {
             <tbody>
               {filteredStaff.length > 0 ? (
                 filteredStaff.map((staff) => (
-                  <tr key={staff.id}>
-                    <td>{staff.id}</td>
-                    <td>{staff.name}</td>
-                    <td>{staff.role}</td>
-                    <td>{staff.qualification}</td>
+                  <tr key={staff.user_id || staff.staff_code}>
+                    <td>{staff.staff_code || "—"}</td>
+                    <td>{staff.name || "—"}</td>
+                    <td>{staff.role || "—"}</td>
+                    <td>{staff.qualification || "—"}</td>
                     <td>
                       <span className="staff-status">
-                        {staff.status}
+                        {staff.status || "Unknown"}
                       </span>
                     </td>
                   </tr>
@@ -153,7 +143,9 @@ function StaffManagement() {
               ) : (
                 <tr>
                   <td colSpan="5" className="staff-empty">
-                    No matching staff found.
+                    {searchTerm
+                      ? "No matching staff found."
+                      : "No staff records available yet. Staff information will appear here after backend integration."}
                   </td>
                 </tr>
               )}
@@ -168,4 +160,3 @@ function StaffManagement() {
 }
 
 export default StaffManagement;
-
