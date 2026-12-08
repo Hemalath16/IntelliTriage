@@ -9,19 +9,26 @@ from config.supabase_client import (
 
 
 def login_staff(data):
-    staff_code = data.get("staff_code", "").strip().upper()
-    password = data.get("password", "")
+    if not isinstance(data, dict):
+        return None, "Login details are required"
+
+    staff_code = data.get("staff_code")
+    password = data.get("password")
+
+    if not isinstance(staff_code, str):
+        return None, "Valid Staff ID is required"
+
+    if not isinstance(password, str):
+        return None, "Valid password is required"
+
+    staff_code = staff_code.strip().upper()
 
     if not staff_code or not password:
         return None, "Staff ID and password are required"
 
-    if not isinstance(password, str):
-        return None, "Invalid login details"
-
     try:
         admin_client = get_admin_client()
 
-        # Find the approved staff profile
         profile_response = (
             admin_client.table("staff_profiles")
             .select(
@@ -38,26 +45,29 @@ def login_staff(data):
         if not profile:
             return None, "Invalid Staff ID or password"
 
-        if profile["approval_status"] != "approved":
+        if profile.get("approval_status") != "approved":
             return None, "Your account is awaiting administrator approval"
 
-        # Create a fresh authentication client for this login
+        email = profile.get("email")
+        user_id = profile.get("user_id")
+
+        if not email or not user_id:
+            return None, "Staff account configuration is incomplete"
+
         auth_client = create_client(
             SUPABASE_URL,
             SUPABASE_KEY
         )
 
-        # Authenticate with the registered email and password
         auth_response = auth_client.auth.sign_in_with_password({
-            "email": profile["email"],
+            "email": email,
             "password": password
         })
 
         if not auth_response.user or not auth_response.session:
             return None, "Invalid Staff ID or password"
 
-        # Confirm authenticated account matches staff profile
-        if auth_response.user.id != profile["user_id"]:
+        if str(auth_response.user.id) != str(user_id):
             return None, "Account verification failed"
 
         return {
