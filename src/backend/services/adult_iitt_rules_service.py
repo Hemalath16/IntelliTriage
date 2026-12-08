@@ -6,9 +6,13 @@ This module prepares and validates structured clinical observations.
 
 IMPORTANT:
 It does not assign RED, YELLOW or GREEN categories.
+
 Automated classification remains disabled until clinical
 criteria are verified and approved by a clinical supervisor.
 """
+
+from datetime import datetime
+
 
 VALID_OBSERVATION_STATUSES = {
     "YES",
@@ -18,11 +22,27 @@ VALID_OBSERVATION_STATUSES = {
 }
 
 
+def _is_valid_iso_datetime(value):
+    """Check whether a value is a valid ISO date-time string."""
+
+    if not isinstance(value, str) or not value.strip():
+        return False
+
+    try:
+        datetime.fromisoformat(
+            value.strip().replace("Z", "+00:00")
+        )
+        return True
+    except ValueError:
+        return False
+
+
 def validate_clinical_observations(clinical_observations):
     """
-    Validate the structured clinical observation list.
+    Validate and normalize the structured clinical observation list.
 
     Expected format:
+
     [
         {
             "observation_name": "respiratory_distress",
@@ -45,7 +65,7 @@ def validate_clinical_observations(clinical_observations):
             "errors": [
                 "Clinical observations must be provided as a list."
             ],
-            "observations": []
+            "observations": [],
         }
 
     normalized_observations = []
@@ -59,6 +79,7 @@ def validate_clinical_observations(clinical_observations):
             )
             continue
 
+        # 1. Validate observation name.
         name = observation.get("observation_name")
 
         if not isinstance(name, str) or not name.strip():
@@ -78,6 +99,7 @@ def validate_clinical_observations(clinical_observations):
 
         seen_names.add(normalized_name)
 
+        # 2. Validate observation status.
         status = observation.get("status")
 
         if not isinstance(status, str):
@@ -94,10 +116,8 @@ def validate_clinical_observations(clinical_observations):
             )
             continue
 
+        # 3. Validate optional observation value.
         value = observation.get("value")
-        unit = observation.get("unit")
-        notes = observation.get("notes")
-        recorded_at = observation.get("recorded_at")
 
         if value is not None and not isinstance(
             value, (str, int, float, bool)
@@ -106,36 +126,50 @@ def validate_clinical_observations(clinical_observations):
                 f"Observation {normalized_name} has an invalid value."
             )
 
+        # 4. Validate optional unit.
+        unit = observation.get("unit")
+
         if unit is not None and not isinstance(unit, str):
             errors.append(
                 f"Observation {normalized_name} unit must be text."
             )
+
+        # 5. Validate optional notes.
+        notes = observation.get("notes")
 
         if notes is not None and not isinstance(notes, str):
             errors.append(
                 f"Observation {normalized_name} notes must be text."
             )
 
-        if recorded_at is not None and not isinstance(
-            recorded_at, str
-        ):
-            errors.append(
-                f"Observation {normalized_name} recorded_at must be text."
-            )
+        # 6. Validate optional recording date and time.
+        recorded_at = observation.get("recorded_at")
 
+        if recorded_at is not None:
+            if not _is_valid_iso_datetime(recorded_at):
+                errors.append(
+                    f"Observation {normalized_name} recorded_at "
+                    "must be a valid ISO date-time string."
+                )
+
+        # 7. Retain normalized observation data.
         normalized_observations.append({
             "observation_name": normalized_name,
             "status": normalized_status,
             "value": value,
             "unit": unit,
             "notes": notes,
-            "recorded_at": recorded_at
+            "recorded_at": (
+                recorded_at.strip()
+                if isinstance(recorded_at, str)
+                else recorded_at
+            ),
         })
 
     return {
         "is_valid": len(errors) == 0,
         "errors": errors,
-        "observations": normalized_observations
+        "observations": normalized_observations,
     }
 
 
@@ -161,7 +195,7 @@ def evaluate_adult_iitt_rules(clinical_observations):
             "reason": (
                 "Clinical observations are missing or invalid. "
                 "No clinical classification was performed."
-            )
+            ),
         }
 
     return {
@@ -175,5 +209,5 @@ def evaluate_adult_iitt_rules(clinical_observations):
             "Observation data has been validated and retained. "
             "Automated WHO IITT classification remains disabled "
             "pending clinical verification and supervisor approval."
-        )
+        ),
     }
