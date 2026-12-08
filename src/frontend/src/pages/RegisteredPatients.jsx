@@ -53,8 +53,10 @@ function formatDate(date) {
 }
 
 function getPatientName(patient) {
-  return `${patient.first_name || ""} ${patient.last_name || ""}`.trim() ||
-    "Name not available";
+  return (
+    `${patient.first_name || ""} ${patient.last_name || ""}`.trim() ||
+    "Name not available"
+  );
 }
 
 function RegisteredPatients() {
@@ -67,6 +69,12 @@ function RegisteredPatients() {
   // No fake records or localStorage data are used here.
   const [patients] = useState([]);
 
+  // Clear the current search.
+  const clearSearch = () => {
+    setSearchTerm("");
+  };
+
+  // Search patient information.
   const filteredPatients = useMemo(() => {
     const search = searchTerm.toLowerCase().trim();
 
@@ -79,6 +87,8 @@ function RegisteredPatients() {
         patient.last_name,
         patient.phone,
         patient.email,
+        patient.gender,
+        patient.address,
       ].some((value) =>
         String(value || "").toLowerCase().includes(search)
       )
@@ -170,22 +180,38 @@ function RegisteredPatients() {
               <h3>Patient Records</h3>
 
               <p>
-                Search patient information using Patient Code,
-                name, phone number or email.
+                Search using Patient Code, name, phone number,
+                email, gender or address.
               </p>
             </div>
 
+            {/* SEARCH */}
             <div className="registered-search">
+
               <Search size={18} />
 
               <input
                 type="text"
-                placeholder="Search name, Patient Code, phone..."
+                placeholder="Search name, code, phone, email..."
                 value={searchTerm}
                 onChange={(event) =>
                   setSearchTerm(event.target.value)
                 }
+                aria-label="Search registered patients"
               />
+
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="registered-search-clear"
+                  onClick={clearSearch}
+                  aria-label="Clear patient search"
+                  title="Clear search"
+                >
+                  <X size={16} />
+                </button>
+              )}
+
             </div>
 
           </div>
@@ -270,8 +296,8 @@ function RegisteredPatients() {
                     <td colSpan="7" className="registered-empty">
 
                       {patients.length === 0
-                        ? "Patient records will appear here after backend integration."
-                        : "No patients found matching your search."}
+                        ? "No patient records are available yet. Records will appear here when patient data is connected."
+                        : "No patients match your search. Try another name, Patient Code, phone, email or address."}
 
                     </td>
                   </tr>

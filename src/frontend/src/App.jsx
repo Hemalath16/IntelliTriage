@@ -6,6 +6,7 @@ import Registration from "./pages/Registration";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import StaffManagement from "./pages/StaffManagement";
+import ManageRoles from "./pages/ManageRoles";
 import PatientRegistration from "./pages/PatientRegistration";
 import RegisteredPatients from "./pages/RegisteredPatients";
 import SymptomAssessment from "./pages/SymptomAssessment";
@@ -29,6 +30,11 @@ function App() {
         <Route
           path="/staff-management"
           element={<StaffManagement />}
+        />
+
+        <Route
+          path="/manage-roles"
+          element={<ManageRoles />}
         />
 
         <Route
@@ -61,7 +67,6 @@ function App() {
           element={<AssessmentHistory />}
         />
 
-        {/* AI TRIAGE RESULTS */}
         <Route
           path="/ai-triage-results"
           element={<AITriageResults />}

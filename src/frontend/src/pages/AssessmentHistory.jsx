@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -27,42 +27,71 @@ function AssessmentHistory() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAssessment, setSelectedAssessment] = useState(null);
 
-  // Safely format array or text values.
+  // Safely format values returned by the backend.
   const formatValue = (value) => {
-    if (Array.isArray(value)) {
-      return value.length > 0 ? value.join(", ") : "None recorded";
-    }
-
     if (value === null || value === undefined || value === "") {
       return "Not available";
     }
 
+    if (Array.isArray(value)) {
+      return value.length > 0
+        ? value.map(formatValue).join(", ")
+        : "None recorded";
+    }
+
     if (typeof value === "object") {
-      return JSON.stringify(value);
+      return Object.entries(value)
+        .map(([key, item]) => `${key}: ${formatValue(item)}`)
+        .join(" | ");
     }
 
     return String(value);
   };
 
-  // Search using verified backend assessment fields.
-  const filteredAssessments = assessments.filter((item) => {
-    const search = searchTerm.toLowerCase();
+  // Close the details modal when Escape is pressed.
+  useEffect(() => {
+    if (!selectedAssessment) return;
 
-    const searchableFields = [
-      item.patient_id,
-      item.visit_id,
-      item.urgency_level,
-      item.possible_conditions,
-      item.red_flags,
-      item.explanation,
-      item.missing_information,
-      item.created_by
-    ];
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedAssessment(null);
+      }
+    };
 
-    return searchableFields.some((field) =>
-      formatValue(field).toLowerCase().includes(search)
-    );
-  });
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedAssessment]);
+
+  // Search only using assessment fields available in the backend contract.
+  const filteredAssessments = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
+
+    if (!search) return assessments;
+
+    return assessments.filter((item) => {
+      const searchableFields = [
+        item.patient_id,
+        item.visit_id,
+        item.urgency_level,
+        item.possible_conditions,
+        item.red_flags,
+        item.explanation,
+        item.missing_information,
+        item.created_by
+      ];
+
+      return searchableFields.some((field) =>
+        formatValue(field).toLowerCase().includes(search)
+      );
+    });
+  }, [assessments, searchTerm]);
+
+  const closeModal = () => {
+    setSelectedAssessment(null);
+  };
 
   return (
     <div className="assessment-history-page">
@@ -82,6 +111,7 @@ function AssessmentHistory() {
         </div>
 
         <button
+          type="button"
           className="history-back-btn"
           onClick={() => navigate("/dashboard")}
         >
@@ -110,6 +140,7 @@ function AssessmentHistory() {
           </div>
 
           <button
+            type="button"
             className="new-assessment-btn"
             onClick={() => navigate("/symptom-assessment")}
           >
@@ -117,6 +148,17 @@ function AssessmentHistory() {
           </button>
 
         </section>
+
+        {/* CLINICAL INFORMATION NOTICE */}
+        <div className="history-information-notice">
+          <HeartPulse size={19} />
+
+          <p>
+            Clinical assessment information is displayed when available.
+            This page does not independently calculate or assign clinical
+            urgency levels.
+          </p>
+        </div>
 
         {/* STATISTICS */}
         <section className="history-stats">
@@ -152,13 +194,23 @@ function AssessmentHistory() {
 
               <input
                 type="text"
-                placeholder="Search patient ID, visit ID or urgency..."
+                placeholder="Search patient ID, visit ID or assessment..."
                 value={searchTerm}
-                onChange={(event) =>
-                  setSearchTerm(event.target.value)
-                }
+                onChange={(event) => setSearchTerm(event.target.value)}
                 aria-label="Search assessments"
               />
+
+              {searchTerm && (
+                <button
+                  type="button"
+                  className="history-search-clear"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Clear search"
+                  title="Clear search"
+                >
+                  <X size={16} />
+                </button>
+              )}
 
             </div>
 
@@ -185,7 +237,10 @@ function AssessmentHistory() {
                   filteredAssessments.map((item, index) => (
 
                     <tr
-                      key={`${item.patient_id || "patient"}-${item.visit_id || "visit"}-${index}`}
+                      key={
+                        item.visit_id ||
+                        `${item.patient_id || "patient"}-${index}`
+                      }
                     >
 
                       <td className="assessment-id-cell">
@@ -208,10 +263,9 @@ function AssessmentHistory() {
 
                       <td>
                         <button
+                          type="button"
                           className="view-assessment-btn"
-                          onClick={() =>
-                            setSelectedAssessment(item)
-                          }
+                          onClick={() => setSelectedAssessment(item)}
                           aria-label="View assessment details"
                           title="View assessment details"
                         >
@@ -240,9 +294,19 @@ function AssessmentHistory() {
 
                         <p>
                           {searchTerm
-                            ? "Try another search term."
-                            : "Patient assessment records will appear here after backend integration."}
+                            ? "Try another search term or clear your search."
+                            : "Assessment records will appear here when the backend integration is completed."}
                         </p>
+
+                        {searchTerm && (
+                          <button
+                            type="button"
+                            className="history-clear-search-btn"
+                            onClick={() => setSearchTerm("")}
+                          >
+                            Clear Search
+                          </button>
+                        )}
 
                       </div>
 
@@ -266,11 +330,14 @@ function AssessmentHistory() {
 
         <div
           className="assessment-modal-overlay"
-          onClick={() => setSelectedAssessment(null)}
+          onClick={closeModal}
         >
 
           <div
             className="assessment-details-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="assessment-modal-title"
             onClick={(event) => event.stopPropagation()}
           >
 
@@ -279,15 +346,20 @@ function AssessmentHistory() {
 
               <div>
                 <span>ASSESSMENT RECORD</span>
-                <h2>Assessment Details</h2>
+
+                <h2 id="assessment-modal-title">
+                  Assessment Details
+                </h2>
+
                 <p>
                   Patient ID: {formatValue(selectedAssessment.patient_id)}
                 </p>
               </div>
 
               <button
+                type="button"
                 className="assessment-modal-close"
-                onClick={() => setSelectedAssessment(null)}
+                onClick={closeModal}
                 aria-label="Close details"
               >
                 <X size={21} />
@@ -423,7 +495,8 @@ function AssessmentHistory() {
             <div className="assessment-modal-footer">
 
               <button
-                onClick={() => setSelectedAssessment(null)}
+                type="button"
+                onClick={closeModal}
               >
                 Close
               </button>

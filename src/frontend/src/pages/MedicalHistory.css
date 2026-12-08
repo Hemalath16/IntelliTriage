@@ -310,3 +310,49 @@
     width: 100%;
   }
 }
+
+
+
+/* FIELD-LEVEL VALIDATION */
+
+.medical-history-field-error {
+  display: block;
+  margin-top: 2px;
+  color: #c43e4b !important;
+  font-size: 11px !important;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.medical-history-field input[aria-invalid="true"],
+.medical-history-field textarea[aria-invalid="true"] {
+  border-color: #dc6b75;
+  background: #fffafa;
+}
+
+.medical-history-field input[aria-invalid="true"]:focus,
+.medical-history-field textarea[aria-invalid="true"]:focus {
+  border-color: #c94350;
+  box-shadow: 0 0 0 3px rgba(220, 107, 117, 0.10);
+}
+
+/* ACCESSIBILITY */
+
+.medical-history-field input:focus-visible,
+.medical-history-field textarea:focus-visible,
+.medical-history-actions button:focus-visible,
+.medical-history-back:focus-visible {
+  outline: 3px solid rgba(21, 155, 154, 0.3);
+  outline-offset: 3px;
+}
+
+/* REVIEW READABILITY */
+
+.medical-history-review-grid div {
+  min-width: 0;
+}
+
+.medical-history-review-grid strong {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}

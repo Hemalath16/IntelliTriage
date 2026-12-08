@@ -28,13 +28,26 @@ const initialForm = {
   address: "",
 };
 
+// Get today's date in local YYYY-MM-DD format.
+function getTodayDate() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
 function calculateAge(dateOfBirth) {
   if (!dateOfBirth) return "";
 
-  const birthDate = new Date(dateOfBirth);
+  const birthDate = new Date(`${dateOfBirth}T00:00:00`);
   const today = new Date();
 
-  if (Number.isNaN(birthDate.getTime()) || birthDate > today) {
+  if (
+    Number.isNaN(birthDate.getTime()) ||
+    birthDate > today
+  ) {
     return "";
   }
 
@@ -49,7 +62,7 @@ function calculateAge(dateOfBirth) {
     age--;
   }
 
-  return age;
+  return age >= 0 ? age : "";
 }
 
 function PatientRegistration() {
@@ -57,66 +70,101 @@ function PatientRegistration() {
 
   const [form, setForm] = useState(initialForm);
   const [previewPatient, setPreviewPatient] = useState(null);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState({});
 
   const age = calculateAge(form.date_of_birth);
 
+  // Handle changes in form fields.
   const handleChange = (event) => {
     const { name, value } = event.target;
 
+    // Allow digits only in the phone number field.
+    const updatedValue =
+      name === "phone" ? value.replace(/\D/g, "").slice(0, 10) : value;
+
     setForm((previousForm) => ({
       ...previousForm,
-      [name]: value,
+      [name]: updatedValue,
     }));
 
-    setError("");
+    // Clear the validation message for the edited field.
+    setErrors((previousErrors) => ({
+      ...previousErrors,
+      [name]: "",
+      form: "",
+    }));
+
     setPreviewPatient(null);
   };
 
-  const handleReset = () => {
-    setForm(initialForm);
-    setPreviewPatient(null);
-    setError("");
-  };
+  // Validate all required fields.
+  const validateForm = () => {
+    const newErrors = {};
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+    if (!form.first_name.trim()) {
+      newErrors.first_name = "Please enter the patient's first name.";
+    }
 
-    if (!form.first_name.trim() || !form.last_name.trim()) {
-      setError("Please enter the patient's first name and last name.");
-      return;
+    if (!form.last_name.trim()) {
+      newErrors.last_name = "Please enter the patient's last name.";
     }
 
     if (!/^[0-9]{10}$/.test(form.phone)) {
-      setError("Please enter a valid 10-digit phone number.");
-      return;
+      newErrors.phone = "Enter a valid 10-digit phone number.";
     }
 
     if (!form.gender) {
-      setError("Please select the patient's gender.");
-      return;
+      newErrors.gender = "Please select the patient's gender.";
     }
 
-    if (!form.date_of_birth || age === "" || age < 0) {
-      setError("Please enter a valid date of birth.");
-      return;
+    if (!form.date_of_birth) {
+      newErrors.date_of_birth = "Please enter the date of birth.";
+    } else if (form.date_of_birth > getTodayDate()) {
+      newErrors.date_of_birth = "Date of birth cannot be in the future.";
+    } else if (age === "") {
+      newErrors.date_of_birth = "Please enter a valid date of birth.";
     }
 
-    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      setError("Please enter a valid email address.");
-      return;
+    const email = form.email.trim();
+
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      newErrors.email = "Please enter a valid email address.";
     }
 
     if (!form.address.trim()) {
-      setError("Please enter the patient's address.");
+      newErrors.address = "Please enter the patient's residential address.";
+    }
+
+    return newErrors;
+  };
+
+  // Reset the form.
+  const handleReset = () => {
+    setForm(initialForm);
+    setPreviewPatient(null);
+    setErrors({});
+  };
+
+  // Validate and prepare the patient preview.
+  const handleSubmit = (event) => {
+    event.preventDefault();
+
+    const validationErrors = validateForm();
+
+    setErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      setPreviewPatient(null);
       return;
     }
 
-    // Frontend preview only. No database registration takes place here.
+    // Frontend preview only.
+    // Actual patient registration is handled during Member 3's integration.
     const patientPreview = {
       ...form,
       first_name: form.first_name.trim(),
       last_name: form.last_name.trim(),
+      phone: form.phone,
       email: form.email.trim(),
       address: form.address.trim(),
       age,
@@ -124,7 +172,7 @@ function PatientRegistration() {
     };
 
     setPreviewPatient(patientPreview);
-    setError("");
+    setErrors({});
   };
 
   const handlePrint = () => {
@@ -290,7 +338,11 @@ function PatientRegistration() {
           </div>
 
           {/* REGISTRATION FORM */}
-          <form className="patient-form" onSubmit={handleSubmit}>
+          <form
+            className="patient-form"
+            onSubmit={handleSubmit}
+            noValidate
+          >
 
             <div className="patient-section-heading">
 
@@ -307,6 +359,7 @@ function PatientRegistration() {
 
             <div className="patient-form-grid">
 
+              {/* FIRST NAME */}
               <div className="patient-field">
                 <label htmlFor="first_name">
                   First Name <span>*</span>
@@ -319,10 +372,21 @@ function PatientRegistration() {
                   placeholder="Enter first name"
                   value={form.first_name}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.first_name)}
+                  aria-describedby={
+                    errors.first_name ? "first-name-error" : undefined
+                  }
                   required
                 />
+
+                {errors.first_name && (
+                  <small id="first-name-error" className="patient-field-error">
+                    {errors.first_name}
+                  </small>
+                )}
               </div>
 
+              {/* LAST NAME */}
               <div className="patient-field">
                 <label htmlFor="last_name">
                   Last Name <span>*</span>
@@ -335,10 +399,21 @@ function PatientRegistration() {
                   placeholder="Enter last name"
                   value={form.last_name}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.last_name)}
+                  aria-describedby={
+                    errors.last_name ? "last-name-error" : undefined
+                  }
                   required
                 />
+
+                {errors.last_name && (
+                  <small id="last-name-error" className="patient-field-error">
+                    {errors.last_name}
+                  </small>
+                )}
               </div>
 
+              {/* PHONE */}
               <div className="patient-field">
                 <label htmlFor="phone">
                   Phone Number <span>*</span>
@@ -353,10 +428,21 @@ function PatientRegistration() {
                   onChange={handleChange}
                   maxLength={10}
                   inputMode="numeric"
+                  aria-invalid={Boolean(errors.phone)}
+                  aria-describedby={
+                    errors.phone ? "phone-error" : undefined
+                  }
                   required
                 />
+
+                {errors.phone && (
+                  <small id="phone-error" className="patient-field-error">
+                    {errors.phone}
+                  </small>
+                )}
               </div>
 
+              {/* EMAIL */}
               <div className="patient-field">
                 <label htmlFor="email">
                   Email Address
@@ -369,9 +455,20 @@ function PatientRegistration() {
                   placeholder="Enter email address"
                   value={form.email}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={
+                    errors.email ? "email-error" : undefined
+                  }
                 />
+
+                {errors.email && (
+                  <small id="email-error" className="patient-field-error">
+                    {errors.email}
+                  </small>
+                )}
               </div>
 
+              {/* GENDER */}
               <div className="patient-field">
                 <label htmlFor="gender">
                   Gender <span>*</span>
@@ -382,6 +479,10 @@ function PatientRegistration() {
                   name="gender"
                   value={form.gender}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.gender)}
+                  aria-describedby={
+                    errors.gender ? "gender-error" : undefined
+                  }
                   required
                 >
                   <option value="">Select gender</option>
@@ -392,8 +493,15 @@ function PatientRegistration() {
                     Prefer not to say
                   </option>
                 </select>
+
+                {errors.gender && (
+                  <small id="gender-error" className="patient-field-error">
+                    {errors.gender}
+                  </small>
+                )}
               </div>
 
+              {/* DATE OF BIRTH */}
               <div className="patient-field">
                 <label htmlFor="date_of_birth">
                   Date of Birth <span>*</span>
@@ -405,11 +513,22 @@ function PatientRegistration() {
                   name="date_of_birth"
                   value={form.date_of_birth}
                   onChange={handleChange}
-                  max={new Date().toISOString().split("T")[0]}
+                  max={getTodayDate()}
+                  aria-invalid={Boolean(errors.date_of_birth)}
+                  aria-describedby={
+                    errors.date_of_birth ? "dob-error" : undefined
+                  }
                   required
                 />
+
+                {errors.date_of_birth && (
+                  <small id="dob-error" className="patient-field-error">
+                    {errors.date_of_birth}
+                  </small>
+                )}
               </div>
 
+              {/* AUTOMATIC AGE */}
               <div className="patient-field">
                 <label htmlFor="age">Age</label>
 
@@ -426,6 +545,7 @@ function PatientRegistration() {
                 </div>
               </div>
 
+              {/* ADDRESS */}
               <div className="patient-field full-width">
                 <label htmlFor="address">
                   Residential Address <span>*</span>
@@ -438,15 +558,29 @@ function PatientRegistration() {
                   value={form.address}
                   onChange={handleChange}
                   rows={3}
+                  aria-invalid={Boolean(errors.address)}
+                  aria-describedby={
+                    errors.address ? "address-error" : undefined
+                  }
                   required
                 />
+
+                {errors.address && (
+                  <small id="address-error" className="patient-field-error">
+                    {errors.address}
+                  </small>
+                )}
               </div>
 
             </div>
 
-            {error && (
-              <div className="patient-error-message">
-                {error}
+            {/* GENERAL ERROR */}
+            {errors.form && (
+              <div
+                className="patient-error-message"
+                role="alert"
+              >
+                {errors.form}
               </div>
             )}
 
@@ -486,7 +620,7 @@ function PatientRegistration() {
 
             <div className="patient-success-area">
 
-              <div className="patient-success-message">
+              <div className="patient-success-message" role="status">
                 <CheckCircle2 size={23} />
 
                 <div>
