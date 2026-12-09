@@ -46,6 +46,7 @@ VALID_PREGNANCY_STATUSES = [
     "PREGNANT",
     "NOT_PREGNANT",
     "UNKNOWN",
+    "NOT_ASSESSED",
     "NOT_APPLICABLE",
 ]
 
@@ -258,7 +259,7 @@ def validate_adult_iitt_input(
         if not isinstance(pregnancy_status, str):
             errors.append(
                 "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
-                "UNKNOWN, or NOT_APPLICABLE."
+                "UNKNOWN, NOT_ASSESSED, or NOT_APPLICABLE."
             )
         else:
             normalized_pregnancy_status = (
@@ -271,7 +272,7 @@ def validate_adult_iitt_input(
             ):
                 errors.append(
                     "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
-                    "UNKNOWN, or NOT_APPLICABLE."
+                    "UNKNOWN, NOT_ASSESSED, or NOT_APPLICABLE."
                 )
 
     # 4. Validate symptoms.

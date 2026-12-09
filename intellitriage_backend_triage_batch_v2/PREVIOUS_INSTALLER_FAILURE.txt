@@ -1,0 +1,15 @@
+The previous installer error was not a Python compilation failure and did not
+modify project files. Its exact validation expected the same saved-record
+UUID block twice. Current main has two equivalent blocks whose invalid-ID
+messages differ:
+- "Invalid patient ID or visit ID"
+- "Invalid patient or visit ID"
+
+The corrected v2 installer uses one whitespace-tolerant pattern that matches
+both known main-branch variants and still requires exactly two matches before
+writing anything.
+
+Because the previous installer aborted before file creation,
+test_clinical_observation_contract_integration.py did not exist. Pytest's
+"file or directory not found" / "no tests ran" is therefore expected. The
+13 passing release-readiness tests are separate and remain valid.
