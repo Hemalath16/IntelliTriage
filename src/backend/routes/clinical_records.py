@@ -303,6 +303,7 @@ def check_assessment_completeness():
         }), 400
 
     try:
+        # Retrieve patient information
         patient_result = (
             client.table("patients")
             .select("id, date_of_birth, gender")
@@ -311,19 +312,43 @@ def check_assessment_completeness():
             .execute()
         )
 
+        if not patient_result.data:
+            return jsonify({"error": "Patient not found"}), 404
+
+        # Retrieve visit-level pregnancy information
         visit_result = (
             client.table("visits")
-            .select("id, patient_id")
+            .select(
+                "id, patient_id, pregnancy_status, "
+                "pregnancy_evidence_source"
+            )
             .eq("id", visit_id)
             .single()
             .execute()
         )
+
+        if not visit_result.data:
+            return jsonify({"error": "Visit not found"}), 404
 
         if visit_result.data["patient_id"] != patient_id:
             return jsonify({
                 "error": "Visit does not belong to this patient"
             }), 400
 
+        # Pregnancy belongs to the visit, not the patient profile.
+        patient_data = dict(patient_result.data)
+
+        patient_data["pregnancy_status"] = (
+            visit_result.data.get("pregnancy_status")
+            or "NOT_ASSESSED"
+        )
+
+        patient_data["pregnancy_evidence_source"] = (
+            visit_result.data.get("pregnancy_evidence_source")
+            or "UNKNOWN"
+        )
+
+        # Retrieve symptoms
         symptoms_result = (
             client.table("patient_symptoms")
             .select("symptom_name, duration")
@@ -331,12 +356,12 @@ def check_assessment_completeness():
             .execute()
         )
 
-        # Retrieve all six required vital signs
+        # Retrieve the latest vital signs, including AVPU
         vitals_result = (
             client.table("vital_signs")
             .select(
                 "temperature, heart_rate, respiratory_rate, "
-                "systolic_bp, diastolic_bp, oxygen_saturation"
+                "systolic_bp, diastolic_bp, oxygen_saturation, avpu"
             )
             .eq("visit_id", visit_id)
             .order("recorded_at", desc=True)
@@ -351,8 +376,9 @@ def check_assessment_completeness():
             vital_records[0] if vital_records else {}
         )
 
+        # Check completeness using existing validation service
         result = check_missing_information(
-            patient_result.data,
+            patient_data,
             symptoms,
             vital_signs
         )

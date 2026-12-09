@@ -1,9 +1,14 @@
 
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../services/api";
 import "./Login.css";
 
 function Login() {
+  const navigate = useNavigate();
+
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -79,10 +84,7 @@ function Login() {
     setCapturedPhoto(canvas.toDataURL("image/png"));
 
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach(
-        (track) => track.stop()
-      );
-
+      streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
 
@@ -108,25 +110,81 @@ function Login() {
     setLoginError("");
   };
 
-  // Frontend-only Login Validation
-  const handleLogin = (event) => {
+  // Backend Login Integration
+  const handleLogin = async (event) => {
     event.preventDefault();
+
+    if (isLoading) {
+      return;
+    }
+
     setLoginError("");
 
-    if (!form.staff_code.trim()) {
+    const staffCode = form.staff_code.trim().toUpperCase();
+    const password = form.password;
+
+    if (!staffCode) {
       setLoginError("Please enter your Staff Code / Unique ID.");
       return;
     }
 
-    if (!form.password) {
+    if (!password) {
       setLoginError("Please enter your password.");
       return;
     }
 
-    // Authentication will be connected by Member 3.
-    setLoginError(
-      "Your details are ready. Backend authentication will be connected during integration."
-    );
+    try {
+      setIsLoading(true);
+
+      const response = await apiRequest("/api/auth/login", {
+        method: "POST",
+        body: {
+          staff_code: staffCode,
+          password: password,
+        },
+      });
+
+      if (
+        !response?.staff ||
+        !response?.access_token ||
+        !response?.refresh_token
+      ) {
+        throw new Error(
+          "Invalid login response received from server."
+        );
+      }
+
+      // Store authenticated session
+      sessionStorage.setItem(
+        "intellitriage_access_token",
+        response.access_token
+      );
+
+      sessionStorage.setItem(
+        "intellitriage_refresh_token",
+        response.refresh_token
+      );
+
+      sessionStorage.setItem(
+        "intellitriage_staff",
+        JSON.stringify(response.staff)
+      );
+
+      // Navigate after successful login
+      navigate("/dashboard", { replace: true });
+
+    } catch (error) {
+      console.error("Login error:", error);
+
+      setLoginError(
+        error.message === "Failed to fetch"
+          ? "Unable to connect to the server. Please check whether the backend is running."
+          : error.message || "Login failed. Please try again."
+      );
+
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Camera Preview
@@ -239,13 +297,9 @@ function Login() {
             <button
               type="button"
               className="password-toggle"
-              onClick={() =>
-                setShowPassword(!showPassword)
-              }
+              onClick={() => setShowPassword(!showPassword)}
             >
-              {showPassword
-                ? "Hide Password"
-                : "Show Password"}
+              {showPassword ? "Hide Password" : "Show Password"}
             </button>
 
             <div className="forgot-password">
@@ -329,8 +383,9 @@ function Login() {
               </p>
             )}
 
-            <button type="submit">
-              Sign In
+            {/* Sign In */}
+            <button type="submit" disabled={isLoading}>
+              {isLoading ? "Signing In..." : "Sign In"}
             </button>
 
           </form>

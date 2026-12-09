@@ -1,13 +1,32 @@
+<<<<<<< HEAD
+
+"""
+IntelliTriage assessment engine.
+
+Validates adult IITT assessment inputs and returns an
+awaiting-clinical-approval response.
+
+IMPORTANT:
+Automated clinical classification is disabled until
+formal clinical supervisor approval is obtained.
+
+This module must not assign urgency levels or invoke
+legacy automatic classification rules while disabled.
+"""
+
+=======
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 from datetime import datetime, timezone
 
 from services.adult_iitt_input_service import (
     validate_adult_iitt_input,
 )
 
-from services.adult_iitt_rules_service import (
-    evaluate_adult_iitt_rules,
-)
 
+<<<<<<< HEAD
+AUTOMATED_CLASSIFICATION_ENABLED = False
+
+=======
 from services.adult_iitt_reference_card_service import (
     evaluate_adult_iitt_reference_card,
 )
@@ -21,6 +40,7 @@ from services.triage_rules_service import (
 )
 
 
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 ALLOWED_URGENCY_LEVELS = [
     "Emergency",
     "Urgent",
@@ -34,7 +54,16 @@ def validate_engine_input(
     vital_signs,
     clinical_observations=None,
 ):
+<<<<<<< HEAD
+    """
+    Validate adult IITT assessment inputs.
+
+    This function checks data structure and completeness only.
+    It does not assign clinical urgency.
+    """
+=======
     """Validate adult IITT assessment structure and completeness."""
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
     validation = validate_adult_iitt_input(
         patient,
@@ -47,6 +76,7 @@ def validate_engine_input(
     missing = list(validation.get("missing_information", []))
 
     if isinstance(symptoms, list):
+
         for index, symptom in enumerate(symptoms):
 
             if not isinstance(symptom, dict):
@@ -71,7 +101,12 @@ def validate_engine_input(
 
 
 def validate_engine_output(result):
-    """Validate the structure of a completed clinical engine result."""
+    """
+    Validate the structure of a completed clinical engine result.
+
+    Retained for future use after clinical approval.
+    It does not enable classification.
+    """
 
     if not isinstance(result, dict):
         return {
@@ -210,12 +245,19 @@ def run_triage_engine(
     clinical_observations=None,
 ):
     """
+<<<<<<< HEAD
+    Validate assessment input without performing classification.
+
+    All valid assessments remain awaiting clinical approval.
+    No legacy classification service is called.
+=======
     Run the existing triage engine after input validation.
 
     Adult IITT and reference-card evaluators operate in
     draft shadow mode only.
 
     They cannot assign a final category or urgency.
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
     """
 
     evaluated_at = datetime.now(timezone.utc).isoformat()
@@ -237,6 +279,53 @@ def run_triage_engine(
             validation["validation_errors"]
         )
 
+<<<<<<< HEAD
+        return {
+            "evaluation_status": "incomplete",
+            "is_complete": False,
+            "urgency_level": None,
+            "possible_conditions": [],
+            "red_flags": [],
+            "missing_information": missing_information,
+            "requires_clinician_review": True,
+            "classification_enabled": False,
+            "explanation": {
+                "summary": (
+                    "Assessment information is incomplete or invalid."
+                ),
+                "clinical_rule_explanation": (
+                    "The assessment was not classified because "
+                    "input validation failed."
+                )
+            },
+            "evaluated_at": evaluated_at
+        }
+
+    return {
+        "evaluation_status": "awaiting_clinical_approval",
+        "is_complete": True,
+        "urgency_level": None,
+        "possible_conditions": [],
+        "red_flags": [],
+        "missing_information": [],
+        "clinical_observations": clinical_observations or [],
+        "requires_clinician_review": True,
+        "classification_enabled": AUTOMATED_CLASSIFICATION_ENABLED,
+        "explanation": {
+            "summary": (
+                "Assessment information was received and validated. "
+                "Automated classification is disabled pending "
+                "clinical supervisor approval."
+            ),
+            "clinical_rule_explanation": (
+                "No urgency level or clinical classification has "
+                "been generated. A qualified clinician must review "
+                "the collected information."
+            )
+        },
+        "evaluated_at": evaluated_at
+    }
+=======
         return _pending_result(
             evaluation_status="incomplete",
             evaluated_at=evaluated_at,
@@ -481,3 +570,4 @@ def run_triage_engine(
         ),
         is_complete=assessment.get("is_complete", False),
     )
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
