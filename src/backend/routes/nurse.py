@@ -164,6 +164,56 @@ def create_visit():
 
 
 # --------------------------------------------------
+# GET: Retrieve visits
+# Optional query parameter: patient_id
+# --------------------------------------------------
+
+@nurse_bp.route("/api/nurse/visits", methods=["GET"])
+def get_visits():
+
+    user, client, error_response = get_user_client(
+        ["nurse", "doctor", "receptionist"]
+    )
+
+    if error_response:
+        return error_response
+
+    patient_id = request.args.get("patient_id")
+
+    if patient_id:
+        try:
+            patient_id = str(uuid.UUID(patient_id))
+        except (ValueError, TypeError, AttributeError):
+            return jsonify({"error": "Invalid patient ID"}), 400
+
+    try:
+        query = (
+            client.table("visits")
+            .select("*")
+            .order("created_at", desc=True)
+        )
+
+        if patient_id:
+            query = query.eq("patient_id", patient_id)
+
+        result = query.execute()
+
+        return jsonify({
+            "message": "Visits retrieved successfully",
+            "visits": result.data
+        }), 200
+
+    except Exception as error:
+        print("GET VISITS ERROR:", repr(error))
+        return jsonify({
+            "error": "Unable to retrieve visits"
+        }), 500
+
+
+# INTELLITRIAGE_VISITS_GET_AND_AVPU_INTEGRATION
+
+
+# --------------------------------------------------
 # POST: Record vital signs
 # --------------------------------------------------
 
@@ -196,7 +246,8 @@ def record_vital_signs(visit_id):
         "respiratory_rate",
         "systolic_bp",
         "diastolic_bp",
-        "oxygen_saturation"
+        "oxygen_saturation",
+        "avpu"
     ]
 
     if not any(data.get(field) is not None for field in fields):
@@ -212,6 +263,18 @@ def record_vital_signs(visit_id):
 
         if value is None:
             values[field] = None
+            continue
+
+        if field == "avpu":
+            if (
+                not isinstance(value, str)
+                or value.strip().upper() not in ["A", "V", "P", "U"]
+            ):
+                return jsonify({
+                    "error": "avpu must be A, V, P, or U"
+                }), 400
+
+            values[field] = value.strip().upper()
             continue
 
         if isinstance(value, bool) or not isinstance(value, (int, float)):
