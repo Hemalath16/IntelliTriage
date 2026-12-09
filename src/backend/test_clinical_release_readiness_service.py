@@ -24,7 +24,6 @@ def complete_evidence():
         "clinical_rule_set": dict(approval),
         "observation_contract": dict(approval),
         "department_mapping": dict(approval),
-        "nurse_feedback_workflow": dict(approval),
         "clinical_supervisor_signoff": dict(approval),
         "clinical_validation": {
             "status": "PASS",
@@ -65,7 +64,6 @@ class TestClinicalReleaseReadinessService(unittest.TestCase):
             "clinical_rule_set",
             "observation_contract",
             "department_mapping",
-            "nurse_feedback_workflow",
             "clinical_supervisor_signoff",
             "clinical_validation",
             "clinical_scenario_coverage",
@@ -169,11 +167,17 @@ class TestClinicalReleaseReadinessService(unittest.TestCase):
 
         self.assertFalse(result["deployment_authorized"])
 
-    def test_nurse_feedback_is_not_clinical_approval(self):
-        result = evaluate_clinical_release_readiness(
-            complete_evidence()
-        )
+    def test_nurse_feedback_is_future_scope_not_a_release_gate(self):
+        evidence = complete_evidence()
+        evidence["nurse_feedback_workflow"] = {"status": "PENDING"}
 
+        result = evaluate_clinical_release_readiness(evidence)
+
+        self.assertNotIn("nurse_feedback_workflow", result["gates"])
+        self.assertNotIn(
+            "nurse_feedback_workflow",
+            {blocker["gate"] for blocker in result["blockers"]},
+        )
         self.assertFalse(
             result["nurse_feedback_used_as_clinical_approval"]
         )

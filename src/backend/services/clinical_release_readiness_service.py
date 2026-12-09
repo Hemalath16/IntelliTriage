@@ -20,7 +20,6 @@ APPROVAL_GATES = {
     "clinical_rule_set": "Clinical rule-set review",
     "observation_contract": "Clinical observation data contract",
     "department_mapping": "Department and speciality mapping review",
-    "nurse_feedback_workflow": "Nurse feedback workflow review",
     "clinical_supervisor_signoff": "Clinical supervisor sign-off",
 }
 
