@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 
 from services.adult_iitt_input_service import (
@@ -7,6 +6,10 @@ from services.adult_iitt_input_service import (
 
 from services.adult_iitt_rules_service import (
     evaluate_adult_iitt_rules,
+)
+
+from services.adult_iitt_reference_card_service import (
+    evaluate_adult_iitt_reference_card,
 )
 
 from services.department_recommendation_service import (
@@ -173,6 +176,33 @@ def _pending_result(
     return result
 
 
+def _merge_candidates(primary, additional):
+    """Merge draft candidate lists without duplicating identical entries."""
+
+    merged = []
+    seen = set()
+
+    for item in list(primary or []) + list(additional or []):
+
+        if not isinstance(item, dict):
+            continue
+
+        key = (
+            item.get("rule_id"),
+            item.get("criterion_group"),
+            tuple(item.get("evidence", [])),
+            item.get("observation_name"),
+        )
+
+        if key in seen:
+            continue
+
+        seen.add(key)
+        merged.append(item)
+
+    return merged
+
+
 def run_triage_engine(
     patient,
     symptoms,
@@ -182,8 +212,10 @@ def run_triage_engine(
     """
     Run the existing triage engine after input validation.
 
-    Draft adult IITT rules can identify candidate matches,
-    but cannot assign a final category or urgency.
+    Adult IITT and reference-card evaluators operate in
+    draft shadow mode only.
+
+    They cannot assign a final category or urgency.
     """
 
     evaluated_at = datetime.now(timezone.utc).isoformat()
@@ -196,9 +228,11 @@ def run_triage_engine(
     )
 
     if not validation["is_valid"]:
+
         missing_information = list(
             validation["missing_information"]
         )
+
         missing_information.extend(
             validation["validation_errors"]
         )
@@ -229,9 +263,11 @@ def run_triage_engine(
             adult_iitt_result.get("evaluation_status")
             != "awaiting_clinical_approval"
         ):
+
             missing_information = list(
                 adult_iitt_result.get("missing_information") or []
             )
+
             missing_information.extend(
                 adult_iitt_result.get("validation_errors") or []
             )
@@ -254,25 +290,48 @@ def run_triage_engine(
                 ),
             )
 
+        # Evaluate reference-card supporting observations.
+        reference_card_result = (
+            evaluate_adult_iitt_reference_card(
+                clinical_observations,
+                patient=patient,
+            )
+        )
+
+        reference_candidates = reference_card_result.get(
+            "candidate_matches", []
+        )
+
+        combined_candidates = _merge_candidates(
+            adult_iitt_result.get("candidate_matches", []),
+            reference_candidates,
+        )
+
+        reference_unresolved = list(
+            reference_card_result.get("unresolved_criteria", [])
+        )
+
+        reference_unresolved.extend(
+            reference_card_result.get("validation_errors", [])
+        )
+
         # Candidate matches are returned for draft review only.
-        # They are not copied into the final red_flags field.
+        # They are never copied into the final red_flags field.
         clinical_rule_review = {
             "mode": "draft_shadow_only",
             "classification_enabled": False,
             "ruleset_version": adult_iitt_result.get(
                 "ruleset_version"
             ),
-            "candidate_matches": adult_iitt_result.get(
-                "candidate_matches", []
-            ),
+            "candidate_matches": combined_candidates,
             "high_risk_vital_signs": adult_iitt_result.get(
                 "high_risk_vital_signs", []
             ),
             "unassessed_observations": adult_iitt_result.get(
                 "unassessed_observations", []
             ),
-            "unresolved_criteria": adult_iitt_result.get(
-                "unresolved_criteria", []
+            "unresolved_criteria": list(
+                adult_iitt_result.get("unresolved_criteria", [])
             ),
             "unresolved_context": adult_iitt_result.get(
                 "unresolved_context", []
@@ -280,6 +339,37 @@ def run_triage_engine(
             "low_acuity_eligibility": adult_iitt_result.get(
                 "low_acuity_eligibility", "NOT_ESTABLISHED"
             ),
+            "reference_card_review": {
+                "evaluation_status": reference_card_result.get(
+                    "evaluation_status"
+                ),
+                "classification_enabled": False,
+                "candidate_matches": reference_candidates,
+                "unresolved_criteria": sorted(
+                    set(reference_unresolved)
+                ),
+                "unassessed_observations": (
+                    reference_card_result.get(
+                        "unassessed_observations", []
+                    )
+                ),
+                "unknown_observations": (
+                    reference_card_result.get(
+                        "unknown_observations", []
+                    )
+                ),
+                "duplicate_observations": (
+                    reference_card_result.get(
+                        "duplicate_observations", []
+                    )
+                ),
+                "mapping_coverage": (
+                    reference_card_result.get(
+                        "mapping_coverage", {}
+                    )
+                ),
+                "clinical_approval_status": "PENDING",
+            },
             "clinical_approval_status": "PENDING",
         }
 
@@ -291,11 +381,11 @@ def run_triage_engine(
             ),
             explanation_summary=(
                 "Assessment information was validated. "
-                "Draft clinical rule review is available."
+                "Draft clinical rule and reference-card reviews are available."
             ),
-            explanation_detail=adult_iitt_result.get(
-                "reason",
-                "Clinical classification is pending approval.",
+            explanation_detail=(
+                "The returned candidate matches are for clinical review "
+                "only. No final triage category or urgency was assigned."
             ),
             is_complete=True,
             clinical_rule_review=clinical_rule_review,
