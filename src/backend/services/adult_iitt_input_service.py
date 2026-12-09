@@ -1,477 +1,674 @@
+from datetime import date, datetime, timezone
+from flask import Blueprint, request, jsonify
+from uuid import UUID
+import re
 
-"""
-Adult WHO IITT input validation.
+from services.auth_service import verify_user
+from config.supabase_client import get_authenticated_client
+from services.triage_engine_service import (
+    run_triage_engine,
+    validate_engine_output
+)
 
-Validates patient information, symptoms, vital signs and
-structured clinical observations.
+from services.clinical_observation_contract_service import (
+    build_current_observation_snapshot_from_database_rows,
+)
 
-This module performs data validation only.
-It does not diagnose or assign RED, YELLOW or GREEN.
-"""
+triage_bp = Blueprint("triage", __name__)
 
-import math
-from datetime import datetime
-
-
-REQUIRED_VITALS = [
-    "heart_rate",
-    "respiratory_rate",
-    "temperature",
-    "oxygen_saturation",
-]
-
-PREGNANCY_REQUIRED_VITALS = [
-    "systolic_bp",
-    "diastolic_bp",
-]
-
-VALID_AVPU_VALUES = ["A", "V", "P", "U"]
-
-VALID_OBSERVATION_STATUSES = [
-    "YES",
-    "NO",
-    "NOT_ASSESSED",
-    "UNKNOWN",
-]
-
-VALID_OBSERVATION_VALUE_TYPES = [
-    "BOOLEAN",
-    "NUMERIC",
-    "TEXT",
-]
-
-VALID_PREGNANCY_STATUSES = [
-    "PREGNANT",
-    "NOT_PREGNANT",
-    "UNKNOWN",
-    "NOT_ASSESSED",
-<<<<<<< HEAD
-]
-
-VALID_PREGNANCY_EVIDENCE_SOURCES = [
-    "REPORTED",
-    "TEST_CONFIRMED",
-    "CLINICIAN_CONFIRMED",
-    "UNKNOWN",
-=======
-    "NOT_APPLICABLE",
->>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
-]
+ALLOWED_ROLES = ["nurse", "doctor"]
 
 
-def _is_numeric(value):
-    """Return True only for finite numeric values."""
-
-    if isinstance(value, bool):
-        return False
-
-    try:
-        return math.isfinite(float(value))
-    except (TypeError, ValueError, OverflowError):
-        return False
-
-
-<<<<<<< HEAD
-def _validate_observations(clinical_observations, errors):
-=======
-def _is_valid_iso_datetime(value):
+def calculate_age(date_of_birth):
     """
-    Validate a timezone-aware ISO 8601 date-time string.
+    Calculate age accurately from a date of birth.
 
-    Date-only values and timestamps without a timezone are rejected.
-    Example accepted value: 2026-12-07T15:30:00+05:30
+    Supports Python date objects, datetime objects and ISO date strings.
+    Returns None if the date is missing, invalid or in the future.
     """
 
-    if not isinstance(value, str) or not value.strip():
-        return False
-
-    timestamp = value.strip()
-
-    # A date alone is not a date-time.
-    if "T" not in timestamp.upper():
-        return False
-
-    try:
-        parsed = datetime.fromisoformat(
-            timestamp.replace("Z", "+00:00")
-        )
-
-        # Require an explicit timezone offset.
-        return (
-            parsed.tzinfo is not None
-            and parsed.utcoffset() is not None
-        )
-
-    except (ValueError, OverflowError):
-        return False
-
-
-def _validate_observations(clinical_observations, errors, missing):
-    """
-    Validate structured clinical observations.
-
-    Expected format:
-
-    [
-        {
-            "observation_name": "respiratory_distress",
-            "status": "YES",
-            "value": None,
-            "unit": None,
-            "notes": "Accessory muscle use observed",
-            "recorded_at": None
-        }
-    ]
-
-    Missing observations are not interpreted as negative.
-    """
->>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
-
-    if clinical_observations is None:
-        return
-
-    if not isinstance(clinical_observations, list):
-        errors.append("Clinical observations must be a list.")
-        return
-
-    seen_names = set()
-
-    for index, observation in enumerate(clinical_observations):
-
-        prefix = f"Clinical observation at position {index}"
-
-        if not isinstance(observation, dict):
-            errors.append(f"{prefix} must be an object.")
-            continue
-
-        observation_code = observation.get("observation_code")
-        observation_name = observation.get("observation_name")
-
-        if (
-            not isinstance(observation_code, str)
-            or not observation_code.strip()
-        ):
-            errors.append(
-                f"{prefix} requires a valid observation_code."
-            )
-            continue
-
-        # observation_name is optional in the nurse API.
-        # Use observation_code as the validation identifier when absent.
-        if observation_name is not None:
-
-            if (
-                not isinstance(observation_name, str)
-                or not observation_name.strip()
-            ):
-                errors.append(
-                    f"{prefix} observation_name must be non-empty text "
-                    "when provided."
-                )
-                continue
-
-            normalized_name = observation_name.strip().lower()
-
-        else:
-            normalized_name = observation_code.strip().lower()
-
-        # Existing duplicate restriction retained temporarily.
-        # Final duplicate policy requires clinical-team confirmation.
-        if normalized_name in seen_names:
-            errors.append(
-                f"Duplicate clinical observation: {normalized_name}."
-            )
-        else:
-            seen_names.add(normalized_name)
-
-        value_type = observation.get("value_type")
-
-        if (
-            not isinstance(value_type, str)
-            or value_type.upper() not in VALID_OBSERVATION_VALUE_TYPES
-        ):
-            errors.append(
-                f"{prefix} value_type must be BOOLEAN, NUMERIC, or TEXT."
-            )
-            continue
-
-        value_type = value_type.upper()
-
-        status = observation.get("status")
-
-        if (
-            not isinstance(status, str)
-            or status.upper() not in VALID_OBSERVATION_STATUSES
-        ):
-            errors.append(
-                f"{prefix} status must be YES, NO, "
-                "NOT_ASSESSED, or UNKNOWN."
-            )
-            continue
-
-        status = status.upper()
-        value = observation.get("value")
-
-        if status in ["NOT_ASSESSED", "UNKNOWN"]:
-
-            if value is not None:
-                errors.append(
-                    f"{prefix} must not contain a value when "
-                    "status is NOT_ASSESSED or UNKNOWN."
-                )
-
-        elif value_type == "BOOLEAN":
-
-            if status == "YES" and value is not True:
-                errors.append(
-                    f"{prefix} BOOLEAN YES requires a true value."
-                )
-
-            elif status == "NO" and value is not False:
-                errors.append(
-                    f"{prefix} BOOLEAN NO requires a false value."
-                )
-
-        elif value_type == "NUMERIC":
-
-            if status == "YES" and not _is_numeric(value):
-                errors.append(
-                    f"{prefix} NUMERIC YES requires a finite numeric value."
-                )
-
-            elif status == "NO" and value is not None:
-                errors.append(
-                    f"{prefix} NUMERIC NO must not contain a value."
-                )
-
-        elif value_type == "TEXT":
-
-            if (
-                status == "YES"
-                and (
-                    not isinstance(value, str)
-                    or not value.strip()
-                )
-            ):
-                errors.append(
-                    f"{prefix} TEXT YES requires a non-empty text value."
-                )
-
-            elif status == "NO" and value is not None:
-                errors.append(
-                    f"{prefix} TEXT NO must not contain a value."
-                )
-
-        unit = observation.get("unit")
-
-        if unit is not None and not isinstance(unit, str):
-            errors.append(f"{prefix} unit must be text.")
-
-        notes = observation.get("notes")
-
-        if notes is not None and not isinstance(notes, str):
-            errors.append(f"{prefix} notes must be text.")
-
-        recorded_at = observation.get("recorded_at")
-
-        if recorded_at is not None:
-
-            if not isinstance(recorded_at, str):
-                errors.append(
-<<<<<<< HEAD
-                    f"{prefix} recorded_at must be an ISO date-time string."
-=======
-                    f"{prefix} recorded_at must be a valid "
-                    "timezone-aware ISO 8601 date-time string."
->>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
-                )
-            else:
-                try:
-                    datetime.fromisoformat(
-                        recorded_at.replace("Z", "+00:00")
-                    )
-                except ValueError:
-                    errors.append(
-                        f"{prefix} recorded_at is not a valid date-time."
-                    )
-
-
-def _validate_pregnancy(patient, errors):
-
-    pregnancy_status = patient.get("pregnancy_status")
-    evidence_source = patient.get("pregnancy_evidence_source")
-
-    if pregnancy_status is None:
+    if not date_of_birth:
         return None
 
-    if (
-        not isinstance(pregnancy_status, str)
-        or pregnancy_status.upper() not in VALID_PREGNANCY_STATUSES
-    ):
-        errors.append(
-            "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
-            "UNKNOWN, or NOT_ASSESSED."
-        )
+    try:
+        if isinstance(date_of_birth, datetime):
+            dob = date_of_birth.date()
+
+        elif isinstance(date_of_birth, date):
+            dob = date_of_birth
+
+        elif isinstance(date_of_birth, str):
+            dob = date.fromisoformat(date_of_birth.strip())
+
+        else:
+            return None
+
+        today = date.today()
+
+        if dob > today:
+            return None
+
+        age = today.year - dob.year
+
+        if (today.month, today.day) < (dob.month, dob.day):
+            age -= 1
+
+        return age
+
+    except (ValueError, TypeError):
         return None
 
-    pregnancy_status = pregnancy_status.upper()
 
-    if evidence_source is not None:
-
-        if (
-            not isinstance(evidence_source, str)
-            or evidence_source.upper()
-            not in VALID_PREGNANCY_EVIDENCE_SOURCES
-        ):
-            errors.append("Invalid pregnancy evidence source.")
-            return pregnancy_status
-
-        evidence_source = evidence_source.upper()
-
-        if pregnancy_status in ["UNKNOWN", "NOT_ASSESSED"]:
-
-            if evidence_source != "UNKNOWN":
-                errors.append(
-                    "UNKNOWN or NOT_ASSESSED pregnancy status "
-                    "requires UNKNOWN evidence source."
-                )
-
-        elif evidence_source == "UNKNOWN":
-            errors.append(
-                "A known pregnancy status requires an evidence source."
-            )
-
-    return pregnancy_status
+def valid_uuid(value):
+    try:
+        UUID(str(value))
+        return True
+    except (ValueError, TypeError):
+        return False
 
 
-def validate_adult_iitt_input(
-    patient,
-    symptoms,
-    vital_signs,
-    clinical_observations=None,
-):
-    """
-    Validate adult IITT assessment input.
+def normalize_symptom(value):
+    if not isinstance(value, str):
+        return ""
 
-    This function validates input only.
-    It does not perform clinical classification.
-    """
+    return re.sub(r"\s+", " ", value.strip().casefold())
 
-    errors = []
-    missing = []
 
-    # 1. Validate patient information.
+def deduplicate_symptoms(symptoms):
+    unique_symptoms = []
+    symptom_indexes = {}
 
-    if not isinstance(patient, dict):
-        return {
-            "is_valid": False,
-            "errors": ["Patient information must be an object."],
-            "missing_information": [],
-        }
+    for symptom in symptoms:
+        if not isinstance(symptom, dict):
+            continue
 
-    age = patient.get("age")
+        name = symptom.get("symptom_name")
+        normalized_name = normalize_symptom(name)
 
-    if not _is_numeric(age):
-        errors.append(
-            "A valid whole-number patient age is required."
-        )
-    else:
-        numeric_age = float(age)
+        if not normalized_name:
+            continue
 
-        if not numeric_age.is_integer():
-            errors.append("Patient age must be a whole number.")
+        if normalized_name not in symptom_indexes:
+            symptom_indexes[normalized_name] = len(unique_symptoms)
+            unique_symptoms.append(dict(symptom))
 
-        elif numeric_age < 12:
-            errors.append(
-                "The adult IITT assessment supports patients "
-                "aged 12 years and above."
-            )
-
-    # 2. Validate pregnancy information.
-
-    pregnancy_status = _validate_pregnancy(patient, errors)
-
-    # 3. Validate symptoms.
-
-<<<<<<< HEAD
-=======
-        if not isinstance(pregnancy_status, str):
-            errors.append(
-                "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
-                "UNKNOWN, NOT_ASSESSED, or NOT_APPLICABLE."
-            )
         else:
-            normalized_pregnancy_status = (
-                pregnancy_status.strip().upper()
-            )
+            existing = unique_symptoms[symptom_indexes[normalized_name]]
 
-            if (
-                normalized_pregnancy_status
-                not in VALID_PREGNANCY_STATUSES
-            ):
-                errors.append(
-                    "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
-                    "UNKNOWN, NOT_ASSESSED, or NOT_APPLICABLE."
-                )
+            for field in ["description", "duration", "severity"]:
+                if not existing.get(field) and symptom.get(field):
+                    existing[field] = symptom[field]
 
-    # 4. Validate symptoms.
->>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
-    if not isinstance(symptoms, list) or not symptoms:
-        missing.append("Symptoms")
+    return unique_symptoms
 
-    elif not any(
-        isinstance(item, dict)
-        and isinstance(item.get("symptom_name"), str)
-        and item["symptom_name"].strip()
-        for item in symptoms
-    ):
-        missing.append("Main symptom")
 
-    # 4. Validate vital signs.
+def get_user_client(user):
+    auth_header = request.headers.get("Authorization")
 
-    if not isinstance(vital_signs, dict):
-        errors.append("Vital signs must be an object.")
-        vital_signs = {}
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None, None
 
-    required_vitals = list(REQUIRED_VITALS)
+    token = auth_header.split(" ", 1)[1]
+    client = get_authenticated_client(token)
 
-    if pregnancy_status == "PREGNANT":
-        required_vitals.extend(PREGNANCY_REQUIRED_VITALS)
-
-    for field in required_vitals:
-
-        value = vital_signs.get(field)
-
-        if value is None or value == "":
-            missing.append(field)
-
-        elif not _is_numeric(value):
-            errors.append(
-                f"{field} must be a valid numeric value."
-            )
-
-    # 5. Validate AVPU.
-
-    avpu = vital_signs.get("avpu")
-
-    if avpu is None or avpu == "":
-        missing.append("avpu")
-
-    elif (
-        not isinstance(avpu, str)
-        or avpu.upper() not in VALID_AVPU_VALUES
-    ):
-        errors.append("avpu must be A, V, P, or U.")
-
-    # 6. Validate structured clinical observations.
-
-    _validate_observations(
-        clinical_observations,
-        errors,
+    role_result = (
+        client.table("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .single()
+        .execute()
     )
 
-    return {
-        "is_valid": not errors and not missing,
-        "errors": errors,
-        "missing_information": missing,
+    return client, role_result.data["role"]
+
+
+def load_visit_assessment_records(client, patient_id, visit_id, assessment_id):
+    """Load one visit and one assessment's observations without mixing reassessments."""
+    patient_result = (
+        client.table("patients")
+        .select("id, date_of_birth, gender")
+        .eq("id", patient_id)
+        .single()
+        .execute()
+    )
+    if not patient_result.data:
+        raise ValueError("Patient not found")
+
+    patient = dict(patient_result.data)
+    patient["age"] = calculate_age(patient.get("date_of_birth"))
+
+    visit_result = (
+        client.table("visits")
+        .select(
+            "id, patient_id, pregnancy_status, pregnancy_evidence_source, "
+            "pregnancy_assessed_at, pregnancy_assessed_by"
+        )
+        .eq("id", visit_id)
+        .single()
+        .execute()
+    )
+    if not visit_result.data:
+        raise ValueError("Visit not found")
+
+    visit = visit_result.data
+    if visit.get("patient_id") != patient_id:
+        raise ValueError("Visit does not belong to this patient")
+
+    # Member 2's visit-level context is normalized to Member 3's accepted values.
+    patient["pregnancy_status"] = (
+        visit.get("pregnancy_status") or "NOT_ASSESSED"
+    )
+    patient["pregnancy_evidence_source"] = (
+        visit.get("pregnancy_evidence_source") or "UNKNOWN"
+    )
+    patient["pregnancy_assessed_at"] = visit.get("pregnancy_assessed_at")
+    patient["pregnancy_assessed_by"] = visit.get("pregnancy_assessed_by")
+
+    symptoms_result = (
+        client.table("patient_symptoms")
+        .select("symptom_name, description, duration, severity")
+        .eq("visit_id", visit_id)
+        .execute()
+    )
+    symptoms = deduplicate_symptoms(symptoms_result.data or [])
+
+    vitals_result = (
+        client.table("vital_signs")
+        .select("*")
+        .eq("visit_id", visit_id)
+        .order("recorded_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    vital_records = vitals_result.data or []
+    vital_signs = vital_records[0] if vital_records else {}
+
+    observations_result = (
+        client.table("clinical_observations")
+        .select(
+            "observation_id, visit_id, assessment_id, observation_code, "
+            "observation_name, value_type, status, boolean_value, "
+            "numeric_value, text_value, unit, notes, recorded_at, recorded_by"
+        )
+        .eq("visit_id", visit_id)
+        .eq("assessment_id", assessment_id)
+        .order("recorded_at", desc=True)
+        .execute()
+    )
+
+    snapshot = build_current_observation_snapshot_from_database_rows(
+        observations_result.data or [],
+        visit_id,
+        assessment_id,
+    )
+    if not snapshot["is_valid"]:
+        raise ValueError(
+            "Stored clinical observation history is invalid: "
+            + "; ".join(snapshot.get("errors", []))
+        )
+
+    clinical_observations = list(snapshot["current_observations"])
+
+    # Conflicting latest findings are explicitly represented as UNKNOWN,
+    # never converted into YES or NO and never silently used as a finding.
+    for conflict in snapshot.get("conflicting_observations", []):
+        conflict_records = conflict.get("records", [])
+        latest_record = conflict_records[0] if conflict_records else {}
+        code = conflict.get("observation_code")
+        if not code:
+            continue
+        clinical_observations.append({
+            "observation_code": code,
+            "observation_name": code,
+            "value_type": latest_record.get("value_type", "TEXT"),
+            "status": "UNKNOWN",
+            "value": None,
+            "unit": None,
+            "notes": conflict.get("reason", "Conflicting latest observations require clinician review."),
+            "recorded_at": latest_record.get("recorded_at"),
+        })
+
+    return patient, symptoms, vital_signs, clinical_observations, visit, snapshot
+
+
+def evaluate_saved_visit(client, patient_id, visit_id, assessment_id):
+    (
+        patient,
+        symptoms,
+        vital_signs,
+        clinical_observations,
+        visit,
+        snapshot,
+    ) = load_visit_assessment_records(
+        client,
+        patient_id,
+        visit_id,
+        assessment_id,
+    )
+
+    # Member 3's evaluator remains in draft/shadow mode. It cannot set urgency.
+    result = run_triage_engine(
+        patient,
+        symptoms,
+        vital_signs,
+        clinical_observations,
+    )
+    result["clinical_observation_history"] = {
+        "visit_id": visit_id,
+        "assessment_id": assessment_id,
+        "history_record_count": snapshot.get("history_record_count", 0),
+        "current_observation_count": snapshot.get("current_observation_count", 0),
+        "conflicting_observations": snapshot.get("conflicting_observations", []),
     }
+    return result
+
+
+# 1. Evaluate manually supplied assessment inputs
+@triage_bp.route("/api/triage/evaluate", methods=["POST"])
+def evaluate_triage():
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request data is required"}), 400
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication token is required"}), 401
+
+        if role not in ALLOWED_ROLES:
+            return jsonify({"error": "Clinical staff access required"}), 403
+
+        clinical_observations = data.get("clinical_observations")
+
+        result = run_triage_engine(
+            data.get("patient"),
+            data.get("symptoms"),
+            data.get("vital_signs"),
+            clinical_observations
+        )
+
+        return jsonify({
+            "message": "Triage assessment processed",
+            "triage_result": result
+        }), 200
+
+    except Exception as error:
+        print("TRIAGE EVALUATION ERROR:", repr(error))
+        return jsonify({"error": "Unable to evaluate triage assessment"}), 500
+
+
+# 2. Evaluate assessment using existing Supabase records
+@triage_bp.route("/api/triage/evaluate-from-records", methods=["POST"])
+def evaluate_from_records():
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request data is required"}), 400
+
+    patient_id = data.get("patient_id")
+    visit_id = data.get("visit_id")
+    assessment_id = data.get("assessment_id")
+
+    if not patient_id or not visit_id or not assessment_id:
+        return jsonify({
+            "error": "Patient ID, visit ID and assessment ID are required"
+        }), 400
+
+    if (
+        not valid_uuid(patient_id)
+        or not valid_uuid(visit_id)
+        or not valid_uuid(assessment_id)
+    ):
+        return jsonify({"error": "Invalid patient, visit or assessment ID"}), 400
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication token is required"}), 401
+
+        if role not in ALLOWED_ROLES:
+            return jsonify({"error": "Clinical staff access required"}), 403
+
+        result = evaluate_saved_visit(client, patient_id, visit_id, assessment_id)
+
+        return jsonify({
+            "message": "Patient assessment records processed successfully",
+            "patient_id": patient_id,
+            "visit_id": visit_id,
+            "triage_result": result
+        }), 200
+
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    except Exception as error:
+        print("DATABASE TRIAGE EVALUATION ERROR:", repr(error))
+        return jsonify({"error": "Unable to evaluate patient records"}), 500
+
+
+# 3. Save only a completed, validated engine assessment
+@triage_bp.route("/api/triage/assessments", methods=["POST"])
+def save_triage_assessment():
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request data is required"}), 400
+
+    patient_id = data.get("patient_id")
+    visit_id = data.get("visit_id")
+    assessment_id = data.get("assessment_id")
+
+    if not patient_id or not visit_id or not assessment_id:
+        return jsonify({
+            "error": "Patient ID, visit ID and assessment ID are required"
+        }), 400
+
+    if (
+        not valid_uuid(patient_id)
+        or not valid_uuid(visit_id)
+        or not valid_uuid(assessment_id)
+    ):
+        return jsonify({"error": "Invalid patient, visit or assessment ID"}), 400
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication token is required"}), 401
+
+        if role not in ALLOWED_ROLES:
+            return jsonify({"error": "Clinical staff access required"}), 403
+
+        engine_result = evaluate_saved_visit(
+            client,
+            patient_id,
+            visit_id,
+            assessment_id,
+        )
+
+        if engine_result.get("evaluation_status") != "completed":
+            return jsonify({
+                "error": "Clinical evaluation is not completed. Assessment was not saved.",
+                "evaluation_status": engine_result.get("evaluation_status"),
+                "urgency_level": None,
+                "triage_result": engine_result
+            }), 409
+
+        validation = validate_engine_output(engine_result)
+
+        if not validation["is_valid"]:
+            return jsonify({
+                "error": "Engine output failed validation.",
+                "validation_error": validation["error"]
+            }), 422
+
+        assessment_data = {
+            # Reuse the assessment-session UUID that scopes its observations.
+            "id": assessment_id,
+            "patient_id": patient_id,
+            "visit_id": visit_id,
+            "urgency_level": engine_result["urgency_level"],
+            "possible_conditions": engine_result["possible_conditions"],
+            "red_flags": engine_result["red_flags"],
+            "explanation": engine_result["explanation"],
+            "missing_information": engine_result["missing_information"],
+            "created_by": user.id
+        }
+
+        result = (
+            client.table("triage_assessments")
+            .insert(assessment_data)
+            .execute()
+        )
+
+        return jsonify({
+            "message": "Validated triage assessment saved successfully",
+            "assessment": result.data
+        }), 201
+
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    except Exception as error:
+        print("TRIAGE SAVE ERROR:", repr(error))
+        return jsonify({"error": "Unable to save triage assessment"}), 500
+
+
+# 4. Retrieve one assessment
+@triage_bp.route("/api/triage/assessments/<assessment_id>", methods=["GET"])
+def get_triage_assessment(assessment_id):
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    if not valid_uuid(assessment_id):
+        return jsonify({"error": "Invalid assessment ID"}), 400
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication token is required"}), 401
+
+        if role not in ALLOWED_ROLES:
+            return jsonify({"error": "Clinical staff access required"}), 403
+
+        result = (
+            client.table("triage_assessments")
+            .select("*")
+            .eq("id", assessment_id)
+            .single()
+            .execute()
+        )
+
+        return jsonify({"assessment": result.data}), 200
+
+    except Exception as error:
+        print("TRIAGE RETRIEVAL ERROR:", repr(error))
+        return jsonify({"error": "Unable to retrieve assessment"}), 500
+
+
+# 5. Submit or revise doctor feedback through the atomic database function
+@triage_bp.route(
+    "/api/triage/assessments/<assessment_id>/feedback",
+    methods=["POST"]
+)
+def submit_doctor_feedback(assessment_id):
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    if not valid_uuid(assessment_id):
+        return jsonify({"error": "Invalid assessment ID"}), 400
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request data is required"}), 400
+
+    feedback = data.get("doctor_feedback")
+    corrected_urgency = data.get("corrected_urgency")
+    correction_reason = data.get("correction_reason")
+
+    if feedback not in ["agree", "disagree"]:
+        return jsonify({
+            "error": "Feedback must be agree or disagree"
+        }), 400
+
+    if feedback == "disagree":
+        if corrected_urgency not in ["Emergency", "Urgent", "Routine"]:
+            return jsonify({
+                "error": "Valid corrected urgency required"
+            }), 400
+
+        if not isinstance(correction_reason, str) or not correction_reason.strip():
+            return jsonify({
+                "error": "Correction reason required"
+            }), 400
+    else:
+        corrected_urgency = None
+        correction_reason = None
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication token is required"}), 401
+
+        if role != "doctor":
+            return jsonify({
+                "error": "Only doctors can submit feedback"
+            }), 403
+
+        result = client.rpc(
+            "submit_doctor_feedback",
+            {
+                "target_assessment_id": assessment_id,
+                "feedback_value": feedback,
+                "corrected_urgency_value": corrected_urgency,
+                "correction_reason_value": correction_reason.strip()
+                if isinstance(correction_reason, str)
+                else None
+            }
+        ).execute()
+
+        response_data = result.data
+
+        if isinstance(response_data, str):
+            import json
+            response_data = json.loads(response_data)
+
+        return jsonify(response_data), 200
+
+    except Exception as error:
+        error_message = str(error)
+        print("DOCTOR FEEDBACK ERROR:", repr(error))
+
+        if "Assessment not found" in error_message:
+            return jsonify({"error": "Assessment not found"}), 404
+
+        if "Only doctors" in error_message:
+            return jsonify({"error": "Only doctors can submit feedback"}), 403
+
+        if "Authentication required" in error_message:
+            return jsonify({"error": "Authentication required"}), 401
+
+        return jsonify({
+            "error": "Unable to save doctor feedback"
+        }), 500
+
+
+# 6. Retrieve patient assessment history
+@triage_bp.route(
+    "/api/triage/patients/<patient_id>/history",
+    methods=["GET"]
+)
+def get_patient_assessment_history(patient_id):
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    if not valid_uuid(patient_id):
+        return jsonify({"error": "Invalid patient ID"}), 400
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication token is required"}), 401
+
+        if role not in ALLOWED_ROLES:
+            return jsonify({"error": "Clinical staff access required"}), 403
+
+        result = (
+            client.table("triage_assessments")
+            .select(
+                "id, visit_id, urgency_level, possible_conditions, "
+                "red_flags, explanation, missing_information, "
+                "doctor_feedback, corrected_urgency, "
+                "correction_reason, reviewed_by, reviewed_at, created_at"
+            )
+            .eq("patient_id", patient_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        return jsonify({
+            "patient_id": patient_id,
+            "assessment_history": result.data
+        }), 200
+
+    except Exception as error:
+        print("ASSESSMENT HISTORY ERROR:", repr(error))
+        return jsonify({
+            "error": "Unable to retrieve assessment history"
+        }), 500
+
+
+# 7. Retrieve all feedback revisions for one assessment
+@triage_bp.route(
+    "/api/triage/assessments/<assessment_id>/feedback-history",
+    methods=["GET"]
+)
+def get_doctor_feedback_history(assessment_id):
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    if not valid_uuid(assessment_id):
+        return jsonify({"error": "Invalid assessment ID"}), 400
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication token is required"}), 401
+
+        if role != "doctor":
+            return jsonify({
+                "error": "Only doctors can access feedback history"
+            }), 403
+
+        result = (
+            client.table("doctor_feedback_history")
+            .select(
+                "id, assessment_id, doctor_id, doctor_feedback, "
+                "corrected_urgency, correction_reason, reviewed_at"
+            )
+            .eq("assessment_id", assessment_id)
+            .order("reviewed_at", desc=True)
+            .execute()
+        )
+
+        return jsonify({
+            "assessment_id": assessment_id,
+            "feedback_history": result.data or []
+        }), 200
+
+    except Exception as error:
+        print("FEEDBACK HISTORY ERROR:", repr(error))
+        return jsonify({
+            "error": "Unable to retrieve feedback history"
+        }), 500

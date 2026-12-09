@@ -8,8 +8,20 @@ import {
   ShieldCheck,
   Stethoscope
 } from "lucide-react";
-import "./Registration.css";
 import { apiRequest } from "../services/api";
+import "./Registration.css";
+
+const DOCTOR_SPECIALIZATIONS = [
+  "General Medicine",
+  "Cardiology",
+  "Neurology",
+  "Orthopedics",
+  "Pediatrics",
+  "Dermatology",
+  "Pulmonology",
+  "Gynecology",
+  "General Surgery"
+];
 
 function Registration() {
   const videoRef = useRef(null);
@@ -30,7 +42,8 @@ function Registration() {
     email: "",
     password: "",
     qualification: "",
-    professional_registration_number: ""
+    professional_registration_number: "",
+    specialization: ""
   });
 
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -51,7 +64,7 @@ function Registration() {
     setFormSuccess("");
   };
 
-  // Start Camera
+  // Start camera
   const startCamera = async () => {
     try {
       setCameraError("");
@@ -76,10 +89,11 @@ function Registration() {
         return;
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
-        audio: false
-      });
+      const stream =
+        await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user" },
+          audio: false
+        });
 
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(
@@ -102,7 +116,7 @@ function Registration() {
     }
   };
 
-  // Stop Camera
+  // Stop camera
   const stopCamera = () => {
     cameraWantedRef.current = false;
 
@@ -121,7 +135,7 @@ function Registration() {
     setCameraActive(false);
   };
 
-  // Capture Photo
+  // Capture photo
   const capturePhoto = () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -148,6 +162,7 @@ function Registration() {
     context.save();
     context.translate(canvas.width, 0);
     context.scale(-1, 1);
+
     context.drawImage(
       video,
       0,
@@ -155,6 +170,7 @@ function Registration() {
       canvas.width,
       canvas.height
     );
+
     context.restore();
 
     setCapturedPhoto(canvas.toDataURL("image/png"));
@@ -163,14 +179,14 @@ function Registration() {
     stopCamera();
   };
 
-  // Retake Photo
+  // Retake photo
   const retakePhoto = () => {
     setCapturedPhoto(null);
     setCameraError("");
     startCamera();
   };
 
-  // Camera Preview
+  // Camera preview
   useEffect(() => {
     if (
       !cameraActive ||
@@ -192,7 +208,7 @@ function Registration() {
     });
   }, [cameraActive]);
 
-  // Recover Camera When Returning to Browser Tab
+  // Recover camera when returning to browser tab
   useEffect(() => {
     const handleVisibilityChange = async () => {
       if (document.visibilityState !== "visible") {
@@ -218,6 +234,7 @@ function Registration() {
           await videoRef.current.play();
         } catch (error) {
           console.error("Camera resume error:", error);
+
           setCameraError(
             "Unable to resume camera. Please try again."
           );
@@ -238,7 +255,7 @@ function Registration() {
     };
   }, [capturedPhoto]);
 
-  // Stop Camera When Leaving Registration Page
+  // Stop camera when leaving registration page
   useEffect(() => {
     return () => {
       cameraWantedRef.current = false;
@@ -253,100 +270,151 @@ function Registration() {
     };
   }, []);
 
-  // Frontend-only Registration Validation
-  // Backend Registration Integration
-const handleSubmit = async (event) => {
-  event.preventDefault();
+  // Handle role selection
+  const handleRoleChange = (event) => {
+    const selectedRole = event.target.value;
 
-  setFormError("");
-  setFormSuccess("");
+    setRole(selectedRole);
 
-  if (isSubmitting) {
-    return;
-  }
-
-  if (formData.password !== confirmPassword) {
-    setFormError("Passwords do not match. Please try again.");
-    return;
-  }
-
-  if (formData.password.length < 8) {
-    setFormError("Password must contain at least 8 characters.");
-    return;
-  }
-
-  if (
-    (role === "nurse" || role === "doctor") &&
-    (
-      !formData.qualification.trim() ||
-      !formData.professional_registration_number.trim()
-    )
-  ) {
-    setFormError(
-      "Qualification and Professional Registration Number are required for this role."
-    );
-    return;
-  }
-
-  try {
-    setIsSubmitting(true);
-
-    const registrationData = {
-      full_name: formData.full_name.trim(),
-      date_of_birth: formData.date_of_birth,
-      phone: formData.phone.trim(),
-      email: formData.email.trim().toLowerCase(),
-      password: formData.password,
-      role: role.toLowerCase(),
-    };
-
-    if (role === "nurse" || role === "doctor") {
-      registrationData.qualification =
-        formData.qualification.trim();
-
-      registrationData.professional_registration_number =
-        formData.professional_registration_number.trim();
-    }
-
-    const response = await apiRequest("/api/staff/register", {
-      method: "POST",
-      body: registrationData,
-    });
-
-    if (
-      !response?.user_id ||
-      response?.approval_status !== "pending"
-    ) {
-      throw new Error(
-        "Unexpected registration response from server."
-      );
-    }
-
-    setFormSuccess(
-      "Registration submitted successfully. Your account is awaiting administrator approval. Your Staff Code will be assigned after approval."
-    );
-
-    // Clear password fields after successful registration.
     setFormData((previous) => ({
       ...previous,
-      password: "",
+      qualification: "",
+      professional_registration_number: "",
+      specialization: ""
     }));
 
-    setConfirmPassword("");
+    setFormError("");
+    setFormSuccess("");
+  };
 
-  } catch (error) {
-    console.error("Registration error:", error);
+  // Submit registration
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-    setFormError(
-      error.message === "Failed to fetch"
-        ? "Unable to connect to the server. Please check whether the backend is running."
-        : error.message || "Registration failed. Please try again."
-    );
+    setFormError("");
+    setFormSuccess("");
 
-  } finally {
-    setIsSubmitting(false);
-  }
-};
+    if (isSubmitting) {
+      return;
+    }
+
+    if (formData.password !== confirmPassword) {
+      setFormError(
+        "Passwords do not match. Please try again."
+      );
+      return;
+    }
+
+    if (formData.password.length < 8) {
+      setFormError(
+        "Password must contain at least 8 characters."
+      );
+      return;
+    }
+
+    if (
+      (role === "nurse" || role === "doctor") &&
+      (
+        !formData.qualification.trim() ||
+        !formData.professional_registration_number.trim()
+      )
+    ) {
+      setFormError(
+        "Qualification and Professional Registration Number are required for this role."
+      );
+      return;
+    }
+
+    if (
+      role === "doctor" &&
+      !DOCTOR_SPECIALIZATIONS.includes(
+        formData.specialization
+      )
+    ) {
+      setFormError(
+        "Please select a valid doctor specialization."
+      );
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+
+      const registrationData = {
+        full_name: formData.full_name.trim(),
+        date_of_birth: formData.date_of_birth,
+        phone: formData.phone.trim(),
+        email: formData.email.trim().toLowerCase(),
+        password: formData.password,
+        role: role.toLowerCase()
+      };
+
+      if (role === "nurse" || role === "doctor") {
+        registrationData.qualification =
+          formData.qualification.trim();
+
+        registrationData.professional_registration_number =
+          formData.professional_registration_number.trim();
+      }
+
+      // Send specialization only for doctors.
+      if (role === "doctor") {
+        registrationData.specialization =
+          formData.specialization;
+      }
+
+      const response = await apiRequest(
+        "/api/staff/register",
+        {
+          method: "POST",
+          body: registrationData
+        }
+      );
+
+      if (
+        !response?.user_id ||
+        response?.approval_status !== "pending"
+      ) {
+        throw new Error(
+          "Unexpected registration response from server."
+        );
+      }
+
+      setFormSuccess(
+        "Registration submitted successfully. Your account is awaiting administrator approval. Your Staff Code will be assigned after approval."
+      );
+
+      setFormData((previous) => ({
+        ...previous,
+        full_name: "",
+        date_of_birth: "",
+        phone: "",
+        email: "",
+        password: "",
+        qualification: "",
+        professional_registration_number: "",
+        specialization: ""
+      }));
+
+      setConfirmPassword("");
+      setRole("receptionist");
+      setCapturedPhoto(null);
+      stopCamera();
+
+    } catch (error) {
+      console.error("Registration error:", error);
+
+      setFormError(
+        error.message === "Failed to fetch"
+          ? "Unable to connect to the server. Please check whether the backend is running."
+          : error.message ||
+            "Registration failed. Please try again."
+      );
+
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className="registration-page">
@@ -426,7 +494,6 @@ const handleSubmit = async (event) => {
 
         <div className="registration-container">
 
-          {/* FORM HEADING */}
           <div className="registration-heading">
 
             <div className="registration-icon">
@@ -516,7 +583,7 @@ const handleSubmit = async (event) => {
               required
             />
 
-            {/* LIVE PHOTO */}
+            {/* OPTIONAL PROFILE PHOTO */}
             <h3>Optional Profile Photo</h3>
 
             <div className="camera-section">
@@ -528,17 +595,13 @@ const handleSubmit = async (event) => {
                 the current backend registration request.
               </p>
 
-              {!capturedPhoto && !cameraActive && (
+              {!cameraActive && !capturedPhoto && (
                 <button
-                  type="submit"
-                  className="registration-submit"
-                  disabled={isSubmitting}
+                  type="button"
+                  className="camera-button"
+                  onClick={startCamera}
                 >
-                  {isSubmitting
-                    ? "Submitting..."
-                    : "Submit Registration"}
-
-                  {!isSubmitting && <ArrowRight size={18} />}
+                  Start Camera
                 </button>
               )}
 
@@ -558,6 +621,14 @@ const handleSubmit = async (event) => {
                     className="camera-button"
                   >
                     Capture Photo
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="camera-button"
+                  >
+                    Stop Camera
                   </button>
                 </>
               )}
@@ -583,7 +654,7 @@ const handleSubmit = async (event) => {
               <canvas ref={canvasRef} hidden />
 
               {cameraError && (
-                <p className="camera-error">
+                <p className="camera-error" role="alert">
                   {cameraError}
                 </p>
               )}
@@ -601,18 +672,8 @@ const handleSubmit = async (event) => {
               id="role"
               name="role"
               value={role}
-              onChange={(event) => {
-                setRole(event.target.value);
-
-                setFormData((previous) => ({
-                  ...previous,
-                  qualification: "",
-                  professional_registration_number: ""
-                }));
-
-                setFormError("");
-                setFormSuccess("");
-              }}
+              onChange={handleRoleChange}
+              required
             >
               <option value="receptionist">
                 Receptionist
@@ -661,6 +722,38 @@ const handleSubmit = async (event) => {
               </>
             )}
 
+            {/* DOCTOR SPECIALIZATION */}
+            {role === "doctor" && (
+              <>
+                <label htmlFor="specialization">
+                  Doctor Specialization
+                </label>
+
+                <select
+                  id="specialization"
+                  name="specialization"
+                  value={formData.specialization}
+                  onChange={handleChange}
+                  required
+                >
+                  <option value="">
+                    Select your specialization
+                  </option>
+
+                  {DOCTOR_SPECIALIZATIONS.map((item) => (
+                    <option key={item} value={item}>
+                      {item}
+                    </option>
+                  ))}
+                </select>
+
+                <p className="registration-note">
+                  Select your primary professional specialization.
+                  Your account will require administrator approval.
+                </p>
+              </>
+            )}
+
             {/* ACCOUNT SECURITY */}
             <h3>Account Security</h3>
 
@@ -700,10 +793,9 @@ const handleSubmit = async (event) => {
               autoComplete="new-password"
             />
 
-            {/* STAFF CODE INFORMATION */}
             <p className="registration-note">
               Your Staff Code / Unique ID will be assigned
-              through the authorised registration process.
+              after administrator approval.
             </p>
 
             {/* VALIDATION MESSAGES */}
@@ -723,9 +815,13 @@ const handleSubmit = async (event) => {
             <button
               type="submit"
               className="registration-submit"
+              disabled={isSubmitting}
             >
-              Submit Registration
-              <ArrowRight size={18} />
+              {isSubmitting
+                ? "Submitting..."
+                : "Submit Registration"}
+
+              {!isSubmitting && <ArrowRight size={18} />}
             </button>
 
             <p className="registration-note">
