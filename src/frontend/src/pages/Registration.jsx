@@ -9,6 +9,7 @@ import {
   Stethoscope
 } from "lucide-react";
 import "./Registration.css";
+import { apiRequest } from "../services/api";
 
 function Registration() {
   const videoRef = useRef(null);
@@ -35,6 +36,7 @@ function Registration() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Handle form inputs
   const handleChange = (event) => {
@@ -252,46 +254,99 @@ function Registration() {
   }, []);
 
   // Frontend-only Registration Validation
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  // Backend Registration Integration
+const handleSubmit = async (event) => {
+  event.preventDefault();
 
-    setFormError("");
-    setFormSuccess("");
+  setFormError("");
+  setFormSuccess("");
 
-    if (formData.password !== confirmPassword) {
-      setFormError(
-        "Passwords do not match. Please try again."
-      );
-      return;
+  if (isSubmitting) {
+    return;
+  }
+
+  if (formData.password !== confirmPassword) {
+    setFormError("Passwords do not match. Please try again.");
+    return;
+  }
+
+  if (formData.password.length < 8) {
+    setFormError("Password must contain at least 8 characters.");
+    return;
+  }
+
+  if (
+    (role === "nurse" || role === "doctor") &&
+    (
+      !formData.qualification.trim() ||
+      !formData.professional_registration_number.trim()
+    )
+  ) {
+    setFormError(
+      "Qualification and Professional Registration Number are required for this role."
+    );
+    return;
+  }
+
+  try {
+    setIsSubmitting(true);
+
+    const registrationData = {
+      full_name: formData.full_name.trim(),
+      date_of_birth: formData.date_of_birth,
+      phone: formData.phone.trim(),
+      email: formData.email.trim().toLowerCase(),
+      password: formData.password,
+      role: role.toLowerCase(),
+    };
+
+    if (role === "nurse" || role === "doctor") {
+      registrationData.qualification =
+        formData.qualification.trim();
+
+      registrationData.professional_registration_number =
+        formData.professional_registration_number.trim();
     }
 
-    if (formData.password.length < 8) {
-      setFormError(
-        "Password must contain at least 8 characters."
-      );
-      return;
-    }
+    const response = await apiRequest("/api/staff/register", {
+      method: "POST",
+      body: registrationData,
+    });
 
     if (
-      (role === "nurse" || role === "doctor") &&
-      (
-        !formData.qualification.trim() ||
-        !formData.professional_registration_number.trim()
-      )
+      !response?.user_id ||
+      response?.approval_status !== "pending"
     ) {
-      setFormError(
-        "Qualification and Professional Registration Number are required for this role."
+      throw new Error(
+        "Unexpected registration response from server."
       );
-      return;
     }
 
-    // No API call or account creation here.
-    // Member 3 will handle frontend-backend integration.
-
     setFormSuccess(
-      "Frontend validation completed successfully. Account registration will be connected during integration."
+      "Registration submitted successfully. Your account is awaiting administrator approval. Your Staff Code will be assigned after approval."
     );
-  };
+
+    // Clear password fields after successful registration.
+    setFormData((previous) => ({
+      ...previous,
+      password: "",
+    }));
+
+    setConfirmPassword("");
+
+  } catch (error) {
+    console.error("Registration error:", error);
+
+    setFormError(
+      error.message === "Failed to fetch"
+        ? "Unable to connect to the server. Please check whether the backend is running."
+        : error.message || "Registration failed. Please try again."
+    );
+
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   return (
     <div className="registration-page">
@@ -475,11 +530,15 @@ function Registration() {
 
               {!capturedPhoto && !cameraActive && (
                 <button
-                  type="button"
-                  onClick={startCamera}
-                  className="camera-button"
+                  type="submit"
+                  className="registration-submit"
+                  disabled={isSubmitting}
                 >
-                  Start Camera
+                  {isSubmitting
+                    ? "Submitting..."
+                    : "Submit Registration"}
+
+                  {!isSubmitting && <ArrowRight size={18} />}
                 </button>
               )}
 
