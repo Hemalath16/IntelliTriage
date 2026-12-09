@@ -1,0 +1,346 @@
+
+.doctor-review-page {
+  min-height: 100vh;
+  background: #f4f7fb;
+  padding-bottom: 40px;
+  color: #172033;
+}
+
+.doctor-review-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 28px 5%;
+  background: #fff;
+  border-bottom: 1px solid #e5eaf1;
+}
+
+.doctor-review-header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 750;
+}
+
+.doctor-review-header p {
+  margin: 6px 0 0;
+  color: #64748b;
+}
+
+.doctor-review-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  padding: 10px 15px;
+  background: #fff;
+  color: #344256;
+  cursor: pointer;
+}
+
+.doctor-review-back:hover {
+  background: #f1f5f9;
+}
+
+.doctor-review-content {
+  width: min(1050px, 92%);
+  margin: 30px auto;
+}
+
+.doctor-review-card {
+  background: #fff;
+  border: 1px solid #e5eaf1;
+  border-radius: 15px;
+  padding: 25px;
+  margin-bottom: 22px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.035);
+}
+
+.doctor-review-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 22px;
+  color: #3156a5;
+}
+
+.doctor-review-card-heading h2 {
+  margin: 0;
+  color: #1e293b;
+  font-size: 19px;
+}
+
+.doctor-review-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.doctor-review-details div {
+  min-width: 0;
+  background: #f8fafc;
+  border: 1px solid #edf1f6;
+  border-radius: 9px;
+  padding: 14px;
+}
+
+.doctor-review-details span {
+  display: block;
+  color: #64748b;
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+
+.doctor-review-details strong {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #24334b;
+  font-size: 14px;
+}
+
+.doctor-review-findings {
+  display: grid;
+  gap: 18px;
+}
+
+.doctor-review-findings div {
+  padding-bottom: 14px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.doctor-review-findings div:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.doctor-review-findings h3 {
+  font-size: 14px;
+  color: #475569;
+  margin: 0 0 7px;
+}
+
+.doctor-review-findings p {
+  color: #334155;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.doctor-review-description {
+  color: #64748b;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+.doctor-review-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.feedback-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid #dce3ed;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.feedback-option.selected {
+  border-color: #4169c8;
+  background: #f0f5ff;
+}
+
+.feedback-option input {
+  accent-color: #3156a5;
+}
+
+.feedback-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.feedback-option strong {
+  font-size: 14px;
+}
+
+.feedback-option small {
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.doctor-review-correction {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.doctor-review-correction label {
+  font-size: 14px;
+  font-weight: 650;
+  color: #334155;
+}
+
+.doctor-review-correction select,
+.doctor-review-correction textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d7dfeb;
+  border-radius: 9px;
+  padding: 12px 14px;
+  font: inherit;
+  color: #24334b;
+  background: #fff;
+  outline: none;
+}
+
+.doctor-review-correction select:focus,
+.doctor-review-correction textarea:focus {
+  border-color: #4169c8;
+  box-shadow: 0 0 0 3px rgba(65, 105, 200, 0.1);
+}
+
+.doctor-review-correction textarea {
+  resize: vertical;
+}
+
+.doctor-review-submit {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin-top: 24px;
+  padding: 14px;
+  background: #3156a5;
+  color: #fff;
+  border: none;
+  border-radius: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.doctor-review-submit:hover {
+  background: #24458e;
+}
+
+.doctor-review-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.doctor-review-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 9px;
+  margin-bottom: 18px;
+  line-height: 1.5;
+}
+
+.doctor-review-alert.error {
+  color: #a52828;
+  background: #fff0f0;
+  border: 1px solid #ffd5d5;
+}
+
+.doctor-review-alert.success {
+  color: #176b42;
+  background: #edfff5;
+  border: 1px solid #c8f1d9;
+}
+
+.doctor-review-empty {
+  text-align: center;
+  color: #64748b;
+  padding: 20px;
+}
+
+.feedback-history-list {
+  display: grid;
+  gap: 14px;
+}
+
+.feedback-history-item {
+  padding: 17px;
+  border: 1px solid #e5eaf1;
+  border-radius: 10px;
+  background: #fafcff;
+}
+
+.history-item-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.history-item-top strong {
+  color: #3156a5;
+  font-size: 13px;
+}
+
+.history-item-top span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.feedback-history-item p {
+  color: #475569;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+
+.doctor-review-disclaimer {
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+  margin-top: 28px;
+}
+
+.review-spinner {
+  animation: review-spin 1s linear infinite;
+}
+
+@keyframes review-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 750px) {
+  .doctor-review-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .doctor-review-details {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .doctor-review-choice {
+    grid-template-columns: 1fr;
+  }
+
+  .doctor-review-card {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 450px) {
+  .doctor-review-details {
+    grid-template-columns: 1fr;
+  }
+
+  .history-item-top {
+    flex-direction: column;
+  }
+}

@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   Activity,
@@ -18,7 +18,9 @@ import "./SymptomAssessment.css";
 
 const initialFormData = {
   patient_code: "",
-  chief_complaint: "",
+  patient_name: "",
+  patient_id: "",
+  visit_id: "",
   symptom_name: "",
   description: "",
   duration: "",
@@ -28,22 +30,36 @@ const initialFormData = {
 
 const requiredFields = [
   "patient_code",
-  "chief_complaint",
+  "visit_id",
   "symptom_name",
   "description",
 ];
 
 const fieldLabels = {
   patient_code: "Patient Code",
-  chief_complaint: "Chief Complaint",
+  visit_id: "Visit ID",
   symptom_name: "Symptom Name",
   description: "Symptom Description",
 };
 
 function SymptomAssessment() {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [formData, setFormData] = useState(initialFormData);
+  const visitContext = location.state || {};
+
+  const [formData, setFormData] = useState({
+    ...initialFormData,
+    patient_code: visitContext.patient?.patient_code || "",
+    patient_name: visitContext.patient
+      ? `${visitContext.patient.first_name || ""} ${
+          visitContext.patient.last_name || ""
+        }`.trim()
+      : "",
+    patient_id: visitContext.patient?.id || "",
+    visit_id: visitContext.visit_id || "",
+  });
+
   const [errors, setErrors] = useState({});
   const [reviewData, setReviewData] = useState(null);
 
@@ -55,6 +71,19 @@ function SymptomAssessment() {
         newErrors[field] = `${fieldLabels[field]} is required.`;
       }
     });
+
+    if (formData.onset_date) {
+      const selectedDate = new Date(
+        `${formData.onset_date}T00:00:00`
+      );
+
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+
+      if (selectedDate > today) {
+        newErrors.onset_date = "Onset date cannot be in the future.";
+      }
+    }
 
     setErrors(newErrors);
 
@@ -133,6 +162,7 @@ function SymptomAssessment() {
       </header>
 
       <main className="symptom-container">
+
         <div className="symptom-heading">
           <div>
             <span className="symptom-eyebrow">
@@ -142,8 +172,8 @@ function SymptomAssessment() {
             <h1>Patient Symptom Assessment</h1>
 
             <p>
-              Record the patient's chief complaint and reported
-              symptoms for review by qualified medical staff.
+              Record individual symptoms associated with a
+              patient's visit.
             </p>
           </div>
 
@@ -156,9 +186,9 @@ function SymptomAssessment() {
           <AlertCircle size={20} />
 
           <p>
-            This form records patient-reported information only.
-            It does not independently diagnose patients, calculate
-            emergency severity, or replace clinical judgement.
+            This form records symptom information. It does not
+            independently diagnose patients, calculate emergency
+            severity, or replace clinical judgement.
           </p>
         </div>
 
@@ -170,10 +200,10 @@ function SymptomAssessment() {
             <ClipboardList size={20} />
 
             <p>
-              <strong>Assessment details ready for review.</strong>
+              <strong>Symptom details ready for review.</strong>
               <br />
-              This is a frontend preview only. The information has
-              not been saved to the backend or database.
+              This is a frontend preview only. No information
+              has been saved to the database.
             </p>
           </div>
         )}
@@ -183,17 +213,20 @@ function SymptomAssessment() {
           onSubmit={handleSubmit}
           noValidate
         >
-          {/* PATIENT INFORMATION */}
+
+          {/* PATIENT AND VISIT INFORMATION */}
+
           <section className="symptom-section">
+
             <div className="symptom-section-heading">
               <div className="symptom-section-icon">
                 <UserRound size={21} />
               </div>
 
               <div>
-                <h2>Patient Information</h2>
+                <h2>Patient and Visit Information</h2>
                 <p>
-                  Identify the registered patient before assessment.
+                  Identify the patient and associated visit.
                 </p>
               </div>
             </div>
@@ -225,56 +258,79 @@ function SymptomAssessment() {
               )}
             </div>
 
+            <div className="symptom-grid">
+
+              <div className="symptom-field">
+                <label htmlFor="patient_name">
+                  Patient Name
+                </label>
+
+                <input
+                  id="patient_name"
+                  type="text"
+                  name="patient_name"
+                  value={formData.patient_name}
+                  onChange={handleChange}
+                  placeholder="Enter patient name"
+                />
+              </div>
+
+              <div className="symptom-field">
+                <label htmlFor="visit_id">
+                  Visit ID *
+                </label>
+
+                <input
+                  id="visit_id"
+                  type="text"
+                  name="visit_id"
+                  value={formData.visit_id}
+                  onChange={handleChange}
+                  placeholder="Enter Visit UUID"
+                  autoComplete="off"
+                  required
+                  {...getFieldProps("visit_id")}
+                />
+
+                {errors.visit_id && (
+                  <small
+                    id="visit_id-error"
+                    className="symptom-field-error"
+                  >
+                    {errors.visit_id}
+                  </small>
+                )}
+              </div>
+
+            </div>
+
             <div className="symptom-notice">
               <Search size={19} />
 
               <p>
-                Patient details will be retrieved using the registered
-                Patient Code during backend integration. The backend
-                patient UUID will be used internally for visit creation.
+                Patient UUID and Visit UUID are separate identifiers.
+                The visit UUID is required to associate the symptom
+                record with the correct visit.
               </p>
             </div>
+
           </section>
 
-          {/* CHIEF COMPLAINT AND SYMPTOMS */}
+          {/* SYMPTOM DETAILS */}
+
           <section className="symptom-section">
+
             <div className="symptom-section-heading">
               <div className="symptom-section-icon">
                 <Activity size={21} />
               </div>
 
               <div>
-                <h2>Chief Complaint</h2>
+                <h2>Symptom Details</h2>
                 <p>
-                  Record the main reason for the hospital visit.
+                  Record the patient's reported symptom.
                 </p>
               </div>
-            </div>
-
-            <div className="symptom-field">
-              <label htmlFor="chief_complaint">
-                Chief Complaint *
-              </label>
-
-              <input
-                id="chief_complaint"
-                type="text"
-                name="chief_complaint"
-                value={formData.chief_complaint}
-                onChange={handleChange}
-                placeholder="Enter the main reason for the visit"
-                required
-                {...getFieldProps("chief_complaint")}
-              />
-
-              {errors.chief_complaint && (
-                <small
-                  id="chief_complaint-error"
-                  className="symptom-field-error"
-                >
-                  {errors.chief_complaint}
-                </small>
-              )}
             </div>
 
             <div className="symptom-field">
@@ -328,24 +384,28 @@ function SymptomAssessment() {
                 </small>
               )}
             </div>
+
           </section>
 
           {/* ADDITIONAL SYMPTOM INFORMATION */}
+
           <section className="symptom-section">
+
             <div className="symptom-section-heading">
               <div className="symptom-section-icon">
                 <CalendarDays size={21} />
               </div>
 
               <div>
-                <h2>Symptom Information</h2>
+                <h2>Additional Symptom Information</h2>
                 <p>
-                  Record additional details about the reported symptom.
+                  Record additional reported symptom details.
                 </p>
               </div>
             </div>
 
             <div className="symptom-grid">
+
               <div className="symptom-field">
                 <label htmlFor="duration">
                   Symptom Duration
@@ -372,8 +432,16 @@ function SymptomAssessment() {
                   name="onset_date"
                   value={formData.onset_date}
                   onChange={handleChange}
+                  aria-invalid={Boolean(errors.onset_date)}
                 />
+
+                {errors.onset_date && (
+                  <small className="symptom-field-error">
+                    {errors.onset_date}
+                  </small>
+                )}
               </div>
+
             </div>
 
             <div className="symptom-field">
@@ -387,7 +455,7 @@ function SymptomAssessment() {
                 name="severity"
                 value={formData.severity}
                 onChange={handleChange}
-                placeholder="Enter clinically assessed severity"
+                placeholder="Enter recorded severity"
               />
 
               <small>
@@ -395,15 +463,19 @@ function SymptomAssessment() {
                 assessment protocol. This field does not calculate severity.
               </small>
             </div>
+
           </section>
 
-          {/* FORM FOOTER */}
+          {/* FORM ACTIONS */}
+
           <div className="symptom-form-footer">
+
             <p>
-              * Required fields. Review only — no database submission.
+              * Required fields. Frontend review only.
             </p>
 
             <div className="symptom-footer-actions">
+
               <button
                 type="button"
                 className="symptom-reset"
@@ -417,37 +489,55 @@ function SymptomAssessment() {
                 className="symptom-submit"
               >
                 <ClipboardList size={19} />
-                Review Assessment
+                Review Symptom
               </button>
+
             </div>
+
           </div>
+
         </form>
 
-        {/* FRONTEND REVIEW PREVIEW */}
+        {/* REVIEW PREVIEW */}
+
         {reviewData && (
           <section className="symptom-section symptom-review-section">
+
             <div className="symptom-section-heading">
               <div className="symptom-section-icon">
                 <FileText size={21} />
               </div>
 
               <div>
-                <h2>Assessment Review</h2>
+                <h2>Symptom Review</h2>
                 <p>
-                  Check the information entered before clinical integration.
+                  Check the entered information.
                 </p>
               </div>
             </div>
 
             <div className="symptom-review-grid">
+
               <div>
                 <span>Patient Code</span>
                 <strong>{reviewData.patient_code}</strong>
               </div>
 
               <div>
-                <span>Chief Complaint</span>
-                <strong>{reviewData.chief_complaint}</strong>
+                <span>Patient Name</span>
+                <strong>
+                  {reviewData.patient_name || "Not provided"}
+                </strong>
+              </div>
+
+              <div>
+                <span>Patient UUID</span>
+                <strong>{reviewData.patient_id || "Not provided"}</strong>
+              </div>
+
+              <div>
+                <span>Visit UUID</span>
+                <strong>{reviewData.visit_id}</strong>
               </div>
 
               <div>
@@ -474,15 +564,18 @@ function SymptomAssessment() {
                 <span>Recorded Severity</span>
                 <strong>{reviewData.severity || "Not provided"}</strong>
               </div>
+
             </div>
 
             <p className="symptom-review-warning">
-              Frontend preview only. No assessment ID or visit ID has
-              been generated, and no patient or clinical records have
-              been saved.
+              Frontend preview only. No symptom record has been
+              saved. No clinical interpretation or triage result
+              has been generated.
             </p>
+
           </section>
         )}
+
       </main>
     </div>
   );

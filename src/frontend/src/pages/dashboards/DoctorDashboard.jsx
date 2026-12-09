@@ -6,7 +6,8 @@ import {
   BrainCircuit,
   Activity,
   ShieldCheck,
-  ArrowRight
+  ArrowRight,
+  ClipboardCheck
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
@@ -18,7 +19,10 @@ function DoctorDashboard({
   const navigate = useNavigate();
 
   const menuItems = [
-    { name: "Overview", icon: Activity },
+    {
+      name: "Overview",
+      icon: Activity
+    },
     {
       name: "Patients",
       icon: Users,
@@ -38,6 +42,11 @@ function DoctorDashboard({
       name: "AI Triage Results",
       icon: BrainCircuit,
       path: "/ai-triage-results"
+    },
+    {
+      name: "Doctor Clinical Review",
+      icon: ClipboardCheck,
+      path: "/assessment-history"
     }
   ];
 
@@ -65,6 +74,13 @@ function DoctorDashboard({
       description: "Review available AI-generated triage results.",
       icon: BrainCircuit,
       path: "/ai-triage-results"
+    },
+    {
+      title: "Doctor Clinical Review",
+      description:
+        "Review AI assessments and submit clinical agreement or correction feedback.",
+      icon: ClipboardCheck,
+      path: "/assessment-history"
     }
   ];
 
@@ -74,9 +90,11 @@ function DoctorDashboard({
       staffName={staffName}
       menuItems={menuItems}
     >
+      {/* WELCOME SECTION */}
       <div className="dashboard-welcome">
         <div>
           <h1>Welcome back, Dr. {staffName}!</h1>
+
           <p>
             Review patient information, examine available
             assessments and access your clinical workspace.
@@ -84,6 +102,7 @@ function DoctorDashboard({
         </div>
       </div>
 
+      {/* DOCTOR DASHBOARD CARDS */}
       <div className="dashboard-stats">
         {doctorCards.map((card) => {
           const Icon = card.icon;
@@ -106,6 +125,7 @@ function DoctorDashboard({
               </div>
 
               <h3>{card.title}</h3>
+
               <p>{card.description}</p>
 
               <span className="card-link">
@@ -116,6 +136,7 @@ function DoctorDashboard({
         })}
       </div>
 
+      {/* CLINICAL WORKSPACE */}
       <div className="dashboard-information">
         <h2>
           <ShieldCheck
@@ -138,6 +159,45 @@ function DoctorDashboard({
         </p>
       </div>
 
+      {/* DOCTOR REVIEW INFORMATION */}
+      <div className="dashboard-information">
+        <h2>
+          <ClipboardCheck
+            size={21}
+            style={{
+              verticalAlign: "middle",
+              marginRight: "8px"
+            }}
+          />
+          Doctor Clinical Review
+        </h2>
+
+        <p>
+          Doctors can review available AI triage assessments,
+          agree with the assessment or disagree by providing
+          a corrected urgency level and clinical reason.
+          Submitted feedback is recorded through the
+          authenticated doctor feedback workflow.
+        </p>
+
+        <button
+          type="button"
+          className="card-link"
+          onClick={() => navigate("/assessment-history")}
+          style={{
+            border: "none",
+            background: "transparent",
+            cursor: "pointer",
+            fontFamily: "inherit",
+            marginTop: "12px"
+          }}
+        >
+          Open Assessment History
+          <ArrowRight size={15} />
+        </button>
+      </div>
+
+      {/* CLINICAL APPROVAL */}
       <div className="dashboard-information">
         <h2>
           <Activity

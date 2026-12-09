@@ -11,6 +11,12 @@ from services.triage_engine_service import (
     validate_engine_output
 )
 
+<<<<<<< HEAD
+=======
+from services.clinical_observation_contract_service import (
+    build_current_observation_snapshot_from_database_rows,
+)
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
 triage_bp = Blueprint("triage", __name__)
 
@@ -121,8 +127,13 @@ def get_user_client(user):
     return client, role_result.data["role"]
 
 
+<<<<<<< HEAD
 def load_visit_assessment_records(client, patient_id, visit_id):
 
+=======
+def load_visit_assessment_records(client, patient_id, visit_id, assessment_id):
+    """Load one visit and one assessment's observations without mixing reassessments."""
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
     patient_result = (
         client.table("patients")
         .select("id, date_of_birth, gender")
@@ -130,26 +141,40 @@ def load_visit_assessment_records(client, patient_id, visit_id):
         .single()
         .execute()
     )
+    if not patient_result.data:
+        raise ValueError("Patient not found")
 
     patient = dict(patient_result.data)
+<<<<<<< HEAD
 
     patient["age"] = calculate_age(
         patient.get("date_of_birth")
     )
+=======
+    patient["age"] = calculate_age(patient.get("date_of_birth"))
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
     visit_result = (
         client.table("visits")
         .select(
+<<<<<<< HEAD
             "id, patient_id, pregnancy_status, "
             "pregnancy_evidence_source, pregnancy_assessed_at, "
             "pregnancy_assessed_by"
+=======
+            "id, patient_id, pregnancy_status, pregnancy_evidence_source, "
+            "pregnancy_assessed_at, pregnancy_assessed_by"
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
         )
         .eq("id", visit_id)
         .single()
         .execute()
     )
+    if not visit_result.data:
+        raise ValueError("Visit not found")
 
     visit = visit_result.data
+<<<<<<< HEAD
 
     if visit["patient_id"] != patient_id:
         raise ValueError("Visit does not belong to this patient")
@@ -162,6 +187,20 @@ def load_visit_assessment_records(client, patient_id, visit_id):
     patient["pregnancy_evidence_source"] = (
         visit.get("pregnancy_evidence_source") or "UNKNOWN"
     )
+=======
+    if visit.get("patient_id") != patient_id:
+        raise ValueError("Visit does not belong to this patient")
+
+    # Member 2's visit-level context is normalized to Member 3's accepted values.
+    patient["pregnancy_status"] = (
+        visit.get("pregnancy_status") or "NOT_ASSESSED"
+    )
+    patient["pregnancy_evidence_source"] = (
+        visit.get("pregnancy_evidence_source") or "UNKNOWN"
+    )
+    patient["pregnancy_assessed_at"] = visit.get("pregnancy_assessed_at")
+    patient["pregnancy_assessed_by"] = visit.get("pregnancy_assessed_by")
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
     symptoms_result = (
         client.table("patient_symptoms")
@@ -169,10 +208,14 @@ def load_visit_assessment_records(client, patient_id, visit_id):
         .eq("visit_id", visit_id)
         .execute()
     )
+<<<<<<< HEAD
 
     symptoms = deduplicate_symptoms(
         symptoms_result.data or []
     )
+=======
+    symptoms = deduplicate_symptoms(symptoms_result.data or [])
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
     vitals_result = (
         client.table("vital_signs")
@@ -182,13 +225,13 @@ def load_visit_assessment_records(client, patient_id, visit_id):
         .limit(1)
         .execute()
     )
-
     vital_records = vitals_result.data or []
     vital_signs = vital_records[0] if vital_records else {}
 
     observations_result = (
         client.table("clinical_observations")
         .select(
+<<<<<<< HEAD
             "observation_id, observation_code, observation_name, "
             "value_type, status, boolean_value, numeric_value, "
             "text_value, unit, notes, recorded_at, recorded_by"
@@ -256,7 +299,83 @@ def evaluate_saved_visit(client, patient_id, visit_id):
         symptoms,
         vital_signs,
         clinical_observations
+=======
+            "observation_id, visit_id, assessment_id, observation_code, "
+            "observation_name, value_type, status, boolean_value, "
+            "numeric_value, text_value, unit, notes, recorded_at, recorded_by"
+        )
+        .eq("visit_id", visit_id)
+        .eq("assessment_id", assessment_id)
+        .order("recorded_at", desc=True)
+        .execute()
     )
+
+    snapshot = build_current_observation_snapshot_from_database_rows(
+        observations_result.data or [],
+        visit_id,
+        assessment_id,
+    )
+    if not snapshot["is_valid"]:
+        raise ValueError(
+            "Stored clinical observation history is invalid: "
+            + "; ".join(snapshot.get("errors", []))
+        )
+
+    clinical_observations = list(snapshot["current_observations"])
+
+    # Conflicting latest findings are explicitly represented as UNKNOWN,
+    # never converted into YES or NO and never silently used as a finding.
+    for conflict in snapshot.get("conflicting_observations", []):
+        conflict_records = conflict.get("records", [])
+        latest_record = conflict_records[0] if conflict_records else {}
+        code = conflict.get("observation_code")
+        if not code:
+            continue
+        clinical_observations.append({
+            "observation_code": code,
+            "observation_name": code,
+            "value_type": latest_record.get("value_type", "TEXT"),
+            "status": "UNKNOWN",
+            "value": None,
+            "unit": None,
+            "notes": conflict.get("reason", "Conflicting latest observations require clinician review."),
+            "recorded_at": latest_record.get("recorded_at"),
+        })
+
+    return patient, symptoms, vital_signs, clinical_observations, visit, snapshot
+
+
+def evaluate_saved_visit(client, patient_id, visit_id, assessment_id):
+    (
+        patient,
+        symptoms,
+        vital_signs,
+        clinical_observations,
+        visit,
+        snapshot,
+    ) = load_visit_assessment_records(
+        client,
+        patient_id,
+        visit_id,
+        assessment_id,
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
+    )
+
+    # Member 3's evaluator remains in draft/shadow mode. It cannot set urgency.
+    result = run_triage_engine(
+        patient,
+        symptoms,
+        vital_signs,
+        clinical_observations,
+    )
+    result["clinical_observation_history"] = {
+        "visit_id": visit_id,
+        "assessment_id": assessment_id,
+        "history_record_count": snapshot.get("history_record_count", 0),
+        "current_observation_count": snapshot.get("current_observation_count", 0),
+        "conflicting_observations": snapshot.get("conflicting_observations", []),
+    }
+    return result
 
 
 # --------------------------------------------------
@@ -330,16 +449,26 @@ def evaluate_from_records():
 
     patient_id = data.get("patient_id")
     visit_id = data.get("visit_id")
+    assessment_id = data.get("assessment_id")
 
-    if not patient_id or not visit_id:
+    if not patient_id or not visit_id or not assessment_id:
         return jsonify({
-            "error": "Patient ID and visit ID are required"
+            "error": "Patient ID, visit ID and assessment ID are required"
         }), 400
 
+<<<<<<< HEAD
     if not valid_uuid(patient_id) or not valid_uuid(visit_id):
         return jsonify({
             "error": "Invalid patient ID or visit ID"
         }), 400
+=======
+    if (
+        not valid_uuid(patient_id)
+        or not valid_uuid(visit_id)
+        or not valid_uuid(assessment_id)
+    ):
+        return jsonify({"error": "Invalid patient, visit or assessment ID"}), 400
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
     try:
         client, role = get_user_client(user)
@@ -354,11 +483,15 @@ def evaluate_from_records():
                 "error": "Clinical staff access required"
             }), 403
 
+<<<<<<< HEAD
         result = evaluate_saved_visit(
             client,
             patient_id,
             visit_id
         )
+=======
+        result = evaluate_saved_visit(client, patient_id, visit_id, assessment_id)
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
         return jsonify({
             "message": "Patient assessment records processed successfully",
@@ -399,16 +532,26 @@ def save_triage_assessment():
 
     patient_id = data.get("patient_id")
     visit_id = data.get("visit_id")
+    assessment_id = data.get("assessment_id")
 
-    if not patient_id or not visit_id:
+    if not patient_id or not visit_id or not assessment_id:
         return jsonify({
-            "error": "Patient ID and visit ID are required"
+            "error": "Patient ID, visit ID and assessment ID are required"
         }), 400
 
+<<<<<<< HEAD
     if not valid_uuid(patient_id) or not valid_uuid(visit_id):
         return jsonify({
             "error": "Invalid patient or visit ID"
         }), 400
+=======
+    if (
+        not valid_uuid(patient_id)
+        or not valid_uuid(visit_id)
+        or not valid_uuid(assessment_id)
+    ):
+        return jsonify({"error": "Invalid patient, visit or assessment ID"}), 400
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
     try:
         client, role = get_user_client(user)
@@ -426,7 +569,8 @@ def save_triage_assessment():
         engine_result = evaluate_saved_visit(
             client,
             patient_id,
-            visit_id
+            visit_id,
+            assessment_id,
         )
 
         if engine_result.get("evaluation_status") != "completed":
@@ -451,6 +595,8 @@ def save_triage_assessment():
             }), 422
 
         assessment_data = {
+            # Reuse the assessment-session UUID that scopes its observations.
+            "id": assessment_id,
             "patient_id": patient_id,
             "visit_id": visit_id,
             "urgency_level": engine_result["urgency_level"],

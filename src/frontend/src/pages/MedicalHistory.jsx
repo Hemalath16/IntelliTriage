@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   ArrowLeft,
@@ -12,22 +12,36 @@ import {
 import "./MedicalHistory.css";
 
 const initialForm = {
-  patient_code: "",
   condition_name: "",
   description: "",
   diagnosed_date: "",
   status: "",
 };
 
-const requiredFields = ["patient_code", "condition_name"];
+const requiredFields = ["condition_name"];
 
 const fieldLabels = {
-  patient_code: "Patient Code",
   condition_name: "Condition Name",
 };
 
 function MedicalHistory() {
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Receive the selected patient from the previous page.
+  const selectedPatient = location.state?.patient || null;
+
+  // Backend patient UUID is stored internally.
+  const patientId = selectedPatient?.id || "";
+
+  // Patient Code is used for display.
+  const patientCode = selectedPatient?.patient_code || "";
+
+  const patientName = selectedPatient
+    ? `${selectedPatient.first_name || ""} ${
+        selectedPatient.last_name || ""
+      }`.trim()
+    : "";
 
   const [formData, setFormData] = useState(initialForm);
   const [reviewData, setReviewData] = useState(null);
@@ -35,6 +49,16 @@ function MedicalHistory() {
 
   const validateForm = () => {
     const newErrors = {};
+
+    if (!patientId) {
+      newErrors.patient_id =
+        "Please select a registered patient before recording medical history.";
+    }
+
+    if (!patientCode) {
+      newErrors.patient_code =
+        "Patient Code is unavailable for the selected patient.";
+    }
 
     requiredFields.forEach((field) => {
       if (!formData[field].trim()) {
@@ -51,7 +75,8 @@ function MedicalHistory() {
       today.setHours(0, 0, 0, 0);
 
       if (Number.isNaN(selectedDate.getTime())) {
-        newErrors.diagnosed_date = "Enter a valid diagnosis date.";
+        newErrors.diagnosed_date =
+          "Enter a valid diagnosis date.";
       } else if (selectedDate > today) {
         newErrors.diagnosed_date =
           "Diagnosis date cannot be in the future.";
@@ -94,7 +119,13 @@ function MedicalHistory() {
       ])
     );
 
-    setReviewData(cleanedData);
+    // Keep UUID and Patient Code together in the review.
+    setReviewData({
+      patient_id: patientId,
+      patient_code: patientCode,
+      patient_name: patientName,
+      ...cleanedData,
+    });
   };
 
   const handleReset = () => {
@@ -154,6 +185,25 @@ function MedicalHistory() {
             </div>
           </section>
 
+          {!selectedPatient && (
+            <section className="medical-history-warning">
+              <strong>No patient selected</strong>
+
+              <p>
+                Please open Medical History from a registered
+                patient's record. A patient UUID is required
+                to associate medical history with the correct patient.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => navigate("/registered-patients")}
+              >
+                Go to Registered Patients
+              </button>
+            </section>
+          )}
+
           <form
             className="medical-history-form"
             onSubmit={handleSubmit}
@@ -164,41 +214,45 @@ function MedicalHistory() {
               <h2>Patient Information</h2>
 
               <p>
-                Identify the patient whose history is being recorded.
+                Confirm the selected patient before recording history.
               </p>
             </div>
 
             <div className="medical-history-field">
-              <label htmlFor="patient_code">
-                Patient Code *
-              </label>
+              <label>Patient Code</label>
 
               <input
-                id="patient_code"
-                name="patient_code"
                 type="text"
-                value={formData.patient_code}
-                onChange={handleChange}
-                placeholder="Enter Patient Code"
-                autoComplete="off"
-                required
-                {...getFieldProps("patient_code")}
+                value={patientCode}
+                placeholder="No patient selected"
+                readOnly
               />
 
               {errors.patient_code && (
                 <small
-                  id="patient_code-error"
                   className="medical-history-field-error"
                 >
                   {errors.patient_code}
                 </small>
               )}
-
-              <small>
-                The Patient Code will be mapped to the backend
-                patient UUID during integration.
-              </small>
             </div>
+
+            <div className="medical-history-field">
+              <label>Patient Name</label>
+
+              <input
+                type="text"
+                value={patientName}
+                placeholder="No patient selected"
+                readOnly
+              />
+            </div>
+
+            {errors.patient_id && (
+              <small className="medical-history-field-error">
+                {errors.patient_id}
+              </small>
+            )}
 
             <div className="medical-history-divider" />
 
@@ -323,6 +377,13 @@ function MedicalHistory() {
               <p className="medical-history-patient">
                 Patient Code:{" "}
                 <strong>{reviewData.patient_code}</strong>
+              </p>
+
+              <p className="medical-history-patient">
+                Patient Name:{" "}
+                <strong>
+                  {reviewData.patient_name || "Not available"}
+                </strong>
               </p>
 
               <div className="medical-history-review-grid">

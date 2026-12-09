@@ -45,6 +45,7 @@ VALID_PREGNANCY_STATUSES = [
     "NOT_PREGNANT",
     "UNKNOWN",
     "NOT_ASSESSED",
+<<<<<<< HEAD
 ]
 
 VALID_PREGNANCY_EVIDENCE_SOURCES = [
@@ -52,6 +53,9 @@ VALID_PREGNANCY_EVIDENCE_SOURCES = [
     "TEST_CONFIRMED",
     "CLINICIAN_CONFIRMED",
     "UNKNOWN",
+=======
+    "NOT_APPLICABLE",
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 ]
 
 
@@ -67,7 +71,61 @@ def _is_numeric(value):
         return False
 
 
+<<<<<<< HEAD
 def _validate_observations(clinical_observations, errors):
+=======
+def _is_valid_iso_datetime(value):
+    """
+    Validate a timezone-aware ISO 8601 date-time string.
+
+    Date-only values and timestamps without a timezone are rejected.
+    Example accepted value: 2026-12-07T15:30:00+05:30
+    """
+
+    if not isinstance(value, str) or not value.strip():
+        return False
+
+    timestamp = value.strip()
+
+    # A date alone is not a date-time.
+    if "T" not in timestamp.upper():
+        return False
+
+    try:
+        parsed = datetime.fromisoformat(
+            timestamp.replace("Z", "+00:00")
+        )
+
+        # Require an explicit timezone offset.
+        return (
+            parsed.tzinfo is not None
+            and parsed.utcoffset() is not None
+        )
+
+    except (ValueError, OverflowError):
+        return False
+
+
+def _validate_observations(clinical_observations, errors, missing):
+    """
+    Validate structured clinical observations.
+
+    Expected format:
+
+    [
+        {
+            "observation_name": "respiratory_distress",
+            "status": "YES",
+            "value": None,
+            "unit": None,
+            "notes": "Accessory muscle use observed",
+            "recorded_at": None
+        }
+    ]
+
+    Missing observations are not interpreted as negative.
+    """
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
 
     if clinical_observations is None:
         return
@@ -220,7 +278,12 @@ def _validate_observations(clinical_observations, errors):
 
             if not isinstance(recorded_at, str):
                 errors.append(
+<<<<<<< HEAD
                     f"{prefix} recorded_at must be an ISO date-time string."
+=======
+                    f"{prefix} recorded_at must be a valid "
+                    "timezone-aware ISO 8601 date-time string."
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
                 )
             else:
                 try:
@@ -330,6 +393,29 @@ def validate_adult_iitt_input(
 
     # 3. Validate symptoms.
 
+<<<<<<< HEAD
+=======
+        if not isinstance(pregnancy_status, str):
+            errors.append(
+                "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
+                "UNKNOWN, NOT_ASSESSED, or NOT_APPLICABLE."
+            )
+        else:
+            normalized_pregnancy_status = (
+                pregnancy_status.strip().upper()
+            )
+
+            if (
+                normalized_pregnancy_status
+                not in VALID_PREGNANCY_STATUSES
+            ):
+                errors.append(
+                    "Pregnancy status must be PREGNANT, NOT_PREGNANT, "
+                    "UNKNOWN, NOT_ASSESSED, or NOT_APPLICABLE."
+                )
+
+    # 4. Validate symptoms.
+>>>>>>> fa9e7cc6ee25e8613f084a70034ff3e1e9ee5948
     if not isinstance(symptoms, list) or not symptoms:
         missing.append("Symptoms")
 

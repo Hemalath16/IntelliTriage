@@ -14,6 +14,8 @@ import VitalSigns from "./pages/VitalSigns";
 import MedicalHistory from "./pages/MedicalHistory";
 import AssessmentHistory from "./pages/AssessmentHistory";
 import AITriageResults from "./pages/AITriageResults";
+import VisitCreation from "./pages/VisitCreation";
+import DoctorReview from "./pages/DoctorReview";
 
 function App() {
   return (
@@ -48,6 +50,11 @@ function App() {
         />
 
         <Route
+          path="/create-visit"
+          element={<VisitCreation />}
+        />
+
+        <Route
           path="/symptom-assessment"
           element={<SymptomAssessment />}
         />
@@ -71,6 +78,13 @@ function App() {
           path="/ai-triage-results"
           element={<AITriageResults />}
         />
+
+        {/* Doctor Clinical Review and Feedback */}
+        <Route
+          path="/doctor-review/:assessmentId"
+          element={<DoctorReview />}
+        />
+
       </Routes>
     </BrowserRouter>
   );
