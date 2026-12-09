@@ -3,12 +3,18 @@ import uuid
 
 from flask import Blueprint, request, jsonify
 
-from services.staff_auth_service import register_staff
+from services.staff_auth_service import (
+    register_staff,
+    register_admin
+)
+
 from services.auth_service import verify_user
+
 from config.supabase_client import (
     get_admin_client,
     get_authenticated_client
 )
+
 
 staff_bp = Blueprint("staff", __name__)
 
@@ -36,15 +42,35 @@ def verify_admin(user, admin_client):
     )
 
 
-# Staff registration
+# Normal staff registration
 @staff_bp.route("/api/staff/register", methods=["POST"])
 def staff_registration():
     data = request.get_json(silent=True)
 
     if not data:
-        return jsonify({"error": "Request data is required"}), 400
+        return jsonify({
+            "error": "Request data is required"
+        }), 400
 
     result, error = register_staff(data)
+
+    if error:
+        return jsonify({"error": error}), 400
+
+    return jsonify(result), 201
+
+
+# One-time Admin registration
+@staff_bp.route("/api/staff/register-admin", methods=["POST"])
+def admin_registration():
+    data = request.get_json(silent=True)
+
+    if not data:
+        return jsonify({
+            "error": "Request data is required"
+        }), 400
+
+    result, error = register_admin(data)
 
     if error:
         return jsonify({"error": error}), 400
@@ -84,7 +110,9 @@ def get_pending_staff():
             "pending_staff": response.data
         }), 200
 
-    except Exception:
+    except Exception as error:
+        print("PENDING STAFF DEBUG:", repr(error))
+
         return jsonify({
             "error": "Unable to retrieve pending staff"
         }), 500
@@ -131,7 +159,9 @@ def approve_staff(user_id):
             "staff_code": response.data
         }), 200
 
-    except Exception:
+    except Exception as error:
+        print("STAFF APPROVAL DEBUG:", repr(error))
+
         return jsonify({
             "error": "Staff approval failed"
         }), 400
@@ -170,7 +200,9 @@ def get_all_staff():
             "staff": response.data
         }), 200
 
-    except Exception:
+    except Exception as error:
+        print("ALL STAFF DEBUG:", repr(error))
+
         return jsonify({
             "error": "Unable to retrieve staff records"
         }), 500
