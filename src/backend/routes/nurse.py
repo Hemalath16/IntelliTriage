@@ -1,7 +1,5 @@
 
-import math
 import uuid
-from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify
 
@@ -21,13 +19,24 @@ def get_user_client(allowed_roles):
     user, error = verify_user()
 
     if error:
-        return None, None, (jsonify({"error": error}), 401)
+        return None, None, (
+            jsonify({"error": error}),
+            401
+        )
 
     auth_header = request.headers.get("Authorization")
+
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None, None, (
+            jsonify({"error": "Authentication token is missing"}),
+            401
+        )
+
     token = auth_header.split(" ", 1)[1]
-    client = get_authenticated_client(token)
 
     try:
+        client = get_authenticated_client(token)
+
         role_result = (
             client.table("user_roles")
             .select("role")
@@ -36,15 +45,25 @@ def get_user_client(allowed_roles):
             .execute()
         )
 
+        if not role_result.data:
+            return None, None, (
+                jsonify({"error": "User role not found"}),
+                403
+            )
+
         role = role_result.data["role"]
 
         if role not in allowed_roles:
             return None, None, (
-                jsonify({"error": "You are not authorized to perform this action"}),
+                jsonify({
+                    "error": "You are not authorized to perform this action"
+                }),
                 403
             )
 
-    except Exception:
+    except Exception as error:
+        print("USER ROLE VERIFICATION ERROR:", repr(error))
+
         return None, None, (
             jsonify({"error": "Unable to verify user role"}),
             403
@@ -55,6 +74,7 @@ def get_user_client(allowed_roles):
 
 # --------------------------------------------------
 # GET: View patient records
+# Allowed: Receptionist, nurse, doctor
 # --------------------------------------------------
 
 @nurse_bp.route("/api/nurse/patients", methods=["GET"])
@@ -83,7 +103,9 @@ def get_patients():
             "patients": result.data
         }), 200
 
-    except Exception:
+    except Exception as error:
+        print("GET PATIENTS ERROR:", repr(error))
+
         return jsonify({
             "error": "Unable to retrieve patients"
         }), 500
@@ -91,85 +113,11 @@ def get_patients():
 
 # --------------------------------------------------
 # POST: Create a new patient visit
+# Allowed: Receptionist, nurse, doctor
 # --------------------------------------------------
 
 @nurse_bp.route("/api/nurse/visits", methods=["POST"])
 def create_visit():
-
-    user, client, error_response = get_user_client(
-        ["nurse", "doctor"]
-    )
-
-    if error_response:
-        return error_response
-
-    data = request.get_json(silent=True)
-
-    if not isinstance(data, dict):
-        return jsonify({
-            "error": "Valid JSON request data is required"
-        }), 400
-
-    patient_id = data.get("patient_id")
-    chief_complaint = data.get("chief_complaint")
-
-    if not patient_id:
-        return jsonify({"error": "Patient ID is required"}), 400
-
-    try:
-        patient_id = str(uuid.UUID(patient_id))
-    except (ValueError, TypeError, AttributeError):
-        return jsonify({"error": "Invalid patient ID"}), 400
-
-    if not isinstance(chief_complaint, str) or not chief_complaint.strip():
-        return jsonify({
-            "error": "Valid chief complaint is required"
-        }), 400
-
-    chief_complaint = chief_complaint.strip()
-
-    if len(chief_complaint) > 1000:
-        return jsonify({"error": "Chief complaint is too long"}), 400
-
-    visit_type = data.get("visit_type")
-
-    if visit_type is not None:
-        if not isinstance(visit_type, str) or not visit_type.strip():
-            return jsonify({"error": "Invalid visit type"}), 400
-        visit_type = visit_type.strip()
-
-    try:
-        visit_data = {
-            "patient_id": patient_id,
-            "chief_complaint": chief_complaint,
-            "visit_type": visit_type,
-            "recorded_by": user.id
-        }
-
-        result = (
-            client.table("visits")
-            .insert(visit_data)
-            .execute()
-        )
-
-        return jsonify({
-            "message": "Visit created successfully",
-            "visit": result.data
-        }), 201
-
-    except Exception:
-        return jsonify({
-            "error": "Visit creation failed"
-        }), 500
-
-
-# --------------------------------------------------
-# GET: Retrieve visits
-# Optional query parameter: patient_id
-# --------------------------------------------------
-
-@nurse_bp.route("/api/nurse/visits", methods=["GET"])
-def get_visits():
 
     user, client, error_response = get_user_client(
         ["nurse", "doctor", "receptionist"]
@@ -178,503 +126,119 @@ def get_visits():
     if error_response:
         return error_response
 
-    patient_id = request.args.get("patient_id")
-
-    if patient_id:
-        try:
-            patient_id = str(uuid.UUID(patient_id))
-        except (ValueError, TypeError, AttributeError):
-            return jsonify({"error": "Invalid patient ID"}), 400
-
-    try:
-        query = (
-            client.table("visits")
-            .select("*")
-            .order("created_at", desc=True)
-        )
-
-        if patient_id:
-            query = query.eq("patient_id", patient_id)
-
-        result = query.execute()
-
-        return jsonify({
-            "message": "Visits retrieved successfully",
-            "visits": result.data
-        }), 200
-
-    except Exception as error:
-        print("GET VISITS ERROR:", repr(error))
-        return jsonify({
-            "error": "Unable to retrieve visits"
-        }), 500
-
-
-# INTELLITRIAGE_VISITS_GET_AND_AVPU_INTEGRATION
-
-
-# --------------------------------------------------
-# POST: Record vital signs
-# --------------------------------------------------
-
-@nurse_bp.route(
-    "/api/nurse/visits/<visit_id>/vitals",
-    methods=["POST"]
-)
-def record_vital_signs(visit_id):
-
-    user, client, error_response = get_user_client(
-        ["nurse", "doctor"]
-    )
-
-    if error_response:
-        return error_response
-
-    try:
-        visit_id = str(uuid.UUID(visit_id))
-    except (ValueError, TypeError, AttributeError):
-        return jsonify({"error": "Invalid visit ID"}), 400
-
     data = request.get_json(silent=True)
 
     if not isinstance(data, dict):
-        return jsonify({"error": "Valid JSON data is required"}), 400
-
-    fields = [
-        "temperature",
-        "heart_rate",
-        "respiratory_rate",
-        "systolic_bp",
-        "diastolic_bp",
-        "oxygen_saturation",
-        "avpu"
-    ]
-
-    if not any(data.get(field) is not None for field in fields):
         return jsonify({
-            "error": "At least one vital sign is required"
+            "error": "Valid JSON visit details are required"
         }), 400
 
-    values = {}
+    patient_id = data.get("patient_id")
+    chief_complaint = data.get("chief_complaint")
+    visit_type = data.get("visit_type")
 
-    for field in fields:
-
-        value = data.get(field)
-
-        if value is None:
-            values[field] = None
-            continue
-
-        if field == "avpu":
-            if (
-                not isinstance(value, str)
-                or value.strip().upper() not in ["A", "V", "P", "U"]
-            ):
-                return jsonify({
-                    "error": "avpu must be A, V, P, or U"
-                }), 400
-
-            values[field] = value.strip().upper()
-            continue
-
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            return jsonify({
-                "error": f"{field} must be numeric"
-            }), 400
-
-        if not math.isfinite(value):
-            return jsonify({
-                "error": f"{field} must be a finite number"
-            }), 400
-
-        if field in [
-            "heart_rate",
-            "respiratory_rate",
-            "systolic_bp",
-            "diastolic_bp"
-        ]:
-            if not isinstance(value, int) or value <= 0:
-                return jsonify({
-                    "error": f"{field} must be a positive integer"
-                }), 400
-
-        if field == "temperature" and not -50 <= value <= 100:
-            return jsonify({
-                "error": "Invalid temperature value"
-            }), 400
-
-        if field == "oxygen_saturation" and not 0 <= value <= 100:
-            return jsonify({
-                "error": "oxygen_saturation must be between 0 and 100"
-            }), 400
-
-        values[field] = value
-
-    values["visit_id"] = visit_id
-    values["recorded_by"] = user.id
+    # Validate patient ID.
+    if not patient_id:
+        return jsonify({
+            "error": "Patient ID is required"
+        }), 400
 
     try:
-        result = (
-            client.table("vital_signs")
-            .insert(values)
-            .execute()
-        )
-
-        return jsonify({
-            "message": "Vital signs recorded successfully",
-            "vital_signs": result.data
-        }), 201
-
-    except Exception:
-        return jsonify({
-            "error": "Failed to record vital signs"
-        }), 500
-
-
-# --------------------------------------------------
-# GET: Retrieve vital signs for a visit
-# --------------------------------------------------
-
-@nurse_bp.route(
-    "/api/nurse/visits/<visit_id>/vitals",
-    methods=["GET"]
-)
-def get_vital_signs(visit_id):
-
-    user, client, error_response = get_user_client(
-        ["nurse", "doctor"]
-    )
-
-    if error_response:
-        return error_response
-
-    try:
-        visit_id = str(uuid.UUID(visit_id))
+        patient_id = str(uuid.UUID(str(patient_id)))
     except (ValueError, TypeError, AttributeError):
-        return jsonify({"error": "Invalid visit ID"}), 400
+        return jsonify({
+            "error": "Invalid patient ID"
+        }), 400
 
+    # Validate chief complaint.
+    if not isinstance(chief_complaint, str) or not chief_complaint.strip():
+        return jsonify({
+            "error": "Chief complaint is required"
+        }), 400
+
+    chief_complaint = chief_complaint.strip()
+
+    if len(chief_complaint) > 1000:
+        return jsonify({
+            "error": "Chief complaint must not exceed 1000 characters"
+        }), 400
+
+    # Validate optional visit type.
+    if visit_type is not None:
+        if not isinstance(visit_type, str):
+            return jsonify({
+                "error": "Invalid visit type"
+            }), 400
+
+        visit_type = visit_type.strip() or None
+
+    # Verify that the patient exists.
     try:
-        visit_result = (
-            client.table("visits")
+        patient_result = (
+            client.table("patients")
             .select("id")
-            .eq("id", visit_id)
+            .eq("id", patient_id)
             .limit(1)
             .execute()
         )
 
-        if not visit_result.data:
-            return jsonify({"error": "Visit not found"}), 404
+        if not patient_result.data:
+            return jsonify({
+                "error": "Patient not found"
+            }), 404
 
+    except Exception as error:
+        print("PATIENT VALIDATION ERROR:", repr(error))
+
+        return jsonify({
+            "error": "Unable to verify patient record"
+        }), 500
+
+    # Prepare visit using the actual public.visits columns.
+    new_visit = {
+        "patient_id": patient_id,
+        "chief_complaint": chief_complaint,
+        "visit_type": visit_type,
+        "recorded_by": user.id
+    }
+
+    # --------------------------------------------------
+    # TEMPORARY DEBUGGING
+    # Remove these statements after resolving the RLS issue.
+    # Do not print access tokens or passwords.
+    # --------------------------------------------------
+
+    print("AUTH USER ID:", user.id)
+    print("RECORDED BY:", new_visit["recorded_by"])
+    print("VISIT INSERT DATA:", new_visit)
+
+    # --------------------------------------------------
+    # Insert visit into Supabase
+    # --------------------------------------------------
+
+    try:
         result = (
-            client.table("vital_signs")
-            .select("*")
-            .eq("visit_id", visit_id)
-            .order("recorded_at", desc=True)
+            client.table("visits")
+            .insert(new_visit)
             .execute()
         )
 
+        if not result.data:
+            return jsonify({
+                "error": "Visit was not saved"
+            }), 500
+
+        saved_visit = result.data[0]
+
         return jsonify({
-            "message": "Vital signs retrieved successfully",
-            "vital_signs": result.data
-        }), 200
-
-    except Exception:
-        return jsonify({
-            "error": "Failed to retrieve vital signs"
-        }), 500
-
-
-# INTELLITRIAGE_OBSERVATION_API_INTEGRATION
-# Observation records are append-only. Repeated observation codes are allowed.
-# The assessment_id identifies one assessment session within a visit.
-
-
-def _integration_uuid(value):
-    try:
-        return str(uuid.UUID(str(value)))
-    except (ValueError, TypeError, AttributeError):
-        return None
-
-
-def _integration_recorded_at(value):
-    """Return a timezone-aware ISO timestamp, defaulting to UTC now."""
-    if value is None or value == "":
-        return datetime.now(timezone.utc).isoformat()
-
-    if not isinstance(value, str):
-        raise ValueError("recorded_at must be an ISO 8601 date-time string")
-
-    try:
-        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
-    except (ValueError, OverflowError):
-        raise ValueError("recorded_at must be a valid ISO 8601 date-time")
-
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ValueError("recorded_at must include a timezone offset")
-
-    return parsed.isoformat()
-
-
-def _integration_visit(client, visit_id):
-    result = (
-        client.table("visits")
-        .select("id, patient_id")
-        .eq("id", visit_id)
-        .limit(1)
-        .execute()
-    )
-    return result.data[0] if result.data else None
-
-
-@nurse_bp.route(
-    "/api/nurse/visits/<visit_id>/observations",
-    methods=["POST"],
-)
-def save_clinical_observations(visit_id):
-    user, client, error_response = get_user_client(["nurse", "doctor"])
-    if error_response:
-        return error_response
-
-    visit_id = _integration_uuid(visit_id)
-    if not visit_id:
-        return jsonify({"error": "Invalid visit ID"}), 400
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Valid JSON data is required"}), 400
-
-    assessment_id = _integration_uuid(data.get("assessment_id"))
-    if not assessment_id:
-        return jsonify({
-            "error": "A valid assessment_id is required for observation history"
-        }), 400
-
-    observations = data.get("observations")
-    if not isinstance(observations, list) or not observations:
-        return jsonify({
-            "error": "A non-empty observations list is required"
-        }), 400
-    if len(observations) > 200:
-        return jsonify({"error": "Too many observations in one request"}), 400
-
-    allowed_statuses = {"YES", "NO", "NOT_ASSESSED", "UNKNOWN"}
-    allowed_value_types = {"BOOLEAN", "NUMERIC", "TEXT"}
-
-    try:
-        visit = _integration_visit(client, visit_id)
-        if not visit:
-            return jsonify({"error": "Visit not found"}), 404
-
-        rows = []
-        for index, item in enumerate(observations):
-            if not isinstance(item, dict):
-                return jsonify({
-                    "error": f"Observation at position {index} must be an object"
-                }), 400
-
-            code = item.get("observation_code")
-            value_type = item.get("value_type")
-            status = item.get("status")
-
-            if not isinstance(code, str) or not code.strip():
-                return jsonify({
-                    "error": f"Observation at position {index} requires observation_code"
-                }), 400
-
-            value_type = value_type.upper() if isinstance(value_type, str) else value_type
-            status = status.upper() if isinstance(status, str) else status
-            if value_type not in allowed_value_types:
-                return jsonify({"error": "value_type must be BOOLEAN, NUMERIC, or TEXT"}), 400
-            if status not in allowed_statuses:
-                return jsonify({"error": "Invalid observation status"}), 400
-
-            supplied_values = [
-                item.get("boolean_value"),
-                item.get("numeric_value"),
-                item.get("text_value"),
-                item.get("value"),
-            ]
-            boolean_value = numeric_value = text_value = None
-            unit = item.get("unit")
-            if unit is not None and not isinstance(unit, str):
-                return jsonify({"error": "unit must be text"}), 400
-            if unit is not None:
-                unit = unit.strip() or None
-
-            if status in {"NOT_ASSESSED", "UNKNOWN"}:
-                if any(value is not None for value in supplied_values):
-                    return jsonify({
-                        "error": "NOT_ASSESSED and UNKNOWN observations must not contain a value"
-                    }), 400
-                unit = None
-            elif value_type == "BOOLEAN":
-                supplied = item.get("boolean_value", item.get("value"))
-                if not isinstance(supplied, bool):
-                    return jsonify({"error": "BOOLEAN observations require a boolean value"}), 400
-                if (status == "YES" and supplied is not True) or (status == "NO" and supplied is not False):
-                    return jsonify({"error": "BOOLEAN value must agree with YES or NO status"}), 400
-                boolean_value = supplied
-            elif value_type == "NUMERIC":
-                supplied = item.get("numeric_value", item.get("value"))
-                if status == "YES":
-                    if isinstance(supplied, bool) or not isinstance(supplied, (int, float)) or not math.isfinite(supplied):
-                        return jsonify({"error": "NUMERIC YES requires a finite numeric value"}), 400
-                    numeric_value = supplied
-                elif supplied is not None:
-                    return jsonify({"error": "NUMERIC NO must not contain a numeric value"}), 400
-            else:  # TEXT
-                supplied = item.get("text_value", item.get("value"))
-                if status == "YES":
-                    if not isinstance(supplied, str) or not supplied.strip():
-                        return jsonify({"error": "TEXT YES requires a non-empty text value"}), 400
-                    text_value = supplied.strip()
-                elif supplied is not None:
-                    return jsonify({"error": "TEXT NO must not contain a text value"}), 400
-
-            name = item.get("observation_name")
-            if name is not None and not isinstance(name, str):
-                return jsonify({"error": "observation_name must be text"}), 400
-            name = name.strip() if isinstance(name, str) and name.strip() else code.strip()
-
-            notes = item.get("notes")
-            if notes is not None and not isinstance(notes, str):
-                return jsonify({"error": "notes must be text"}), 400
-
-            try:
-                recorded_at = _integration_recorded_at(item.get("recorded_at"))
-            except ValueError as error:
-                return jsonify({"error": str(error)}), 400
-
-            # Deliberately no uniqueness check on (visit_id, observation_code).
-            rows.append({
-                "patient_id": visit["patient_id"],
-                "visit_id": visit_id,
-                "assessment_id": assessment_id,
-                "observation_code": code.strip().lower(),
-                "observation_name": name,
-                "value_type": value_type,
-                "status": status,
-                "boolean_value": boolean_value,
-                "numeric_value": numeric_value,
-                "text_value": text_value,
-                "unit": unit,
-                "notes": notes.strip() if isinstance(notes, str) and notes.strip() else None,
-                "recorded_at": recorded_at,
-                "recorded_by": user.id,
-            })
-
-        result = client.table("clinical_observations").insert(rows).execute()
-        return jsonify({
-            "message": "Clinical observations saved successfully",
-            "visit_id": visit_id,
-            "assessment_id": assessment_id,
-            "observations": result.data or rows,
+            "message": "Visit created successfully",
+            "visit_id": saved_visit["id"],
+            "visit": saved_visit
         }), 201
 
     except Exception as error:
-        print("SAVE CLINICAL OBSERVATIONS ERROR:", repr(error))
-        return jsonify({"error": "Failed to save clinical observations"}), 500
-
-
-@nurse_bp.route(
-    "/api/nurse/visits/<visit_id>/observations",
-    methods=["GET"],
-)
-def get_clinical_observations(visit_id):
-    user, client, error_response = get_user_client(["nurse", "doctor"])
-    if error_response:
-        return error_response
-
-    visit_id = _integration_uuid(visit_id)
-    if not visit_id:
-        return jsonify({"error": "Invalid visit ID"}), 400
-
-    assessment_id = request.args.get("assessment_id")
-    if assessment_id:
-        assessment_id = _integration_uuid(assessment_id)
-        if not assessment_id:
-            return jsonify({"error": "Invalid assessment_id"}), 400
-
-    try:
-        visit = _integration_visit(client, visit_id)
-        if not visit:
-            return jsonify({"error": "Visit not found"}), 404
-
-        query = (
-            client.table("clinical_observations")
-            .select("*")
-            .eq("visit_id", visit_id)
-            .order("recorded_at", desc=True)
-        )
-        if assessment_id:
-            query = query.eq("assessment_id", assessment_id)
-        result = query.execute()
+        print("CREATE VISIT DATABASE ERROR:", repr(error))
 
         return jsonify({
-            "message": "Clinical observations retrieved successfully",
-            "visit_id": visit_id,
-            "assessment_id": assessment_id,
-            "observations": result.data or [],
-        }), 200
-
-    except Exception as error:
-        print("GET CLINICAL OBSERVATIONS ERROR:", repr(error))
-        return jsonify({"error": "Failed to retrieve clinical observations"}), 500
-
-
-@nurse_bp.route(
-    "/api/nurse/visits/<visit_id>/pregnancy",
-    methods=["PATCH"],
-)
-def update_pregnancy_assessment(visit_id):
-    user, client, error_response = get_user_client(["nurse", "doctor"])
-    if error_response:
-        return error_response
-
-    visit_id = _integration_uuid(visit_id)
-    if not visit_id:
-        return jsonify({"error": "Invalid visit ID"}), 400
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Valid JSON data is required"}), 400
-
-    pregnancy_status = data.get("pregnancy_status")
-    evidence_source = data.get("evidence_source")
-    allowed_statuses = {"PREGNANT", "NOT_PREGNANT", "UNKNOWN", "NOT_ASSESSED"}
-    allowed_sources = {"REPORTED", "TEST_CONFIRMED", "CLINICIAN_CONFIRMED", "UNKNOWN"}
-
-    if pregnancy_status not in allowed_statuses:
-        return jsonify({"error": "Invalid pregnancy_status"}), 400
-    if evidence_source not in allowed_sources:
-        return jsonify({"error": "Invalid evidence_source"}), 400
-    if pregnancy_status in {"UNKNOWN", "NOT_ASSESSED"} and evidence_source != "UNKNOWN":
-        return jsonify({"error": "UNKNOWN or NOT_ASSESSED requires UNKNOWN evidence_source"}), 400
-    if pregnancy_status in {"PREGNANT", "NOT_PREGNANT"} and evidence_source == "UNKNOWN":
-        return jsonify({"error": "A known pregnancy status requires an evidence source"}), 400
-
-    try:
-        visit = _integration_visit(client, visit_id)
-        if not visit:
-            return jsonify({"error": "Visit not found"}), 404
-
-        update_data = {
-            "pregnancy_status": pregnancy_status,
-            "pregnancy_evidence_source": evidence_source,
-            "pregnancy_assessed_at": datetime.now(timezone.utc).isoformat(),
-            "pregnancy_assessed_by": user.id,
-        }
-        result = (
-            client.table("visits")
-            .update(update_data)
-            .eq("id", visit_id)
-            .execute()
-        )
-        return jsonify({
-            "message": "Pregnancy assessment updated successfully",
-            "visit": result.data or [],
-        }), 200
-
-    except Exception as error:
-        print("UPDATE PREGNANCY ASSESSMENT ERROR:", repr(error))
-        return jsonify({"error": "Failed to update pregnancy assessment"}), 500
+            "error": "Unable to create patient visit"
+        }), 500
