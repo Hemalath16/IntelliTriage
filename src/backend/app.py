@@ -11,10 +11,16 @@ from routes.auth import auth_bp
 from routes.triage import triage_bp
 from routes.what_if import what_if_bp
 from routes.nlp import nlp_bp
+from routes.admin import admin_bp
+
 
 app = Flask(__name__)
 
-# Enable CORS for the React frontend
+
+# --------------------------------------------------
+# FRONTEND CORS CONFIGURATION
+# --------------------------------------------------
+
 CORS(
     app,
     resources={
@@ -25,11 +31,25 @@ CORS(
             ]
         }
     },
-    allow_headers=["Content-Type", "Authorization"],
-    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    allow_headers=[
+        "Content-Type",
+        "Authorization"
+    ],
+    methods=[
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS"
+    ]
 )
 
-# Register API routes
+
+# --------------------------------------------------
+# REGISTER BLUEPRINTS
+# --------------------------------------------------
+
 app.register_blueprint(health_bp)
 app.register_blueprint(patients_bp)
 app.register_blueprint(nurse_bp)
@@ -40,13 +60,21 @@ app.register_blueprint(triage_bp)
 app.register_blueprint(what_if_bp)
 app.register_blueprint(nlp_bp)
 
+# Administrator APIs
+app.register_blueprint(admin_bp)
+
+
+# --------------------------------------------------
+# BACKEND HOME
+# --------------------------------------------------
 
 @app.route("/", methods=["GET"])
 def home():
+
     return jsonify({
         "project": "IntelliTriage",
         "message": "Backend is running"
-    })
+    }), 200
 
 
 if __name__ == "__main__":
