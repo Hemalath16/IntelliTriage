@@ -47,7 +47,6 @@ def get_user_client(allowed_roles):
     try:
         client = get_authenticated_client(token)
 
-    try:
         role_result = (
             client.table("user_roles")
             .select("role")
