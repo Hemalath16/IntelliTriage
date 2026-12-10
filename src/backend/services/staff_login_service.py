@@ -1,3 +1,9 @@
+"""
+IntelliTriage staff authentication service.
+
+Authenticates approved staff using their Staff Code
+and Supabase Auth password.
+"""
 
 """
 IntelliTriage staff authentication service.
@@ -106,4 +112,8 @@ def login_staff(data):
 
         return None, (
             "Login failed. Please check your credentials and try again."
+<<<<<<< HEAD
         )
+=======
+        )
+>>>>>>> backend
