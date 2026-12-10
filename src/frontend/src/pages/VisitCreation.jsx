@@ -12,6 +12,9 @@ import {
   CheckCircle,
   AlertCircle,
   Activity,
+  HeartPulse,
+  IdCard,
+  ArrowRight,
 } from "lucide-react";
 
 import { apiRequest } from "../services/api";
@@ -19,7 +22,9 @@ import "./VisitCreation.css";
 
 function extractCreatedVisit(response) {
   const visit =
+    response?.visit?.[0] ||
     response?.visit ||
+    response?.data?.visit?.[0] ||
     response?.data?.visit ||
     response?.data ||
     response;
@@ -30,14 +35,7 @@ function extractCreatedVisit(response) {
     response?.visit_id ||
     response?.data?.visit_id;
 
-  if (!visitId) {
-    return null;
-  }
-
-  return {
-    ...visit,
-    visit_id: visitId,
-  };
+  return visitId ? { ...visit, visit_id: visitId } : null;
 }
 
 function VisitCreation() {
@@ -61,7 +59,13 @@ function VisitCreation() {
     ? `${patient.first_name || ""} ${patient.last_name || ""}`.trim()
     : "";
 
+<<<<<<< HEAD
   const accessToken = sessionStorage.getItem("intellitriage_access_token");
+=======
+  // Use the same token key as Login.jsx.
+  const getAccessToken = () =>
+    sessionStorage.getItem("intellitriage_access_token") || "";
+>>>>>>> 058494242a7a4b8e2c71235c2c1f802403c507cf
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -87,12 +91,17 @@ function VisitCreation() {
 
     if (!patient?.id) {
       newErrors.patient =
-        "A valid registered patient must be selected.";
+        "Please select a valid registered patient.";
     }
 
     if (!formData.chief_complaint.trim()) {
       newErrors.chief_complaint =
         "Chief complaint is required.";
+    }
+
+    if (formData.chief_complaint.trim().length > 1000) {
+      newErrors.chief_complaint =
+        "Chief complaint must not exceed 1000 characters.";
     }
 
     setErrors(newErrors);
@@ -114,7 +123,12 @@ function VisitCreation() {
   };
 
   const handleCreateVisit = async () => {
-    if (!reviewData || isSubmitting || createdVisit) {
+    if (!reviewData || isSubmitting || createdVisit) return;
+
+    const accessToken = getAccessToken();
+
+    if (!accessToken) {
+      setApiError("Your login session is missing. Please log in again.");
       return;
     }
 
@@ -131,44 +145,33 @@ function VisitCreation() {
         requestBody.visit_type = reviewData.visit_type;
       }
 
-      const response = await apiRequest(
-        "/api/nurse/visits",
-        {
-          method: "POST",
-          body: requestBody,
-          accessToken,
-        }
-      );
+      const response = await apiRequest("/api/nurse/visits", {
+        method: "POST",
+        body: requestBody,
+        accessToken,
+      });
 
       const savedVisit = extractCreatedVisit(response);
 
       if (!savedVisit) {
-        setApiError(
-          "The backend accepted the request, but its response did not contain a visit ID. Please check the backend response before attempting another submission."
+        throw new Error(
+          "The backend did not return a Visit ID. Check the visit record before trying again."
         );
-        return;
       }
 
       setCreatedVisit(savedVisit);
     } catch (error) {
       console.error("Visit creation error:", error);
 
-      if (error.status === 400) {
-        setApiError(
-          error.message || "Please check the visit information."
-        );
-      } else if (error.status === 401) {
-        setApiError(
-          "Your session has expired. Please log in again."
-        );
+      if (error.status === 401) {
+        sessionStorage.removeItem("intellitriage_access_token");
+        sessionStorage.removeItem("intellitriage_refresh_token");
+        sessionStorage.removeItem("intellitriage_staff");
+
+        setApiError("Your session has expired. Please log in again.");
+        navigate("/login", { replace: true });
       } else if (error.status === 403) {
-        setApiError(
-          "You do not have permission to create patient visits."
-        );
-      } else if (error.status === 404) {
-        setApiError(
-          "The patient or visit API endpoint was not found. Please verify the backend."
-        );
+        setApiError("Your account does not have permission to create visits.");
       } else {
         setApiError(
           error.message || "Unable to create the patient visit."
@@ -180,9 +183,7 @@ function VisitCreation() {
   };
 
   const handleReset = () => {
-    if (createdVisit || isSubmitting) {
-      return;
-    }
+    if (createdVisit || isSubmitting) return;
 
     setFormData({
       chief_complaint: "",
@@ -195,9 +196,7 @@ function VisitCreation() {
   };
 
   const continueToVitalSigns = () => {
-    if (!createdVisit?.visit_id) {
-      return;
-    }
+    if (!createdVisit?.visit_id) return;
 
     navigate("/vital-signs", {
       state: {
@@ -209,9 +208,7 @@ function VisitCreation() {
   };
 
   const continueToSymptoms = () => {
-    if (!createdVisit?.visit_id) {
-      return;
-    }
+    if (!createdVisit?.visit_id) return;
 
     navigate("/symptom-assessment", {
       state: {
@@ -225,37 +222,31 @@ function VisitCreation() {
   if (!patient) {
     return (
       <div className="visit-page">
-        <div className="visit-container">
-          <header className="visit-header">
-            <button
-              type="button"
-              className="visit-back-button"
-              onClick={() => navigate("/registered-patients")}
-            >
-              <ArrowLeft size={18} />
-              Back to Patients
-            </button>
-
-            <h1>Create Patient Visit</h1>
-          </header>
+        <main className="visit-container">
+          <button
+            type="button"
+            className="visit-back-button"
+            onClick={() => navigate("/registered-patients")}
+          >
+            <ArrowLeft size={18} />
+            Back to Patients
+          </button>
 
           <section className="visit-warning">
-            <UserRound size={28} />
+            <UserRound size={34} />
             <h2>No Patient Selected</h2>
-
             <p>
-              Please return to Registered Patients and select
-              a patient before creating a visit.
+              Select a registered patient before creating a new visit.
             </p>
-
             <button
               type="button"
               onClick={() => navigate("/registered-patients")}
             >
               View Registered Patients
+              <ArrowRight size={17} />
             </button>
           </section>
-        </div>
+        </main>
       </div>
     );
   }
@@ -280,9 +271,10 @@ function VisitCreation() {
             </div>
 
             <div>
+              <span className="visit-eyebrow">PATIENT MANAGEMENT</span>
               <h1>Create Patient Visit</h1>
               <p>
-                Record the reason for the patient's visit.
+                Record a new hospital visit for the selected patient.
               </p>
             </div>
           </div>
@@ -291,40 +283,47 @@ function VisitCreation() {
         <main className="visit-content">
 
           <section className="visit-info-card">
-            <ClipboardList size={22} />
+            <div className="visit-info-icon">
+              <Activity size={22} />
+            </div>
 
             <div>
-              <strong>New Patient Visit</strong>
+              <strong>New Clinical Visit</strong>
               <p>
-                Confirm the patient details and enter the visit
-                information before creating the visit.
+                Each visit has its own record and Visit ID. This ID
+                connects the patient's complaints, vital signs and
+                subsequent clinical assessment.
               </p>
             </div>
           </section>
 
           <section className="visit-patient-card">
-            <h2>Selected Patient</h2>
+            <div className="visit-card-heading">
+              <div className="visit-section-icon">
+                <UserRound size={19} />
+              </div>
+              <div>
+                <h2>Selected Patient</h2>
+                <p>Confirm the patient before creating the visit.</p>
+              </div>
+            </div>
 
             <div className="visit-patient-details">
               <div>
                 <span>Patient Name</span>
-                <strong>
-                  {patientName || "Name not available"}
-                </strong>
+                <strong>{patientName || "Name not available"}</strong>
               </div>
 
               <div>
                 <span>Patient Code</span>
-                <strong>
+                <strong className="visit-code">
                   {patient.patient_code || "Not assigned"}
                 </strong>
               </div>
 
-              <div>
-                <span>Patient ID</span>
-                <strong className="visit-uuid">
-                  {patient.id}
-                </strong>
+              <div className="visit-patient-id">
+                <span>Patient UUID</span>
+                <strong>{patient.id}</strong>
               </div>
             </div>
           </section>
@@ -335,40 +334,49 @@ function VisitCreation() {
               onSubmit={handleSubmit}
               noValidate
             >
-              <div className="visit-section-heading">
-                <h2>Visit Information</h2>
-                <p>
-                  Enter the patient's chief complaint and visit type.
-                </p>
+              <div className="visit-card-heading">
+                <div className="visit-section-icon">
+                  <ClipboardList size={19} />
+                </div>
+
+                <div>
+                  <h2>Visit Information</h2>
+                  <p>Enter the reason for the patient's visit.</p>
+                </div>
               </div>
 
               <div className="visit-field">
                 <label htmlFor="chief_complaint">
-                  Chief Complaint *
+                  Chief Complaint <span>*</span>
                 </label>
 
                 <textarea
                   id="chief_complaint"
                   name="chief_complaint"
-                  rows="4"
+                  rows={4}
                   value={formData.chief_complaint}
                   onChange={handleChange}
                   placeholder="Enter the patient's reported reason for visiting..."
-                  aria-invalid={Boolean(errors.chief_complaint)}
+                  maxLength={1000}
                   required
                   disabled={isSubmitting}
                 />
 
-                {errors.chief_complaint && (
-                  <small className="visit-field-error">
-                    {errors.chief_complaint}
+                <div className="visit-field-footer">
+                  {errors.chief_complaint && (
+                    <small className="visit-field-error">
+                      {errors.chief_complaint}
+                    </small>
+                  )}
+                  <small>
+                    {formData.chief_complaint.length}/1000
                   </small>
-                )}
+                </div>
               </div>
 
               <div className="visit-field">
                 <label htmlFor="visit_type">
-                  Visit Type
+                  Visit Type <span className="optional-label">Optional</span>
                 </label>
 
                 <input
@@ -377,7 +385,7 @@ function VisitCreation() {
                   type="text"
                   value={formData.visit_type}
                   onChange={handleChange}
-                  placeholder="Enter visit type (optional)"
+                  placeholder="Enter visit type if known"
                   disabled={isSubmitting}
                 />
               </div>
@@ -390,7 +398,7 @@ function VisitCreation() {
 
               {apiError && (
                 <div className="visit-error" role="alert">
-                  <AlertCircle size={17} />
+                  <AlertCircle size={18} />
                   {apiError}
                 </div>
               )}
@@ -420,7 +428,15 @@ function VisitCreation() {
 
           {reviewData && !createdVisit && (
             <section className="visit-review">
-              <h2>Visit Review</h2>
+              <div className="visit-card-heading">
+                <div className="visit-section-icon">
+                  <ClipboardCheck size={19} />
+                </div>
+                <div>
+                  <h2>Review Visit Details</h2>
+                  <p>Confirm the information before saving.</p>
+                </div>
+              </div>
 
               <div className="visit-review-item">
                 <span>Patient Name</span>
@@ -433,13 +449,6 @@ function VisitCreation() {
               </div>
 
               <div className="visit-review-item">
-                <span>Patient UUID</span>
-                <strong className="visit-uuid">
-                  {reviewData.patient_id}
-                </strong>
-              </div>
-
-              <div className="visit-review-item">
                 <span>Chief Complaint</span>
                 <strong>{reviewData.chief_complaint}</strong>
               </div>
@@ -451,90 +460,88 @@ function VisitCreation() {
                 </strong>
               </div>
 
-              <p className="visit-review-note">
-                Review the details before creating the visit
-                in the backend.
-              </p>
+              {apiError && (
+                <div className="visit-error" role="alert">
+                  {apiError}
+                </div>
+              )}
 
-              <button
-                type="button"
-                className="visit-submit-button"
-                onClick={handleCreateVisit}
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? (
-                  <>
-                    <LoaderCircle size={18} />
-                    Creating Visit...
-                  </>
-                ) : (
-                  <>
-                    <ClipboardCheck size={18} />
-                    Create Visit
-                  </>
-                )}
-              </button>
+              <div className="visit-actions">
+                <button
+                  type="button"
+                  className="visit-reset-button"
+                  onClick={() => setReviewData(null)}
+                  disabled={isSubmitting}
+                >
+                  Edit Details
+                </button>
+
+                <button
+                  type="button"
+                  className="visit-submit-button"
+                  onClick={handleCreateVisit}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <LoaderCircle size={18} />
+                      Creating Visit...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle size={18} />
+                      Create Visit
+                    </>
+                  )}
+                </button>
+              </div>
             </section>
           )}
 
           {createdVisit && (
-            <section className="visit-review">
-              <CheckCircle size={30} color="green" />
-
-              <h2>Patient Visit Created Successfully</h2>
-
-              <div className="visit-review-item">
-                <span>Patient Name</span>
-                <strong>{patientName}</strong>
+            <section className="visit-success">
+              <div className="visit-success-icon">
+                <CheckCircle size={30} />
               </div>
 
-              <div className="visit-review-item">
-                <span>Patient Code</span>
-                <strong>
-                  {patient.patient_code || "Not assigned"}
-                </strong>
-              </div>
+              <h2>Visit Created Successfully</h2>
 
-              <div className="visit-review-item">
-                <span>Visit ID (Backend UUID)</span>
-                <strong className="visit-uuid">
-                  {createdVisit.visit_id}
-                </strong>
-              </div>
-
-              <div className="visit-review-item">
-                <span>Chief Complaint</span>
-                <strong>{reviewData.chief_complaint}</strong>
-              </div>
-
-              <div className="visit-review-item">
-                <span>Visit Type</span>
-                <strong>
-                  {reviewData.visit_type || "Not specified"}
-                </strong>
-              </div>
-
-              <p className="visit-review-note">
-                The visit has been submitted to the backend.
-                Use this visit ID for the following clinical records.
+              <p>
+                The visit record has been saved. Continue with the
+                clinical assessment using this Visit ID.
               </p>
 
-              <div className="visit-actions">
+              <div className="visit-id-panel">
+                <span>GENERATED VISIT ID</span>
+                <strong>{createdVisit.visit_id}</strong>
+              </div>
+
+              <div className="visit-next-heading">
+                <h3>Continue Clinical Workflow</h3>
+                <p>
+                  The following records will be linked to this visit.
+                </p>
+              </div>
+
+              <div className="visit-next-actions">
                 <button
                   type="button"
                   className="visit-submit-button"
                   onClick={continueToVitalSigns}
                 >
                   <Activity size={18} />
-                  Continue to Vital Signs
+                  Record Vital Signs
+                  <ArrowRight size={17} />
                 </button>
 
                 <button
                   type="button"
-                  className="visit-reset-button"
+                  className="visit-secondary-button"
                   onClick={continueToSymptoms}
                 >
-                  Continue to Symptoms
+                  <HeartPulse size={18} />
+                  Symptom Assessment
+                  <ArrowRight size={17} />
                 </button>
               </div>
             </section>

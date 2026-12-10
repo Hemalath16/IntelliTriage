@@ -1,4 +1,3 @@
-
 from datetime import date, datetime, timezone
 from flask import Blueprint, request, jsonify
 from uuid import UUID

@@ -33,11 +33,12 @@ const initialForm = {
 
 function getTodayDate() {
   const today = new Date();
-  const year = today.getFullYear();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  const day = String(today.getDate()).padStart(2, "0");
 
-  return `${year}-${month}-${day}`;
+  return [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
 }
 
 function calculateAge(dateOfBirth) {
@@ -67,21 +68,36 @@ function calculateAge(dateOfBirth) {
   return age >= 0 ? age : "";
 }
 
+// IMPORTANT: This matches the storage key used by Login.jsx.
 function getAccessToken() {
-  return (
-    localStorage.getItem("access_token") ||
-    localStorage.getItem("accessToken") ||
-    ""
-  );
+  return sessionStorage.getItem("intellitriage_access_token") || "";
 }
 
 function extractPatient(response) {
-  if (response?.patient) return response.patient;
-  if (response?.data?.patient) return response.data.patient;
-  if (response?.data && response.data.id) return response.data;
+  if (response?.patient && !Array.isArray(response.patient)) {
+    return response.patient;
+  }
+
+  if (Array.isArray(response?.patient)) {
+    return response.patient[0] || null;
+  }
+
+  if (response?.data?.patient) {
+    return Array.isArray(response.data.patient)
+      ? response.data.patient[0] || null
+      : response.data.patient;
+  }
+
+  if (response?.data?.id) return response.data;
   if (response?.id) return response;
 
   return null;
+}
+
+function clearLoginSession() {
+  sessionStorage.removeItem("intellitriage_access_token");
+  sessionStorage.removeItem("intellitriage_refresh_token");
+  sessionStorage.removeItem("intellitriage_staff");
 }
 
 function PatientRegistration() {
@@ -160,9 +176,10 @@ function PatientRegistration() {
     setErrors({});
   };
 
-  // Submit patient details to the backend.
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    if (loading) return;
 
     const validationErrors = validateForm();
 
@@ -205,7 +222,7 @@ function PatientRegistration() {
 
       if (!savedPatient) {
         throw new Error(
-          "The server responded, but the registered patient details were not returned in the expected format. Please check the patient list before submitting again."
+          "Patient registration response was not in the expected format. Check Registered Patients before trying again."
         );
       }
 
@@ -220,18 +237,21 @@ function PatientRegistration() {
     } catch (error) {
       console.error("Patient registration failed:", error);
 
+      if (error.status === 401) {
+        clearLoginSession();
+
+        setErrors({
+          form: "Your login session has expired. Please log in again.",
+        });
+
+        navigate("/login", { replace: true });
+        return;
+      }
+
       let message = error.message || "Patient registration failed.";
 
-      if (error.status === 400) {
-        message =
-          error.message || "Please check the patient information and try again.";
-      } else if (error.status === 401) {
-        message = "Your login session has expired. Please log in again.";
-      } else if (error.status === 403) {
+      if (error.status === 403) {
         message = "You do not have permission to register patients.";
-      } else if (error.status === 409) {
-        message =
-          error.message || "A patient with these details may already exist.";
       }
 
       setErrors({ form: message });
@@ -261,10 +281,7 @@ function PatientRegistration() {
 
   return (
     <div className="patient-registration-page">
-
-      {/* LEFT SIDEBAR */}
       <aside className="patient-sidebar">
-
         <div className="patient-brand">
           <div className="patient-brand-icon">
             <Activity size={27} />
@@ -277,7 +294,6 @@ function PatientRegistration() {
         </div>
 
         <div className="patient-sidebar-content">
-
           <div className="sidebar-heading">
             <span className="sidebar-small-title">
               PATIENT MANAGEMENT
@@ -295,12 +311,10 @@ function PatientRegistration() {
           </div>
 
           <div className="registration-steps">
-
             <div className="registration-step active">
               <div className="step-icon">
                 <UserRound size={19} />
               </div>
-
               <div>
                 <h4>Personal Details</h4>
                 <p>Basic patient information</p>
@@ -311,7 +325,6 @@ function PatientRegistration() {
               <div className="step-icon">
                 <HeartPulse size={19} />
               </div>
-
               <div>
                 <h4>Patient Information</h4>
                 <p>Contact and address details</p>
@@ -322,7 +335,6 @@ function PatientRegistration() {
               <div className="step-icon">
                 <IdCard size={19} />
               </div>
-
               <div>
                 <h4>Patient Identification</h4>
                 <p>Backend-assigned Patient Code</p>
@@ -333,32 +345,25 @@ function PatientRegistration() {
               <div className="step-icon">
                 <ClipboardList size={19} />
               </div>
-
               <div>
                 <h4>Registration Review</h4>
                 <p>Review and print details</p>
               </div>
             </div>
-
           </div>
         </div>
 
         <div className="patient-sidebar-footer">
           <ShieldCheck size={19} />
-
           <div>
             <strong>Patient Information</strong>
             <span>Handle patient details responsibly.</span>
           </div>
         </div>
-
       </aside>
 
-      {/* RIGHT MAIN CONTENT */}
       <main className="patient-main">
-
         <header className="patient-topbar">
-
           <button
             type="button"
             className="patient-back-button"
@@ -372,13 +377,10 @@ function PatientRegistration() {
             <span className="status-dot"></span>
             Registration Portal
           </div>
-
         </header>
 
         <div className="patient-content">
-
           <div className="patient-page-heading">
-
             <div>
               <span className="patient-eyebrow">
                 PATIENT MANAGEMENT
@@ -395,12 +397,9 @@ function PatientRegistration() {
             <div className="patient-heading-icon">
               <Users size={28} />
             </div>
-
           </div>
 
-          {/* PATIENT CODE INFORMATION */}
           <div className="patient-id-notice">
-
             <div className="patient-id-icon">
               <IdCard size={23} />
             </div>
@@ -412,18 +411,14 @@ function PatientRegistration() {
                 after successful registration.
               </p>
             </div>
-
           </div>
 
-          {/* REGISTRATION FORM */}
           <form
             className="patient-form"
             onSubmit={handleSubmit}
             noValidate
           >
-
             <div className="patient-section-heading">
-
               <div className="section-heading-icon">
                 <UserRound size={19} />
               </div>
@@ -432,11 +427,9 @@ function PatientRegistration() {
                 <h3>Personal Information</h3>
                 <p>Enter the patient's basic details</p>
               </div>
-
             </div>
 
             <div className="patient-form-grid">
-
               <div className="patient-field">
                 <label htmlFor="first_name">
                   First Name <span>*</span>
@@ -449,7 +442,6 @@ function PatientRegistration() {
                   placeholder="Enter first name"
                   value={form.first_name}
                   onChange={handleChange}
-                  aria-invalid={Boolean(errors.first_name)}
                   required
                   disabled={loading || Boolean(registeredPatient)}
                 />
@@ -473,7 +465,6 @@ function PatientRegistration() {
                   placeholder="Enter last name"
                   value={form.last_name}
                   onChange={handleChange}
-                  aria-invalid={Boolean(errors.last_name)}
                   required
                   disabled={loading || Boolean(registeredPatient)}
                 />
@@ -499,7 +490,6 @@ function PatientRegistration() {
                   onChange={handleChange}
                   maxLength={10}
                   inputMode="numeric"
-                  aria-invalid={Boolean(errors.phone)}
                   required
                   disabled={loading || Boolean(registeredPatient)}
                 />
@@ -512,9 +502,7 @@ function PatientRegistration() {
               </div>
 
               <div className="patient-field">
-                <label htmlFor="email">
-                  Email Address
-                </label>
+                <label htmlFor="email">Email Address</label>
 
                 <input
                   id="email"
@@ -523,7 +511,6 @@ function PatientRegistration() {
                   placeholder="Enter email address"
                   value={form.email}
                   onChange={handleChange}
-                  aria-invalid={Boolean(errors.email)}
                   disabled={loading || Boolean(registeredPatient)}
                 />
 
@@ -544,7 +531,6 @@ function PatientRegistration() {
                   name="gender"
                   value={form.gender}
                   onChange={handleChange}
-                  aria-invalid={Boolean(errors.gender)}
                   required
                   disabled={loading || Boolean(registeredPatient)}
                 >
@@ -576,7 +562,6 @@ function PatientRegistration() {
                   value={form.date_of_birth}
                   onChange={handleChange}
                   max={getTodayDate()}
-                  aria-invalid={Boolean(errors.date_of_birth)}
                   required
                   disabled={loading || Boolean(registeredPatient)}
                 />
@@ -616,7 +601,6 @@ function PatientRegistration() {
                   value={form.address}
                   onChange={handleChange}
                   rows={3}
-                  aria-invalid={Boolean(errors.address)}
                   required
                   disabled={loading || Boolean(registeredPatient)}
                 />
@@ -627,10 +611,8 @@ function PatientRegistration() {
                   </small>
                 )}
               </div>
-
             </div>
 
-            {/* GENERAL ERROR */}
             {errors.form && (
               <div
                 className="patient-error-message"
@@ -641,13 +623,11 @@ function PatientRegistration() {
             )}
 
             <div className="patient-form-footer">
-
               <p>
                 <span>*</span> Required fields
               </p>
 
               <div className="patient-form-actions">
-
                 {!registeredPatient && (
                   <>
                     <button
@@ -679,21 +659,17 @@ function PatientRegistration() {
                     </button>
                   </>
                 )}
-
               </div>
-
             </div>
-
           </form>
 
-          {/* SUCCESSFUL REGISTRATION */}
           {registeredPatient && (
-
             <div className="patient-success-area">
-
-              <div className="patient-success-message" role="status">
+              <div
+                className="patient-success-message"
+                role="status"
+              >
                 <CheckCircle2 size={23} />
-
                 <div>
                   <strong>Patient Registered Successfully!</strong>
                   <p>
@@ -703,9 +679,7 @@ function PatientRegistration() {
               </div>
 
               <div className="patient-print-card">
-
                 <div className="print-card-header">
-
                   <div className="print-brand-icon">
                     <Activity size={25} />
                   </div>
@@ -718,7 +692,6 @@ function PatientRegistration() {
                   <span className="print-slip-label">
                     REGISTERED
                   </span>
-
                 </div>
 
                 <div className="print-patient-id">
@@ -729,7 +702,6 @@ function PatientRegistration() {
                 </div>
 
                 <div className="print-details-grid">
-
                   <div>
                     <span>First Name</span>
                     <strong>{registeredPatient.first_name}</strong>
@@ -774,22 +746,17 @@ function PatientRegistration() {
 
                   <div>
                     <span>Registration Date</span>
-                    <strong>
-                      {registeredPatient.registered_date}
-                    </strong>
+                    <strong>{registeredPatient.registered_date}</strong>
                   </div>
-
                 </div>
 
                 <div className="print-card-footer">
                   <span>IntelliTriage Clinical Care System</span>
                   <span>Patient Registration Record</span>
                 </div>
-
               </div>
 
               <div className="patient-form-actions">
-
                 <button
                   type="button"
                   className="patient-reset-button"
@@ -817,22 +784,10 @@ function PatientRegistration() {
                   <Users size={18} />
                   View Patients
                 </button>
-
               </div>
-
-              {!registeredPatient.id && (
-                <p>
-                  The server did not return a patient UUID. Open Registered
-                  Patients to retrieve the saved record before creating a visit.
-                </p>
-              )}
-
             </div>
-
           )}
-
         </div>
-
       </main>
     </div>
   );
