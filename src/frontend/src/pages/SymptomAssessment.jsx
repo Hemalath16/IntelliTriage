@@ -1,584 +1,74 @@
-
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-
-import {
-  Activity,
-  ArrowLeft,
-  UserRound,
-  ClipboardList,
-  Stethoscope,
-  AlertCircle,
-  CalendarDays,
-  FileText,
-  Search,
-} from "lucide-react";
-
+import { Activity, AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, RotateCcw, Save, Stethoscope } from "lucide-react";
+import { apiRequest } from "../services/api";
 import "./SymptomAssessment.css";
 
-const initialFormData = {
-  patient_code: "",
-  patient_name: "",
-  patient_id: "",
-  visit_id: "",
-  symptom_name: "",
-  description: "",
-  duration: "",
-  severity: "",
-  onset_date: "",
-};
-
-const requiredFields = [
-  "patient_code",
-  "visit_id",
-  "symptom_name",
-  "description",
-];
-
-const fieldLabels = {
-  patient_code: "Patient Code",
-  visit_id: "Visit ID",
-  symptom_name: "Symptom Name",
-  description: "Symptom Description",
-};
-
-function SymptomAssessment() {
+export default function SymptomAssessment() {
   const navigate = useNavigate();
   const location = useLocation();
+  const patient = location.state?.patient || null;
+  const visitId = location.state?.visit_id || location.state?.visit?.visit_id || location.state?.visit?.id || "";
+  const token = sessionStorage.getItem("intellitriage_access_token");
+  const [form, setForm] = useState({ symptom_name: "", description: "", duration: "", severity: "", onset_date: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(null);
 
-  const visitContext = location.state || {};
-
-  const [formData, setFormData] = useState({
-    ...initialFormData,
-    patient_code: visitContext.patient?.patient_code || "",
-    patient_name: visitContext.patient
-      ? `${visitContext.patient.first_name || ""} ${
-          visitContext.patient.last_name || ""
-        }`.trim()
-      : "",
-    patient_id: visitContext.patient?.id || "",
-    visit_id: visitContext.visit_id || "",
-  });
-
-  const [errors, setErrors] = useState({});
-  const [reviewData, setReviewData] = useState(null);
-
-  const validateForm = () => {
-    const newErrors = {};
-
-    requiredFields.forEach((field) => {
-      if (!formData[field].trim()) {
-        newErrors[field] = `${fieldLabels[field]} is required.`;
-      }
-    });
-
-    if (formData.onset_date) {
-      const selectedDate = new Date(
-        `${formData.onset_date}T00:00:00`
-      );
-
-      const today = new Date();
-      today.setHours(23, 59, 59, 999);
-
-      if (selectedDate > today) {
-        newErrors.onset_date = "Onset date cannot be in the future.";
-      }
-    }
-
-    setErrors(newErrors);
-
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
-    setErrors((previous) => ({
-      ...previous,
-      [name]: "",
-    }));
-
-    setReviewData(null);
-  };
-
-  const handleSubmit = (event) => {
+  const update = (event) => { const { name, value } = event.target; setForm(old => ({ ...old, [name]: value })); setError(""); setSaved(null); };
+  const submit = async (event) => {
     event.preventDefault();
-
-    if (!validateForm()) {
-      setReviewData(null);
-      return;
-    }
-
-    const cleanedData = Object.fromEntries(
-      Object.entries(formData).map(([key, value]) => [
-        key,
-        value.trim(),
-      ])
-    );
-
-    setReviewData(cleanedData);
+    if (!token) { navigate("/login", { replace: true }); return; }
+    if (!patient?.id || !visitId) { setError("Select a registered patient and create or select a visit before recording symptoms."); return; }
+    if (!form.symptom_name.trim() || !form.description.trim()) { setError("Symptom name and description are required."); return; }
+    setBusy(true); setError("");
+    try {
+      const result = await apiRequest("/api/clinical/symptoms", {
+        method: "POST", accessToken: token,
+        body: {
+          visit_id: visitId,
+          symptom_name: form.symptom_name.trim(),
+          description: form.description.trim(),
+          duration: form.duration.trim() || null,
+          severity: form.severity.trim() || null,
+          onset_date: form.onset_date || null,
+        },
+      });
+      setSaved(result.symptom || result);
+    } catch (err) { setError(err.message || "Unable to save symptom record."); }
+    finally { setBusy(false); }
   };
 
-  const handleReset = () => {
-    setFormData(initialFormData);
-    setErrors({});
-    setReviewData(null);
-  };
+  const patientName = patient ? `${patient.first_name || ""} ${patient.last_name || ""}`.trim() : "No patient selected";
 
-  const getFieldProps = (field) => ({
-    "aria-invalid": Boolean(errors[field]),
-    "aria-describedby": errors[field]
-      ? `${field}-error`
-      : undefined,
-  });
-
-  return (
-    <div className="symptom-page">
-      <header className="symptom-topbar">
-        <div className="symptom-brand">
-          <div className="symptom-brand-icon">
-            <Activity size={25} />
+  return <div className="symptom-page">
+    <header className="symptom-topbar"><div className="symptom-brand"><div className="symptom-brand-icon"><Activity size={23}/></div><div><h2>IntelliTriage</h2><p>Clinical Triage Assistant</p></div></div><button type="button" className="symptom-back-button" onClick={() => navigate("/dashboard")}><ArrowLeft size={17}/>Dashboard</button></header>
+    <main className="symptom-container">
+      <header className="symptom-heading"><div><span className="symptom-eyebrow">PATIENT CARE / ASSESSMENT</span><h1>Patient Symptom Assessment</h1><p>Record patient-reported symptoms against the selected visit.</p></div><div className="symptom-heading-icon"><Stethoscope size={32}/></div></header>
+      <div className="symptom-notice"><AlertCircle size={19}/><p>Record the patient's statements and observed facts accurately. This form does not independently diagnose disease or assign emergency urgency.</p></div>
+      {error && <div className="symptom-notice" role="alert"><AlertCircle size={18}/><p>{error}</p></div>}
+      {saved && <div className="symptom-notice symptom-success-notice" role="status"><CheckCircle2 size={19}/><p><strong>Symptom saved successfully.</strong> The record is now associated with this visit.</p></div>}
+      <form className="symptom-form" onSubmit={submit} noValidate>
+        <section className="symptom-section">
+          <div className="symptom-section-heading"><div className="symptom-section-icon"><ClipboardList size={20}/></div><div><h2>Patient and Visit</h2><p>Confirm the selected record.</p></div></div>
+          <div className="symptom-field"><label>Patient</label><input value={`${patientName}${patient?.patient_code ? ` — ${patient.patient_code}` : ""}`} readOnly placeholder="Select patient from Patient Records"/></div>
+          <div className="symptom-field"><label>Visit ID</label><input value={visitId} readOnly placeholder="Create visit first"/></div>
+          {!visitId && <button type="button" className="symptom-reset" onClick={() => navigate("/registered-patients")}>Select patient and create visit</button>}
+        </section>
+        <section className="symptom-section">
+          <div className="symptom-section-heading"><div className="symptom-section-icon"><Activity size={20}/></div><div><h2>Symptom Details</h2><p>Enter the symptom information provided by the patient.</p></div></div>
+          <div className="symptom-field"><label htmlFor="symptom_name">Symptom name *</label><input id="symptom_name" name="symptom_name" value={form.symptom_name} onChange={update} required placeholder="Enter reported symptom"/></div>
+          <div className="symptom-field"><label htmlFor="description">Description *</label><textarea id="description" name="description" rows="4" value={form.description} onChange={update} required placeholder="Describe what the patient reports..."/></div>
+          <div className="symptom-grid">
+            <div className="symptom-field"><label htmlFor="duration">Duration</label><input id="duration" name="duration" value={form.duration} onChange={update} placeholder="As reported"/></div>
+            <div className="symptom-field"><label htmlFor="onset_date">Onset date</label><input id="onset_date" name="onset_date" type="date" value={form.onset_date} onChange={update}/></div>
           </div>
-
-          <div>
-            <h2>IntelliTriage</h2>
-            <p>Clinical Triage Assistant</p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="symptom-back-button"
-          onClick={() => navigate("/dashboard")}
-        >
-          <ArrowLeft size={18} />
-          Dashboard
-        </button>
-      </header>
-
-      <main className="symptom-container">
-
-        <div className="symptom-heading">
-          <div>
-            <span className="symptom-eyebrow">
-              PATIENT CARE / ASSESSMENT
-            </span>
-
-            <h1>Patient Symptom Assessment</h1>
-
-            <p>
-              Record individual symptoms associated with a
-              patient's visit.
-            </p>
-          </div>
-
-          <div className="symptom-heading-icon">
-            <Stethoscope size={35} />
-          </div>
-        </div>
-
-        <div className="symptom-notice">
-          <AlertCircle size={20} />
-
-          <p>
-            This form records symptom information. It does not
-            independently diagnose patients, calculate emergency
-            severity, or replace clinical judgement.
-          </p>
-        </div>
-
-        {reviewData && (
-          <div
-            role="status"
-            className="symptom-notice symptom-success-notice"
-          >
-            <ClipboardList size={20} />
-
-            <p>
-              <strong>Symptom details ready for review.</strong>
-              <br />
-              This is a frontend preview only. No information
-              has been saved to the database.
-            </p>
-          </div>
-        )}
-
-        <form
-          className="symptom-form"
-          onSubmit={handleSubmit}
-          noValidate
-        >
-
-          {/* PATIENT AND VISIT INFORMATION */}
-
-          <section className="symptom-section">
-
-            <div className="symptom-section-heading">
-              <div className="symptom-section-icon">
-                <UserRound size={21} />
-              </div>
-
-              <div>
-                <h2>Patient and Visit Information</h2>
-                <p>
-                  Identify the patient and associated visit.
-                </p>
-              </div>
-            </div>
-
-            <div className="symptom-field">
-              <label htmlFor="patient_code">
-                Patient Code *
-              </label>
-
-              <input
-                id="patient_code"
-                type="text"
-                name="patient_code"
-                value={formData.patient_code}
-                onChange={handleChange}
-                placeholder="Enter registered Patient Code"
-                autoComplete="off"
-                required
-                {...getFieldProps("patient_code")}
-              />
-
-              {errors.patient_code && (
-                <small
-                  id="patient_code-error"
-                  className="symptom-field-error"
-                >
-                  {errors.patient_code}
-                </small>
-              )}
-            </div>
-
-            <div className="symptom-grid">
-
-              <div className="symptom-field">
-                <label htmlFor="patient_name">
-                  Patient Name
-                </label>
-
-                <input
-                  id="patient_name"
-                  type="text"
-                  name="patient_name"
-                  value={formData.patient_name}
-                  onChange={handleChange}
-                  placeholder="Enter patient name"
-                />
-              </div>
-
-              <div className="symptom-field">
-                <label htmlFor="visit_id">
-                  Visit ID *
-                </label>
-
-                <input
-                  id="visit_id"
-                  type="text"
-                  name="visit_id"
-                  value={formData.visit_id}
-                  onChange={handleChange}
-                  placeholder="Enter Visit UUID"
-                  autoComplete="off"
-                  required
-                  {...getFieldProps("visit_id")}
-                />
-
-                {errors.visit_id && (
-                  <small
-                    id="visit_id-error"
-                    className="symptom-field-error"
-                  >
-                    {errors.visit_id}
-                  </small>
-                )}
-              </div>
-
-            </div>
-
-            <div className="symptom-notice">
-              <Search size={19} />
-
-              <p>
-                Patient UUID and Visit UUID are separate identifiers.
-                The visit UUID is required to associate the symptom
-                record with the correct visit.
-              </p>
-            </div>
-
-          </section>
-
-          {/* SYMPTOM DETAILS */}
-
-          <section className="symptom-section">
-
-            <div className="symptom-section-heading">
-              <div className="symptom-section-icon">
-                <Activity size={21} />
-              </div>
-
-              <div>
-                <h2>Symptom Details</h2>
-                <p>
-                  Record the patient's reported symptom.
-                </p>
-              </div>
-            </div>
-
-            <div className="symptom-field">
-              <label htmlFor="symptom_name">
-                Symptom Name *
-              </label>
-
-              <input
-                id="symptom_name"
-                type="text"
-                name="symptom_name"
-                value={formData.symptom_name}
-                onChange={handleChange}
-                placeholder="Enter the reported symptom name"
-                required
-                {...getFieldProps("symptom_name")}
-              />
-
-              {errors.symptom_name && (
-                <small
-                  id="symptom_name-error"
-                  className="symptom-field-error"
-                >
-                  {errors.symptom_name}
-                </small>
-              )}
-            </div>
-
-            <div className="symptom-field">
-              <label htmlFor="description">
-                Symptom Description *
-              </label>
-
-              <textarea
-                id="description"
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                placeholder="Describe the symptoms reported by the patient..."
-                rows="4"
-                required
-                {...getFieldProps("description")}
-              />
-
-              {errors.description && (
-                <small
-                  id="description-error"
-                  className="symptom-field-error"
-                >
-                  {errors.description}
-                </small>
-              )}
-            </div>
-
-          </section>
-
-          {/* ADDITIONAL SYMPTOM INFORMATION */}
-
-          <section className="symptom-section">
-
-            <div className="symptom-section-heading">
-              <div className="symptom-section-icon">
-                <CalendarDays size={21} />
-              </div>
-
-              <div>
-                <h2>Additional Symptom Information</h2>
-                <p>
-                  Record additional reported symptom details.
-                </p>
-              </div>
-            </div>
-
-            <div className="symptom-grid">
-
-              <div className="symptom-field">
-                <label htmlFor="duration">
-                  Symptom Duration
-                </label>
-
-                <input
-                  id="duration"
-                  type="text"
-                  name="duration"
-                  value={formData.duration}
-                  onChange={handleChange}
-                  placeholder="Enter reported duration"
-                />
-              </div>
-
-              <div className="symptom-field">
-                <label htmlFor="onset_date">
-                  Symptom Onset Date
-                </label>
-
-                <input
-                  id="onset_date"
-                  type="date"
-                  name="onset_date"
-                  value={formData.onset_date}
-                  onChange={handleChange}
-                  aria-invalid={Boolean(errors.onset_date)}
-                />
-
-                {errors.onset_date && (
-                  <small className="symptom-field-error">
-                    {errors.onset_date}
-                  </small>
-                )}
-              </div>
-
-            </div>
-
-            <div className="symptom-field">
-              <label htmlFor="severity">
-                Recorded Symptom Severity
-              </label>
-
-              <input
-                id="severity"
-                type="text"
-                name="severity"
-                value={formData.severity}
-                onChange={handleChange}
-                placeholder="Enter recorded severity"
-              />
-
-              <small>
-                Record the value according to the approved clinical
-                assessment protocol. This field does not calculate severity.
-              </small>
-            </div>
-
-          </section>
-
-          {/* FORM ACTIONS */}
-
-          <div className="symptom-form-footer">
-
-            <p>
-              * Required fields. Frontend review only.
-            </p>
-
-            <div className="symptom-footer-actions">
-
-              <button
-                type="button"
-                className="symptom-reset"
-                onClick={handleReset}
-              >
-                Clear Form
-              </button>
-
-              <button
-                type="submit"
-                className="symptom-submit"
-              >
-                <ClipboardList size={19} />
-                Review Symptom
-              </button>
-
-            </div>
-
-          </div>
-
-        </form>
-
-        {/* REVIEW PREVIEW */}
-
-        {reviewData && (
-          <section className="symptom-section symptom-review-section">
-
-            <div className="symptom-section-heading">
-              <div className="symptom-section-icon">
-                <FileText size={21} />
-              </div>
-
-              <div>
-                <h2>Symptom Review</h2>
-                <p>
-                  Check the entered information.
-                </p>
-              </div>
-            </div>
-
-            <div className="symptom-review-grid">
-
-              <div>
-                <span>Patient Code</span>
-                <strong>{reviewData.patient_code}</strong>
-              </div>
-
-              <div>
-                <span>Patient Name</span>
-                <strong>
-                  {reviewData.patient_name || "Not provided"}
-                </strong>
-              </div>
-
-              <div>
-                <span>Patient UUID</span>
-                <strong>{reviewData.patient_id || "Not provided"}</strong>
-              </div>
-
-              <div>
-                <span>Visit UUID</span>
-                <strong>{reviewData.visit_id}</strong>
-              </div>
-
-              <div>
-                <span>Symptom Name</span>
-                <strong>{reviewData.symptom_name}</strong>
-              </div>
-
-              <div>
-                <span>Symptom Description</span>
-                <strong>{reviewData.description}</strong>
-              </div>
-
-              <div>
-                <span>Duration</span>
-                <strong>{reviewData.duration || "Not provided"}</strong>
-              </div>
-
-              <div>
-                <span>Onset Date</span>
-                <strong>{reviewData.onset_date || "Not provided"}</strong>
-              </div>
-
-              <div>
-                <span>Recorded Severity</span>
-                <strong>{reviewData.severity || "Not provided"}</strong>
-              </div>
-
-            </div>
-
-            <p className="symptom-review-warning">
-              Frontend preview only. No symptom record has been
-              saved. No clinical interpretation or triage result
-              has been generated.
-            </p>
-
-          </section>
-        )}
-
-      </main>
-    </div>
-  );
+          <div className="symptom-field"><label htmlFor="severity">Recorded severity</label><input id="severity" name="severity" value={form.severity} onChange={update} placeholder="Record source/protocol value"/><small>Do not use this free-text field as an automated triage category.</small></div>
+        </section>
+        <div className="symptom-form-footer"><p>* Required information. Saved to the selected visit.</p><div className="symptom-footer-actions"><button type="button" className="symptom-reset" disabled={busy} onClick={() => { setForm({ symptom_name: "", description: "", duration: "", severity: "", onset_date: "" }); setSaved(null); setError(""); }}><RotateCcw size={16}/>Clear</button><button type="submit" className="symptom-submit" disabled={busy || !visitId}><Save size={17}/>{busy ? "Saving..." : "Save Symptom"}</button></div></div>
+      </form>
+      {saved && <div className="symptom-review-warning">Continue to Vital Signs or Clinical Review using the same patient and visit context.</div>}
+      <div className="symptom-footer-actions"><button className="symptom-reset" type="button" onClick={() => navigate("/vital-signs", { state: { patient, visit_id: visitId } })} disabled={!visitId}>Continue to Vital Signs</button><button className="symptom-submit" type="button" onClick={() => navigate("/nurse/clinical-review", { state: { patient, visit_id: visitId } })} disabled={!visitId}>Clinical Review</button></div>
+    </main>
+  </div>;
 }
-
-export default SymptomAssessment;

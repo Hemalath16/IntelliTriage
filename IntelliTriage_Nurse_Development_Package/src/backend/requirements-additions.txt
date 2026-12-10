@@ -1,0 +1,2 @@
+# Required on Windows systems where the IANA timezone database is not available.
+tzdata>=2024.1

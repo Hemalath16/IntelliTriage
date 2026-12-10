@@ -11,15 +11,21 @@ from routes.auth import auth_bp
 from routes.triage import triage_bp
 from routes.what_if import what_if_bp
 from routes.nlp import nlp_bp
-from routes.admin import admin_bp
 
+from routes.admin import admin_bp
+from routes.nurse_dashboard import nurse_dashboard_bp
+
+
+from routes.doctor_availability import doctor_availability_bp
+
+from routes.doctor_routing import doctor_routing_bp
 
 app = Flask(__name__)
 
 
-# --------------------------------------------------
-# FRONTEND CORS CONFIGURATION
-# --------------------------------------------------
+# ------------------------------------------
+# CORS
+# ------------------------------------------
 
 CORS(
     app,
@@ -46,9 +52,9 @@ CORS(
 )
 
 
-# --------------------------------------------------
-# REGISTER BLUEPRINTS
-# --------------------------------------------------
+# ------------------------------------------
+# EXISTING BLUEPRINTS
+# ------------------------------------------
 
 app.register_blueprint(health_bp)
 app.register_blueprint(patients_bp)
@@ -59,14 +65,27 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(triage_bp)
 app.register_blueprint(what_if_bp)
 app.register_blueprint(nlp_bp)
+app.register_blueprint(doctor_routing_bp)
+app.register_blueprint(doctor_availability_bp)
 
-# Administrator APIs
+
+# ------------------------------------------
+# ADMIN DASHBOARD
+# ------------------------------------------
+
 app.register_blueprint(admin_bp)
 
 
-# --------------------------------------------------
+# ------------------------------------------
+# NURSE DASHBOARD
+# ------------------------------------------
+
+app.register_blueprint(nurse_dashboard_bp)
+
+
+# ------------------------------------------
 # BACKEND HOME
-# --------------------------------------------------
+# ------------------------------------------
 
 @app.route("/", methods=["GET"])
 def home():

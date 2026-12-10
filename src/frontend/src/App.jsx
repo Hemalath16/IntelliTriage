@@ -18,6 +18,9 @@ import DoctorReview from "./pages/DoctorReview";
 import AdminActivity from "./pages/AdminActivity";
 import AdminRoute from "./pages/AdminRoute";
 
+import NurseClinicalReview from "./pages/NurseClinicalReview";
+import DoctorAvailability from "./pages/DoctorAvailability";
+import AdminDoctorAvailability from "./pages/AdminDoctorAvailability";
 export default function App() {
   return (
     <BrowserRouter>
@@ -41,7 +44,10 @@ export default function App() {
         <Route path="/assessment-history" element={<AssessmentHistory />} />
         <Route path="/ai-triage-results" element={<AITriageResults />} />
         <Route path="/doctor-review/:assessmentId" element={<DoctorReview />} />
-      </Routes>
+              <Route path="/nurse/clinical-review" element={<NurseClinicalReview />} />
+        <Route path="/doctor/availability" element={<DoctorAvailability />} />
+        <Route path="/admin/doctor-availability" element={<AdminRoute><AdminDoctorAvailability /></AdminRoute>} />
+</Routes>
     </BrowserRouter>
   );
 }

@@ -1,0 +1,27 @@
+INTELLITRIAGE NURSE WORKFLOW DEVELOPMENT PACKAGE
+
+Implemented in this code package:
+- Live Nurse Dashboard data endpoint and UI
+- Symptom form persistence to existing patient_symptoms endpoint
+- Vital signs and AVPU persistence to existing vital_signs endpoint
+- Medical history persistence to existing medical_history endpoint
+- Assessment-scoped structured observation capture using existing observation API
+- Draft/shadow triage evaluation using existing evaluate-from-records endpoint
+- Doctor schedules and current availability status
+- Nurse-facing approved doctor directory and speciality recommendations
+- Nurse-created assignment requests and doctor accept/decline workflow
+- Administrator availability override for verified late arrival / break status
+- SQL migration, installer, backups, tests and run scripts
+
+Not enabled and deliberately not fabricated:
+- Automatic final RED/YELLOW/GREEN or Emergency/Urgent/Routine classification
+- Disease prediction model or disease probability scores
+- Unapproved presentation-to-speciality rules
+- AI inference of doctor physical attendance or lunch break
+
+Requirements for later production enablement:
+- Clinical protocol validation and written supervisor approval
+- Approved presentation-to-speciality mapping records with source references
+- A validated disease model and approved dataset if disease prediction is pursued
+- Real attendance/roster integration for late-arrival status
+- Atomic transactional assignment confirmation and load/queue policy

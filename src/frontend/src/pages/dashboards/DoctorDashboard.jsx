@@ -1,225 +1,30 @@
-
-import {
-  Users,
-  Stethoscope,
-  ClipboardList,
-  BrainCircuit,
-  Activity,
-  ShieldCheck,
-  ArrowRight,
-  ClipboardCheck
-} from "lucide-react";
-
 import { useNavigate } from "react-router-dom";
+import { Activity, ArrowRight, BrainCircuit, CalendarClock, ClipboardCheck, ClipboardList, ShieldCheck, Stethoscope, Users } from "lucide-react";
 import DashboardLayout from "./DashboardLayout";
 
-function DoctorDashboard({
-  staffName = "Doctor"
-}) {
+export default function DoctorDashboard({ staffName = "Doctor" }) {
   const navigate = useNavigate();
-
   const menuItems = [
-    {
-      name: "Overview",
-      icon: Activity
-    },
-    {
-      name: "Patients",
-      icon: Users,
-      path: "/registered-patients"
-    },
-    {
-      name: "Symptom Assessment",
-      icon: Stethoscope,
-      path: "/symptom-assessment"
-    },
-    {
-      name: "Assessment History",
-      icon: ClipboardList,
-      path: "/assessment-history"
-    },
-    {
-      name: "AI Triage Results",
-      icon: BrainCircuit,
-      path: "/ai-triage-results"
-    },
-    {
-      name: "Doctor Clinical Review",
-      icon: ClipboardCheck,
-      path: "/assessment-history"
-    }
+    { name: "Overview", icon: Activity },
+    { name: "Patients", icon: Users, path: "/registered-patients" },
+    { name: "Symptom Assessment", icon: Stethoscope, path: "/symptom-assessment" },
+    { name: "Assessment History", icon: ClipboardList, path: "/assessment-history" },
+    { name: "AI Triage Results", icon: BrainCircuit, path: "/ai-triage-results" },
+    { name: "Doctor Clinical Review", icon: ClipboardCheck, path: "/assessment-history" },
+    { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
   ];
-
-  const doctorCards = [
-    {
-      title: "Patient Records",
-      description: "Access registered patient information.",
-      icon: Users,
-      path: "/registered-patients"
-    },
-    {
-      title: "Symptom Assessment",
-      description: "Review patient symptoms and clinical information.",
-      icon: Stethoscope,
-      path: "/symptom-assessment"
-    },
-    {
-      title: "Assessment History",
-      description: "View previously recorded assessments.",
-      icon: ClipboardList,
-      path: "/assessment-history"
-    },
-    {
-      title: "AI Triage Results",
-      description: "Review available AI-generated triage results.",
-      icon: BrainCircuit,
-      path: "/ai-triage-results"
-    },
-    {
-      title: "Doctor Clinical Review",
-      description:
-        "Review AI assessments and submit clinical agreement or correction feedback.",
-      icon: ClipboardCheck,
-      path: "/assessment-history"
-    }
+  const cards = [
+    [Users, "Patient Records", "Access registered patient information.", "/registered-patients"],
+    [Stethoscope, "Symptom Assessment", "Review symptoms and saved visit information.", "/symptom-assessment"],
+    [ClipboardList, "Assessment History", "View recorded patient assessments.", "/assessment-history"],
+    [BrainCircuit, "AI Triage Results", "Review available draft triage evaluation records.", "/ai-triage-results"],
+    [ClipboardCheck, "Doctor Clinical Review", "Review and record clinical feedback.", "/assessment-history"],
+    [CalendarClock, "My Availability & Schedule", "Update availability, breaks and weekly duty hours.", "/doctor/availability"],
   ];
-
-  return (
-    <DashboardLayout
-      role="Doctor"
-      staffName={staffName}
-      menuItems={menuItems}
-    >
-      {/* WELCOME SECTION */}
-      <div className="dashboard-welcome">
-        <div>
-          <h1>Welcome back, Dr. {staffName}!</h1>
-
-          <p>
-            Review patient information, examine available
-            assessments and access your clinical workspace.
-          </p>
-        </div>
-      </div>
-
-      {/* DOCTOR DASHBOARD CARDS */}
-      <div className="dashboard-stats">
-        {doctorCards.map((card) => {
-          const Icon = card.icon;
-
-          return (
-            <button
-              type="button"
-              className="stat-card clickable-card"
-              key={card.title}
-              onClick={() => navigate(card.path)}
-              style={{
-                fontFamily: "inherit",
-                textAlign: "left",
-                width: "100%",
-                cursor: "pointer"
-              }}
-            >
-              <div className="stat-icon">
-                <Icon />
-              </div>
-
-              <h3>{card.title}</h3>
-
-              <p>{card.description}</p>
-
-              <span className="card-link">
-                Open Section <ArrowRight size={15} />
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* CLINICAL WORKSPACE */}
-      <div className="dashboard-information">
-        <h2>
-          <ShieldCheck
-            size={21}
-            style={{
-              verticalAlign: "middle",
-              marginRight: "8px"
-            }}
-          />
-          Clinical Workspace
-        </h2>
-
-        <p>
-          Access patient records, review assessment
-          information and examine available AI triage
-          results. All clinical decisions must be made
-          by qualified healthcare professionals.
-          IntelliTriage supports clinical decision-making
-          and does not replace professional judgement.
-        </p>
-      </div>
-
-      {/* DOCTOR REVIEW INFORMATION */}
-      <div className="dashboard-information">
-        <h2>
-          <ClipboardCheck
-            size={21}
-            style={{
-              verticalAlign: "middle",
-              marginRight: "8px"
-            }}
-          />
-          Doctor Clinical Review
-        </h2>
-
-        <p>
-          Doctors can review available AI triage assessments,
-          agree with the assessment or disagree by providing
-          a corrected urgency level and clinical reason.
-          Submitted feedback is recorded through the
-          authenticated doctor feedback workflow.
-        </p>
-
-        <button
-          type="button"
-          className="card-link"
-          onClick={() => navigate("/assessment-history")}
-          style={{
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            fontFamily: "inherit",
-            marginTop: "12px"
-          }}
-        >
-          Open Assessment History
-          <ArrowRight size={15} />
-        </button>
-      </div>
-
-      {/* CLINICAL APPROVAL */}
-      <div className="dashboard-information">
-        <h2>
-          <Activity
-            size={21}
-            style={{
-              verticalAlign: "middle",
-              marginRight: "8px"
-            }}
-          />
-          Clinical Approval
-        </h2>
-
-        <p>
-          Clinical approval functionality will be
-          available when its dedicated workflow is
-          implemented and reviewed. AI triage results
-          should not be treated as automatic clinical
-          approval.
-        </p>
-      </div>
-    </DashboardLayout>
-  );
+  return <DashboardLayout role="Doctor" staffName={staffName} menuItems={menuItems}>
+    <div className="dashboard-welcome"><div><h1>Welcome back, Dr. {staffName}!</h1><p>Review patient records, assess clinical information and manage your availability.</p></div></div>
+    <div className="dashboard-stats">{cards.map(([Icon, title, description, path]) => <button type="button" className="stat-card clickable-card" key={title} onClick={() => navigate(path)} style={{ fontFamily: "inherit", textAlign: "left", width: "100%", cursor: "pointer" }}><div className="stat-icon"><Icon/></div><h3>{title}</h3><p>{description}</p><span className="card-link">Open Section <ArrowRight size={15}/></span></button>)}</div>
+    <div className="dashboard-information"><h2><ShieldCheck size={21} style={{ verticalAlign: "middle", marginRight: 8 }}/>Clinical Review</h2><p>Clinical evaluator outputs remain in draft/shadow mode until the governing clinical protocol, validation evidence and supervisor approval are complete. Final urgency and disease prediction are not automatically enabled.</p></div>
+    <div className="dashboard-information"><h2><CalendarClock size={21} style={{ verticalAlign: "middle", marginRight: 8 }}/>Doctor Availability</h2><p>Update your current status and weekly duty schedule so the nurse-facing directory can distinguish available, busy, on-break, late, unavailable and on-call doctors.</p><button type="button" className="card-link" onClick={() => navigate("/doctor/availability")} style={{ border: 0, background: "transparent", cursor: "pointer", marginTop: 10 }}>Manage availability <ArrowRight size={15}/></button></div>
+  </DashboardLayout>;
 }
-
-export default DoctorDashboard;

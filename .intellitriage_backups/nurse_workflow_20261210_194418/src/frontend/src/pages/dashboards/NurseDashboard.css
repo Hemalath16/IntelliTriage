@@ -1,0 +1,914 @@
+
+/* ==========================================
+   INTELLITRIAGE - NURSE DASHBOARD
+   Navy and teal design system
+========================================== */
+
+.nurse-home {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  color: #183247;
+}
+
+/* ==========================================
+   WELCOME HEADER
+========================================== */
+
+.nurse-home-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 22px;
+  padding: 30px;
+  border-radius: 18px;
+  color: #ffffff;
+  background: linear-gradient(
+    115deg,
+    #022d48,
+    #07566a,
+    #047d78
+  );
+  box-shadow: 0 12px 30px rgba(2,45,72,0.16);
+}
+
+.nurse-home-eyebrow {
+  display: block;
+  margin-bottom: 10px;
+  color: #a8eee0;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.7px;
+}
+
+.nurse-home-hero h1 {
+  margin: 0 0 10px;
+  color: #ffffff;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 850;
+  letter-spacing: -0.5px;
+}
+
+.nurse-home-hero p {
+  max-width: 650px;
+  margin: 0;
+  color: #d6efec;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.nurse-refresh-button {
+  min-height: 44px;
+  padding: 10px 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.35);
+  border-radius: 10px;
+  color: #ffffff;
+  background: rgba(255,255,255,0.12);
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.nurse-refresh-button:hover:not(:disabled) {
+  color: #047d78;
+  background: #ffffff;
+}
+
+.nurse-refresh-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   REFRESH ANIMATION
+========================================== */
+
+.nurse-spin {
+  animation: nurseRotate 1s linear infinite;
+}
+
+@keyframes nurseRotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ==========================================
+   ERROR MESSAGE
+========================================== */
+
+.nurse-dashboard-error {
+  padding: 15px 17px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #f1caca;
+  border-radius: 11px;
+  color: #a43f43;
+  background: #fff1f1;
+}
+
+.nurse-dashboard-error > div {
+  flex: 1;
+}
+
+.nurse-dashboard-error strong {
+  display: block;
+  font-size: 13px;
+}
+
+.nurse-dashboard-error p {
+  margin: 4px 0 0;
+  font-size: 11px;
+}
+
+.nurse-dashboard-error button {
+  padding: 8px 12px;
+  border: 1px solid #e5baba;
+  border-radius: 8px;
+  color: #a43f43;
+  background: #ffffff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* ==========================================
+   STATISTICS
+========================================== */
+
+.nurse-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.nurse-metric-card {
+  min-height: 115px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #e4edf0;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 5px 18px rgba(2,45,72,0.045);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nurse-metric-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 11px 25px rgba(2,45,72,0.09);
+}
+
+.nurse-metric-icon {
+  width: 47px;
+  height: 47px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 13px;
+  color: #047d78;
+  background: #e0f5ef;
+}
+
+.nurse-metric-card > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nurse-metric-card > div > span {
+  color: #768b97;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.nurse-metric-card strong {
+  color: #022d48;
+  font-size: 27px;
+  font-weight: 850;
+}
+
+.nurse-metric-card small {
+  color: #96a5ae;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+.nurse-metric-card.blue .nurse-metric-icon {
+  color: #397ed0;
+  background: #e8f0ff;
+}
+
+.nurse-metric-card.orange .nurse-metric-icon {
+  color: #d77c40;
+  background: #fff0e5;
+}
+
+.nurse-metric-card.purple .nurse-metric-icon {
+  color: #8752d6;
+  background: #f0e8ff;
+}
+
+/* ==========================================
+   SECTION HEADINGS
+========================================== */
+
+.nurse-section {
+  width: 100%;
+  padding: 23px;
+  border: 1px solid #e4edf0;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 5px 19px rgba(2,45,72,0.04);
+}
+
+.nurse-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 19px;
+}
+
+.nurse-section-heading > div > span {
+  display: block;
+  margin-bottom: 6px;
+  color: #07877e;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 1.5px;
+}
+
+.nurse-section-heading h2 {
+  margin: 0 0 6px;
+  color: #022d48;
+  font-size: 20px;
+  font-weight: 850;
+}
+
+.nurse-section-heading p {
+  margin: 0;
+  color: #8799a3;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* ==========================================
+   QUICK ACTIONS
+========================================== */
+
+.nurse-quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.nurse-action-card {
+  min-width: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid #e6edef;
+  border-radius: 13px;
+  color: #25475b;
+  background: #ffffff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.nurse-action-card:hover {
+  border-color: #a8d7ce;
+  background: #f6fbf9;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(2,45,72,0.06);
+}
+
+.nurse-action-icon {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #047d78;
+  background: #e3f5f0;
+}
+
+.nurse-action-card > strong {
+  color: #183e54;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.nurse-action-card p {
+  flex: 1;
+  min-height: 38px;
+  margin: 7px 0 13px;
+  color: #8496a1;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.nurse-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #07877e;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* ==========================================
+   CLINICAL SUPPORT CARDS
+========================================== */
+
+.nurse-clinical-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+
+.nurse-clinical-card {
+  min-width: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e4ecef;
+  border-radius: 13px;
+  background: #fbfdfe;
+}
+
+.nurse-clinical-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+
+.nurse-clinical-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #047d78;
+  background: #e0f5ef;
+}
+
+.nurse-clinical-card.disease .nurse-clinical-icon {
+  color: #a26b32;
+  background: #fff2e3;
+}
+
+.nurse-clinical-card.doctor .nurse-clinical-icon {
+  color: #4776c4;
+  background: #eaf0ff;
+}
+
+.nurse-status-pill {
+  padding: 6px 9px;
+  border-radius: 20px;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.nurse-status-pill.pending {
+  color: #a66c2d;
+  background: #fff1df;
+}
+
+.nurse-status-pill.unavailable {
+  color: #a34848;
+  background: #ffeded;
+}
+
+.nurse-status-pill.available {
+  color: #14775d;
+  background: #e7f8ef;
+}
+
+.nurse-clinical-card h3 {
+  margin: 0 0 8px;
+  color: #163d53;
+  font-size: 15px;
+  font-weight: 850;
+}
+
+.nurse-clinical-card > p {
+  flex: 1;
+  margin: 0 0 15px;
+  color: #738a97;
+  font-size: 11px;
+  line-height: 1.75;
+}
+
+.nurse-clinical-detail {
+  min-height: 65px;
+  padding: 11px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid #e4ecef;
+  border-radius: 9px;
+  background: #ffffff;
+}
+
+.nurse-clinical-detail svg {
+  flex-shrink: 0;
+  color: #07877e;
+}
+
+.nurse-clinical-detail span {
+  color: #718894;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.nurse-clinical-card button {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 13px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid #cce8e0;
+  border-radius: 9px;
+  color: #047d78;
+  background: #f0faf7;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.nurse-clinical-card button:hover {
+  color: #ffffff;
+  border-color: #047d78;
+  background: #047d78;
+}
+
+/* ==========================================
+   RECENT VISITS
+========================================== */
+
+.nurse-view-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid #d6eae4;
+  border-radius: 8px;
+  color: #047d78;
+  background: #f2faf7;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.nurse-recent-visits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nurse-visit-row {
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  border: 1px solid #e7eef0;
+  border-radius: 12px;
+  background: #fbfdfe;
+}
+
+.nurse-visit-avatar {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #047d78;
+  background: #e1f4ee;
+}
+
+.nurse-visit-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nurse-visit-info strong {
+  color: #24475b;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.nurse-visit-info span {
+  color: #07877e;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.nurse-visit-info p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: #80939e;
+  font-size: 11px;
+}
+
+.nurse-visit-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.nurse-visit-meta > span {
+  color: #8799a3;
+  font-size: 10px;
+}
+
+.nurse-visit-meta button {
+  min-height: 34px;
+  padding: 7px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #cce8e0;
+  border-radius: 8px;
+  color: #047d78;
+  background: #f0faf7;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nurse-visit-meta button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   DOCTOR DIRECTORY
+========================================== */
+
+.nurse-doctor-count {
+  padding: 7px 11px;
+  border-radius: 20px;
+  color: #087d75;
+  background: #e5f6f0;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.nurse-doctor-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) 230px;
+  gap: 11px;
+  margin-bottom: 17px;
+}
+
+.nurse-doctor-search {
+  min-height: 43px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #dce8ec;
+  border-radius: 9px;
+  color: #8298a2;
+  background: #fbfdfe;
+}
+
+.nurse-doctor-search:focus-within {
+  border-color: #07877e;
+  box-shadow: 0 0 0 3px rgba(4,125,120,0.08);
+}
+
+.nurse-doctor-search input {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  color: #294e61;
+  background: transparent;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.nurse-doctor-search button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 7px;
+  color: #718793;
+  background: transparent;
+  cursor: pointer;
+}
+
+.nurse-doctor-filters select {
+  min-height: 43px;
+  padding: 0 12px;
+  border: 1px solid #dce8ec;
+  border-radius: 9px;
+  color: #526f7e;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.nurse-doctor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.nurse-doctor-card {
+  min-width: 0;
+  padding: 17px;
+  border: 1px solid #e4ecef;
+  border-radius: 13px;
+  background: #fbfdfe;
+  transition: 0.2s ease;
+}
+
+.nurse-doctor-card:hover {
+  border-color: #b6dbd2;
+  box-shadow: 0 7px 18px rgba(2,45,72,0.06);
+  transform: translateY(-2px);
+}
+
+.nurse-doctor-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 13px;
+}
+
+.nurse-doctor-avatar {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #047d78;
+  background: #e0f4ee;
+  font-size: 17px;
+  font-weight: 850;
+}
+
+.nurse-doctor-approved {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #16805b;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.nurse-doctor-card h3 {
+  margin: 0 0 5px;
+  overflow-wrap: anywhere;
+  color: #183e54;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.nurse-doctor-specialty {
+  min-height: 31px;
+  margin: 0 0 14px;
+  color: #07877e;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.nurse-doctor-detail {
+  padding: 9px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid #e9eff1;
+}
+
+.nurse-doctor-detail span {
+  color: #899ba5;
+  font-size: 9px;
+}
+
+.nurse-doctor-detail strong {
+  overflow-wrap: anywhere;
+  color: #486576;
+  font-size: 10px;
+}
+
+/* ==========================================
+   EMPTY STATES
+========================================== */
+
+.nurse-dashboard-empty {
+  min-height: 130px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  border: 1px dashed #d7e6e9;
+  border-radius: 11px;
+  color: #8298a1;
+  text-align: center;
+  font-size: 11px;
+}
+
+.nurse-dashboard-empty svg {
+  color: #07877e;
+}
+
+.nurse-dashboard-empty strong {
+  color: #315365;
+  font-size: 13px;
+}
+
+.nurse-dashboard-empty span {
+  line-height: 1.6;
+}
+
+.nurse-dashboard-empty button {
+  min-height: 35px;
+  margin-top: 5px;
+  padding: 7px 12px;
+  border: 1px solid #cce8e0;
+  border-radius: 8px;
+  color: #047d78;
+  background: #f0faf7;
+  font-size: 10px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+/* ==========================================
+   PATIENT SAFETY NOTE
+========================================== */
+
+.nurse-safety-note {
+  padding: 17px 19px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid #c9e7e3;
+  border-radius: 12px;
+  color: #17645f;
+  background: #edf8f6;
+}
+
+.nurse-safety-note > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.nurse-safety-note strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #17645f;
+  font-size: 12px;
+}
+
+.nurse-safety-note p {
+  margin: 0;
+  color: #477b76;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* ==========================================
+   RESPONSIVE DESIGN
+========================================== */
+
+@media (max-width: 1150px) {
+  .nurse-metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nurse-clinical-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .nurse-doctor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .nurse-home {
+    gap: 17px;
+  }
+
+  .nurse-home-hero {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 23px;
+  }
+
+  .nurse-refresh-button {
+    width: 100%;
+  }
+
+  .nurse-section {
+    padding: 17px;
+  }
+
+  .nurse-quick-actions,
+  .nurse-clinical-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nurse-doctor-filters {
+    grid-template-columns: 1fr;
+  }
+
+  .nurse-visit-row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .nurse-visit-info {
+    flex-basis: calc(100% - 60px);
+  }
+
+  .nurse-visit-meta {
+    width: 100%;
+    padding-left: 56px;
+    align-items: flex-start;
+  }
+
+  .nurse-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 500px) {
+  .nurse-metrics-grid,
+  .nurse-doctor-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nurse-metric-card {
+    min-height: 95px;
+  }
+
+  .nurse-doctor-grid {
+    gap: 10px;
+  }
+
+  .nurse-dashboard-error {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .nurse-dashboard-error button {
+    margin-left: 30px;
+  }
+}
+
+/* ==========================================
+   ACCESSIBILITY
+========================================== */
+
+.nurse-home button:focus-visible,
+.nurse-home select:focus-visible {
+  outline: 2px solid #07877e;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nurse-home *,
+  .nurse-home *::before,
+  .nurse-home *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

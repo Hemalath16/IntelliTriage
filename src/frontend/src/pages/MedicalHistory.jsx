@@ -1,433 +1,72 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-
-import {
-  ArrowLeft,
-  ClipboardList,
-  RotateCcw,
-  ClipboardCheck,
-} from "lucide-react";
-
+import { ArrowLeft, CheckCircle2, ClipboardList, FileText, Save, ShieldAlert } from "lucide-react";
+import { apiRequest } from "../services/api";
 import "./MedicalHistory.css";
 
-const initialForm = {
-  condition_name: "",
-  description: "",
-  diagnosed_date: "",
-  status: "",
-};
-
-const requiredFields = ["condition_name"];
-
-const fieldLabels = {
-  condition_name: "Condition Name",
-};
-
-function MedicalHistory() {
+export default function MedicalHistory() {
   const navigate = useNavigate();
   const location = useLocation();
+  const patient = location.state?.patient || null;
+  const token = sessionStorage.getItem("intellitriage_access_token");
+  const [form, setForm] = useState({ condition_name: "", description: "", diagnosed_date: "", status: "" });
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
-  // Receive the selected patient from the previous page.
-  const selectedPatient = location.state?.patient || null;
+  useEffect(() => {
+    let active = true;
+    if (!patient?.id || !token) return () => { active = false; };
+    setLoading(true);
+    apiRequest(`/api/clinical/patients/${patient.id}/medical-history`, { accessToken: token })
+      .then(result => { if (active) setHistory(result.medical_history || []); })
+      .catch(err => { if (active) setError(err.message || "Unable to load medical history."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [patient?.id, token]);
 
-  // Backend patient UUID is stored internally.
-  const patientId = selectedPatient?.id || "";
+  const update = (event) => { const { name, value } = event.target; setForm(old => ({ ...old, [name]: value })); setError(""); setMessage(""); };
 
-  // Patient Code is used for display.
-  const patientCode = selectedPatient?.patient_code || "";
-
-  const patientName = selectedPatient
-    ? `${selectedPatient.first_name || ""} ${
-        selectedPatient.last_name || ""
-      }`.trim()
-    : "";
-
-  const [formData, setFormData] = useState(initialForm);
-  const [reviewData, setReviewData] = useState(null);
-  const [errors, setErrors] = useState({});
-
-  const validateForm = () => {
-    const newErrors = {};
-
-    if (!patientId) {
-      newErrors.patient_id =
-        "Please select a registered patient before recording medical history.";
-    }
-
-    if (!patientCode) {
-      newErrors.patient_code =
-        "Patient Code is unavailable for the selected patient.";
-    }
-
-    requiredFields.forEach((field) => {
-      if (!formData[field].trim()) {
-        newErrors[field] = `${fieldLabels[field]} is required.`;
-      }
-    });
-
-    if (formData.diagnosed_date) {
-      const selectedDate = new Date(
-        `${formData.diagnosed_date}T00:00:00`
-      );
-
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      if (Number.isNaN(selectedDate.getTime())) {
-        newErrors.diagnosed_date =
-          "Enter a valid diagnosis date.";
-      } else if (selectedDate > today) {
-        newErrors.diagnosed_date =
-          "Diagnosis date cannot be in the future.";
-      }
-    }
-
-    setErrors(newErrors);
-
-    return Object.keys(newErrors).length === 0;
-  };
-
-  const handleChange = (event) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
-    setErrors((previous) => ({
-      ...previous,
-      [name]: "",
-    }));
-
-    setReviewData(null);
-  };
-
-  const handleSubmit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-
-    if (!validateForm()) {
-      setReviewData(null);
-      return;
-    }
-
-    const cleanedData = Object.fromEntries(
-      Object.entries(formData).map(([key, value]) => [
-        key,
-        value.trim(),
-      ])
-    );
-
-    // Keep UUID and Patient Code together in the review.
-    setReviewData({
-      patient_id: patientId,
-      patient_code: patientCode,
-      patient_name: patientName,
-      ...cleanedData,
-    });
+    if (!token) { navigate("/login", { replace: true }); return; }
+    if (!patient?.id) { setError("Select a registered patient before recording medical history."); return; }
+    if (!form.condition_name.trim()) { setError("Condition name is required."); return; }
+    if (form.diagnosed_date && new Date(`${form.diagnosed_date}T00:00:00`) > new Date(new Date().toDateString())) { setError("Diagnosis date cannot be in the future."); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await apiRequest("/api/clinical/medical-history", {
+        method: "POST", accessToken: token,
+        body: { patient_id: patient.id, condition_name: form.condition_name.trim(), description: form.description.trim() || null, diagnosed_date: form.diagnosed_date || null, status: form.status || null },
+      });
+      setMessage("Medical history record saved.");
+      setForm({ condition_name: "", description: "", diagnosed_date: "", status: "" });
+      const result = await apiRequest(`/api/clinical/patients/${patient.id}/medical-history`, { accessToken: token });
+      setHistory(result.medical_history || []);
+    } catch (err) { setError(err.message || "Unable to save medical history."); }
+    finally { setBusy(false); }
   };
 
-  const handleReset = () => {
-    setFormData(initialForm);
-    setReviewData(null);
-    setErrors({});
-  };
-
-  const getFieldProps = (field) => ({
-    "aria-invalid": Boolean(errors[field]),
-    "aria-describedby": errors[field]
-      ? `${field}-error`
-      : undefined,
-  });
-
-  return (
-    <div className="medical-history-page">
-      <div className="medical-history-container">
-
-        <header className="medical-history-header">
-          <button
-            type="button"
-            className="medical-history-back"
-            onClick={() => navigate("/dashboard")}
-          >
-            <ArrowLeft size={18} />
-            Back to Dashboard
-          </button>
-
-          <div className="medical-history-heading">
-            <div className="medical-history-icon">
-              <ClipboardList size={28} />
-            </div>
-
-            <div>
-              <h1>Medical History</h1>
-              <p>
-                Record and review a patient's medical history
-              </p>
-            </div>
-          </div>
-        </header>
-
-        <main className="medical-history-content">
-
-          <section className="medical-history-info">
-            <ClipboardList size={22} />
-
-            <div>
-              <strong>Patient Medical History Record</strong>
-
-              <p>
-                Record documented medical conditions and their
-                associated information. Ensure that the information
-                is based on available patient records.
-              </p>
-            </div>
-          </section>
-
-          {!selectedPatient && (
-            <section className="medical-history-warning">
-              <strong>No patient selected</strong>
-
-              <p>
-                Please open Medical History from a registered
-                patient's record. A patient UUID is required
-                to associate medical history with the correct patient.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => navigate("/registered-patients")}
-              >
-                Go to Registered Patients
-              </button>
-            </section>
-          )}
-
-          <form
-            className="medical-history-form"
-            onSubmit={handleSubmit}
-            noValidate
-          >
-
-            <div className="medical-history-section-title">
-              <h2>Patient Information</h2>
-
-              <p>
-                Confirm the selected patient before recording history.
-              </p>
-            </div>
-
-            <div className="medical-history-field">
-              <label>Patient Code</label>
-
-              <input
-                type="text"
-                value={patientCode}
-                placeholder="No patient selected"
-                readOnly
-              />
-
-              {errors.patient_code && (
-                <small
-                  className="medical-history-field-error"
-                >
-                  {errors.patient_code}
-                </small>
-              )}
-            </div>
-
-            <div className="medical-history-field">
-              <label>Patient Name</label>
-
-              <input
-                type="text"
-                value={patientName}
-                placeholder="No patient selected"
-                readOnly
-              />
-            </div>
-
-            {errors.patient_id && (
-              <small className="medical-history-field-error">
-                {errors.patient_id}
-              </small>
-            )}
-
-            <div className="medical-history-divider" />
-
-            <div className="medical-history-section-title">
-              <h2>Medical Condition Details</h2>
-
-              <p>
-                Enter the available medical history information.
-              </p>
-            </div>
-
-            <div className="medical-history-field">
-              <label htmlFor="condition_name">
-                Condition Name *
-              </label>
-
-              <input
-                id="condition_name"
-                name="condition_name"
-                type="text"
-                value={formData.condition_name}
-                onChange={handleChange}
-                placeholder="Enter documented condition"
-                required
-                {...getFieldProps("condition_name")}
-              />
-
-              {errors.condition_name && (
-                <small
-                  id="condition_name-error"
-                  className="medical-history-field-error"
-                >
-                  {errors.condition_name}
-                </small>
-              )}
-            </div>
-
-            <div className="medical-history-field medical-history-description">
-              <label htmlFor="description">
-                Description
-              </label>
-
-              <textarea
-                id="description"
-                name="description"
-                rows="4"
-                value={formData.description}
-                onChange={handleChange}
-                placeholder="Enter additional documented details"
-              />
-            </div>
-
-            <div className="medical-history-grid">
-
-              <div className="medical-history-field">
-                <label htmlFor="diagnosed_date">
-                  Diagnosed Date
-                </label>
-
-                <input
-                  id="diagnosed_date"
-                  name="diagnosed_date"
-                  type="date"
-                  value={formData.diagnosed_date}
-                  onChange={handleChange}
-                  {...getFieldProps("diagnosed_date")}
-                />
-
-                {errors.diagnosed_date && (
-                  <small
-                    id="diagnosed_date-error"
-                    className="medical-history-field-error"
-                  >
-                    {errors.diagnosed_date}
-                  </small>
-                )}
-              </div>
-
-              <div className="medical-history-field">
-                <label htmlFor="status">
-                  Status
-                </label>
-
-                <input
-                  id="status"
-                  name="status"
-                  type="text"
-                  value={formData.status}
-                  onChange={handleChange}
-                  placeholder="Enter documented status"
-                />
-              </div>
-
-            </div>
-
-            <div className="medical-history-actions">
-              <button
-                type="button"
-                className="medical-history-reset"
-                onClick={handleReset}
-              >
-                <RotateCcw size={17} />
-                Clear Form
-              </button>
-
-              <button
-                type="submit"
-                className="medical-history-submit"
-              >
-                <ClipboardCheck size={18} />
-                Review Medical History
-              </button>
-            </div>
-
-          </form>
-
-          {reviewData && (
-            <section className="medical-history-review">
-
-              <h2>Medical History Review</h2>
-
-              <p className="medical-history-patient">
-                Patient Code:{" "}
-                <strong>{reviewData.patient_code}</strong>
-              </p>
-
-              <p className="medical-history-patient">
-                Patient Name:{" "}
-                <strong>
-                  {reviewData.patient_name || "Not available"}
-                </strong>
-              </p>
-
-              <div className="medical-history-review-grid">
-
-                <div>
-                  <span>Condition Name</span>
-                  <strong>{reviewData.condition_name}</strong>
-                </div>
-
-                <div>
-                  <span>Diagnosed Date</span>
-                  <strong>
-                    {reviewData.diagnosed_date || "Not entered"}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>Status</span>
-                  <strong>
-                    {reviewData.status || "Not entered"}
-                  </strong>
-                </div>
-
-                <div>
-                  <span>Description</span>
-                  <strong>
-                    {reviewData.description || "Not entered"}
-                  </strong>
-                </div>
-
-              </div>
-
-              <p className="medical-history-warning">
-                Frontend review only. This information has not been
-                saved to the database.
-              </p>
-
-            </section>
-          )}
-
-        </main>
-      </div>
-    </div>
-  );
+  return <div className="medical-history-page"><div className="medical-history-container">
+    <header className="medical-history-header"><button className="medical-history-back" type="button" onClick={() => navigate("/dashboard")}><ArrowLeft size={17}/>Back to Dashboard</button><div className="medical-history-heading"><div className="medical-history-icon"><FileText size={26}/></div><div><h1>Medical History</h1><p>Record and review documented patient medical history.</p></div></div></header>
+    <main className="medical-history-content">
+      <section className="medical-history-info"><ClipboardList size={21}/><div><strong>Patient Medical History</strong><p>Record documented conditions from available patient records. This module does not infer or diagnose conditions.</p></div></section>
+      {!patient && <section className="medical-history-warning"><strong>No patient selected</strong><p>Open this module from a registered patient record to attach history to the correct patient.</p><button type="button" onClick={() => navigate("/registered-patients")}>Select patient</button></section>}
+      {error && <div className="medical-history-error" role="alert">{error}</div>}
+      {message && <div className="medical-history-success" role="status"><CheckCircle2 size={17}/>{message}</div>}
+      <form className="medical-history-form" onSubmit={submit}>
+        <div className="medical-history-section-title"><h2>Selected Patient</h2><p>Patient identity is taken from the selected registration.</p></div>
+        <div className="medical-history-grid"><div className="medical-history-field"><label>Patient Code</label><input readOnly value={patient?.patient_code || "No patient selected"}/></div><div className="medical-history-field"><label>Patient Name</label><input readOnly value={patient ? `${patient.first_name || ""} ${patient.last_name || ""}`.trim() : ""}/></div></div>
+        <div className="medical-history-divider"/><div className="medical-history-section-title"><h2>Condition Details</h2><p>Enter documented information only.</p></div>
+        <div className="medical-history-field"><label htmlFor="condition_name">Condition name *</label><input id="condition_name" name="condition_name" value={form.condition_name} onChange={update} required placeholder="Documented condition name"/></div>
+        <div className="medical-history-field"><label htmlFor="description">Description</label><textarea id="description" name="description" rows="4" value={form.description} onChange={update} placeholder="Additional documented details"/></div>
+        <div className="medical-history-grid"><div className="medical-history-field"><label htmlFor="diagnosed_date">Diagnosis date</label><input id="diagnosed_date" name="diagnosed_date" type="date" value={form.diagnosed_date} onChange={update}/></div><div className="medical-history-field"><label htmlFor="status">Recorded status</label><input id="status" name="status" value={form.status} onChange={update} placeholder="e.g. active / resolved as documented"/></div></div>
+        <div className="medical-history-actions"><button className="medical-history-submit" type="submit" disabled={busy || !patient?.id}><Save size={17}/>{busy ? "Saving..." : "Save Medical History"}</button></div>
+      </form>
+      <section className="medical-history-review"><h2>Existing Medical History</h2>{loading ? <p>Loading records...</p> : history.length ? <div className="medical-history-review-grid">{history.map(item => <div key={item.id}><span>{item.diagnosed_date || "Date not recorded"}</span><strong>{item.condition_name}</strong><p>{item.description || "No description"}</p><small>{item.status || "Status not recorded"}</small></div>)}</div> : <p>No medical history records are available for this patient.</p>}</section>
+      <div className="medical-history-warning"><ShieldAlert size={17}/>Enter only documented medical history. Do not use this form to predict disease.</div>
+    </main>
+  </div></div>;
 }
-
-export default MedicalHistory;

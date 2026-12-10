@@ -61,9 +61,7 @@ function VisitCreation() {
     ? `${patient.first_name || ""} ${patient.last_name || ""}`.trim()
     : "";
 
-  const accessToken =
-    localStorage.getItem("access_token") ||
-    localStorage.getItem("accessToken");
+  const accessToken = sessionStorage.getItem("intellitriage_access_token");
 
   const handleChange = (event) => {
     const { name, value } = event.target;

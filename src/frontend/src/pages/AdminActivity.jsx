@@ -11,6 +11,8 @@ import { useNavigate } from "react-router-dom";
 import {
   Activity,
   ArrowDownToLine,
+  CalendarDays,
+  Clock3,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -20,7 +22,6 @@ import {
 } from "lucide-react";
 
 import DashboardLayout from "./dashboards/DashboardLayout";
-
 import { apiRequest } from "../services/api";
 
 import "./AdminActivity.css";
@@ -35,14 +36,79 @@ const menu = [
 ];
 
 
-function formatDate(value) {
-  if (!value) return "Date unavailable";
+function getActionDetails(action) {
+  switch (action) {
+    case "STAFF_REGISTERED":
+      return {
+        label: "Staff Registration",
+        shortLabel: "Registration",
+        description: "New staff application submitted",
+        icon: UserPlus,
+        className: "registration"
+      };
+
+    case "STAFF_APPROVED":
+      return {
+        label: "Staff Approval",
+        shortLabel: "Approval",
+        description: "Staff account approved",
+        icon: UserCheck,
+        className: "approval"
+      };
+
+    default:
+      return {
+        label: String(action || "System Event")
+          .replaceAll("_", " "),
+        shortLabel: "System",
+        description: "Administrative event",
+        icon: Activity,
+        className: "general"
+      };
+  }
+}
+
+
+function getDateValue(value) {
+  if (!value) return null;
 
   const date = new Date(value);
 
-  if (Number.isNaN(date.getTime())) {
-    return "Date unavailable";
-  }
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+
+function formatDateHeading(value) {
+  const date = getDateValue(value);
+
+  if (!date) return "Date unavailable";
+
+  const today = new Date();
+  const yesterday = new Date();
+
+  yesterday.setDate(today.getDate() - 1);
+
+  const sameDay = (first, second) =>
+    first.getFullYear() === second.getFullYear() &&
+    first.getMonth() === second.getMonth() &&
+    first.getDate() === second.getDate();
+
+  if (sameDay(date, today)) return "Today";
+
+  if (sameDay(date, yesterday)) return "Yesterday";
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric"
+  });
+}
+
+
+function formatTimestamp(value) {
+  const date = getDateValue(value);
+
+  if (!date) return "Time unavailable";
 
   return date.toLocaleString("en-IN", {
     day: "2-digit",
@@ -51,6 +117,112 @@ function formatDate(value) {
     hour: "2-digit",
     minute: "2-digit"
   });
+}
+
+
+function formatTime(value) {
+  const date = getDateValue(value);
+
+  if (!date) return "";
+
+  return date.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+
+function groupActivities(records) {
+  const groups = new Map();
+
+  records.forEach(item => {
+    const date = getDateValue(item.created_at);
+
+    const key = date
+      ? `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+      : "unknown-date";
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        key,
+        label: formatDateHeading(item.created_at),
+        records: []
+      });
+    }
+
+    groups.get(key).records.push(item);
+  });
+
+  return Array.from(groups.values());
+}
+
+
+function ActivityCard({ item }) {
+  const details = getActionDetails(item.action);
+  const Icon = details.icon;
+
+  const actorName =
+    item.actor?.full_name || "System account";
+
+  const actorRole =
+    item.actor?.role || "Administrator";
+
+  const staffCode =
+    item.actor?.staff_code || null;
+
+  return (
+    <article className={`activity-event-card ${details.className}`}>
+
+      <div className="activity-event-timeline">
+        <span className="activity-event-icon">
+          <Icon size={23} />
+        </span>
+      </div>
+
+      <div className="activity-event-content">
+
+        <div className="activity-event-topline">
+          <span className="activity-event-category">
+            {details.label}
+          </span>
+
+          <span className="activity-event-time">
+            <Clock3 size={15} />
+            {formatTime(item.created_at)}
+          </span>
+        </div>
+
+        <h3>
+          {item.summary || details.description}
+        </h3>
+
+        <div className="activity-event-details">
+
+          <div className="activity-actor">
+            <span className="activity-actor-avatar">
+              {actorName.charAt(0).toUpperCase()}
+            </span>
+
+            <div>
+              <strong>{actorName}</strong>
+
+              <span>
+                {actorRole}
+                {staffCode ? ` · ${staffCode}` : ""}
+              </span>
+            </div>
+          </div>
+
+          <div className="activity-event-date">
+            <CalendarDays size={16} />
+            <span>{formatTimestamp(item.created_at)}</span>
+          </div>
+
+        </div>
+
+      </div>
+    </article>
+  );
 }
 
 
@@ -70,6 +242,8 @@ export default function AdminActivity() {
   const [error, setError] = useState("");
 
 
+  // LOAD AUDIT RECORDS
+
   const load = useCallback(async () => {
     if (!token) {
       navigate("/login", { replace: true });
@@ -82,10 +256,16 @@ export default function AdminActivity() {
     try {
       const result = await apiRequest(
         "/api/admin/activity?limit=100",
-        { accessToken: token }
+        {
+          accessToken: token
+        }
       );
 
-      setItems(result.activities || []);
+      setItems(
+        Array.isArray(result.activities)
+          ? result.activities
+          : []
+      );
 
     } catch (err) {
       setItems([]);
@@ -105,17 +285,20 @@ export default function AdminActivity() {
     } finally {
       setLoading(false);
     }
+
   }, [token, navigate]);
 
 
   useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      void load();
+    const timer = setTimeout(() => {
+      load();
     }, 0);
 
-    return () => clearTimeout(timeoutId);
+    return () => clearTimeout(timer);
   }, [load]);
 
+
+  // FILTER ACTIVITY
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -140,6 +323,16 @@ export default function AdminActivity() {
   }, [items, search, action]);
 
 
+  // GROUP BY DATE
+
+  const groupedActivities = useMemo(
+    () => groupActivities(filtered),
+    [filtered]
+  );
+
+
+  // COUNTS
+
   const registrations = items.filter(
     item => item.action === "STAFF_REGISTERED"
   ).length;
@@ -149,33 +342,37 @@ export default function AdminActivity() {
   ).length;
 
 
+  // CSV EXPORT
+
   const exportCSV = () => {
+    if (!filtered.length) return;
+
     const rows = [
       [
         "Date",
-        "Action",
+        "Activity Type",
+        "Description",
         "Actor",
         "Staff Code",
-        "Role",
-        "Summary"
+        "Role"
       ],
 
       ...filtered.map(item => [
         item.created_at || "",
         item.action || "",
-        item.actor?.full_name || "",
+        item.summary || "",
+        item.actor?.full_name || "System account",
         item.actor?.staff_code || "",
-        item.actor?.role || "",
-        item.summary || ""
+        item.actor?.role || ""
       ])
     ];
 
     const escapeCSV = value =>
       `"${String(value ?? "").replace(/"/g, '""')}"`;
 
-    const csv = [
-      ...rows.map(row => row.map(escapeCSV).join(","))
-    ].join("\r\n");
+    const csv = rows
+      .map(row => row.map(escapeCSV).join(","))
+      .join("\r\n");
 
     const blob = new Blob(
       ["\uFEFF" + csv],
@@ -187,7 +384,7 @@ export default function AdminActivity() {
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = "intellitriage_admin_activity.csv";
+    link.download = "IntelliTriage_System_Activity.csv";
 
     document.body.appendChild(link);
     link.click();
@@ -202,28 +399,38 @@ export default function AdminActivity() {
       role="Administrator"
       menuItems={menu}
     >
+
       <div className="admin-activity-page">
 
         {/* PAGE HEADER */}
 
-        <div className="admin-activity-heading">
+        <header className="admin-activity-heading">
+
           <div>
-            <span>ADMINISTRATION / AUDIT TRAIL</span>
+            <span className="admin-activity-eyebrow">
+              ADMINISTRATION / AUDIT TRAIL
+            </span>
 
             <h1>System Activity</h1>
 
             <p>
-              Review recorded staff registrations and approval actions.
+              Track staff registrations, approvals and
+              administrative events.
             </p>
           </div>
 
           <div className="admin-activity-actions">
+
             <button
               type="button"
               onClick={load}
               disabled={loading}
             >
-              <RefreshCw size={16} />
+              <RefreshCw
+                size={17}
+                className={loading ? "activity-spin" : ""}
+              />
+
               {loading ? "Refreshing..." : "Refresh"}
             </button>
 
@@ -232,72 +439,93 @@ export default function AdminActivity() {
               onClick={exportCSV}
               disabled={!filtered.length}
             >
-              <ArrowDownToLine size={16} />
+              <ArrowDownToLine size={17} />
               Export CSV
             </button>
+
           </div>
-        </div>
+
+        </header>
 
 
-        {/* INFORMATION */}
-
-        <div className="admin-activity-notice">
-          <ShieldCheck size={18} />
-
-          <p>
-            This audit view records staff registration and approval
-            events after the audit migration and backend logging
-            integration are installed. It does not reconstruct
-            historical activity.
-          </p>
-        </div>
-
-
-        {/* SUMMARY */}
+        {/* SUMMARY CARDS */}
 
         <section className="admin-activity-summary">
-          <div>
-            <span>
-              <Activity size={18} />
-              Recorded events
+
+          <div className="activity-summary-card">
+            <span className="activity-summary-icon">
+              <Activity size={22} />
             </span>
 
-            <strong>{items.length}</strong>
+            <div>
+              <span>Recorded Events</span>
+              <strong>{items.length}</strong>
+              <small>Total audit records</small>
+            </div>
           </div>
 
-          <div>
-            <span>
-              <UserPlus size={18} />
-              Registrations
+
+          <div className="activity-summary-card">
+            <span className="activity-summary-icon registration">
+              <UserPlus size={22} />
             </span>
 
-            <strong>{registrations}</strong>
+            <div>
+              <span>Registrations</span>
+              <strong>{registrations}</strong>
+              <small>Staff applications</small>
+            </div>
           </div>
 
-          <div>
-            <span>
-              <UserCheck size={18} />
-              Approvals
+
+          <div className="activity-summary-card">
+            <span className="activity-summary-icon approval">
+              <UserCheck size={22} />
             </span>
 
-            <strong>{approvals}</strong>
+            <div>
+              <span>Approvals</span>
+              <strong>{approvals}</strong>
+              <small>Approved staff accounts</small>
+            </div>
           </div>
+
         </section>
 
 
-        {/* ACTIVITY PANEL */}
+        {/* HISTORY PANEL */}
 
         <section className="admin-activity-panel">
 
+          <div className="activity-history-heading">
+            <div>
+              <span className="admin-activity-eyebrow">
+                ACTIVITY HISTORY
+              </span>
+
+              <h2>Administrative Timeline</h2>
+
+              <p>
+                {filtered.length} event
+                {filtered.length === 1 ? "" : "s"} displayed
+              </p>
+            </div>
+          </div>
+
+
+          {/* SEARCH AND FILTER */}
+
           <div className="admin-activity-filter-row">
-            <label>
-              <Search size={17} />
+
+            <label className="activity-search">
+
+              <Search size={19} />
 
               <input
                 type="search"
                 value={search}
                 onChange={event => setSearch(event.target.value)}
-                placeholder="Search event, staff or staff code..."
+                placeholder="Search event, staff name or Staff Code..."
                 aria-label="Search system activity"
               />
 
@@ -307,44 +535,53 @@ export default function AdminActivity() {
                   onClick={() => setSearch("")}
                   aria-label="Clear activity search"
                 >
-                  <X size={15} />
+                  <X size={17} />
                 </button>
               )}
+
             </label>
+
 
             <select
               value={action}
               onChange={event => setAction(event.target.value)}
               aria-label="Filter activity type"
             >
-              <option value="all">All activity types</option>
+              <option value="all">All Activity Types</option>
+
               <option value="STAFF_REGISTERED">
-                Staff registrations
+                Staff Registrations
               </option>
+
               <option value="STAFF_APPROVED">
-                Staff approvals
+                Staff Approvals
               </option>
             </select>
+
           </div>
 
 
-          {/* LOADING */}
+          {/* LOADING STATE */}
 
           {loading && (
-            <div className="admin-activity-empty">
-              Loading system activity...
+            <div className="admin-activity-state">
+              <RefreshCw size={27} className="activity-spin" />
+
+              <strong>Loading activity history</strong>
+
+              <span>
+                Retrieving administrative events.
+              </span>
             </div>
           )}
 
 
-          {/* ERROR */}
+          {/* ERROR STATE */}
 
           {!loading && error && (
-            <div
-              className="admin-activity-error"
-              role="alert"
-            >
-              <strong>Unable to retrieve system activity.</strong>
+            <div className="admin-activity-error" role="alert">
+
+              <strong>Unable to load activity history</strong>
 
               <p>{error}</p>
 
@@ -352,66 +589,107 @@ export default function AdminActivity() {
                 type="button"
                 onClick={load}
               >
-                <RefreshCw size={15} />
-                Try Again
+                <RefreshCw size={16} />
+                Retry
               </button>
+
             </div>
           )}
 
 
-          {/* ACTIVITY LIST */}
+          {/* TIMELINE */}
 
           {!loading && !error && filtered.length > 0 && (
-            <div className="admin-activity-list">
-              {filtered.map(item => (
-                <article
-                  className="admin-activity-item"
-                  key={item.id}
+
+            <div className="admin-activity-timeline">
+
+              {groupedActivities.map(group => (
+
+                <section
+                  className="activity-date-group"
+                  key={group.key}
                 >
-                  <span className="admin-activity-icon">
-                    <Activity size={18} />
-                  </span>
 
-                  <div className="admin-activity-copy">
-                    <strong>{item.summary}</strong>
+                  <div className="activity-date-heading">
 
-                    <span>
-                      {item.actor?.full_name || "System account"}
-
-                      {item.actor?.staff_code
-                        ? ` · ${item.actor.staff_code}`
-                        : ""}
+                    <span className="activity-date-icon">
+                      <CalendarDays size={19} />
                     </span>
+
+                    <h3>{group.label}</h3>
+
+                    <span className="activity-date-count">
+                      {group.records.length}
+                      {" "}
+                      {group.records.length === 1 ? "event" : "events"}
+                    </span>
+
                   </div>
 
-                  <div className="admin-activity-meta">
-                    <b>
-                      {String(item.action || "EVENT")
-                        .replaceAll("_", " ")}
-                    </b>
 
-                    <time>
-                      {formatDate(item.created_at)}
-                    </time>
+                  <div className="activity-date-events">
+
+                    {group.records.map(item => (
+                      <ActivityCard
+                        key={item.id}
+                        item={item}
+                      />
+                    ))}
+
                   </div>
-                </article>
+
+                </section>
+
               ))}
+
             </div>
+
           )}
 
 
-          {/* EMPTY */}
+          {/* EMPTY STATE */}
 
           {!loading && !error && filtered.length === 0 && (
-            <div className="admin-activity-empty">
-              {items.length === 0
-                ? "No activity has been recorded yet. New staff registration and approval events will appear here."
-                : "No matching activity records. Try changing the search or activity filter."}
+
+            <div className="admin-activity-state">
+
+              <span className="activity-empty-icon">
+                <Activity size={28} />
+              </span>
+
+              <strong>
+                {items.length === 0
+                  ? "No activity records found"
+                  : "No matching events"}
+              </strong>
+
+              <span>
+                {items.length === 0
+                  ? "New staff registrations and approvals will appear here when recorded."
+                  : "Try another search term or select a different activity type."}
+              </span>
+
+              {search && (
+                <button
+                  type="button"
+                  className="activity-clear-button"
+                  onClick={() => {
+                    setSearch("");
+                    setAction("all");
+                  }}
+                >
+                  Clear filters
+                </button>
+              )}
+
             </div>
+
           )}
 
         </section>
+
       </div>
+
     </DashboardLayout>
   );
 }
