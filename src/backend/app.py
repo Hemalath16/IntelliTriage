@@ -1,4 +1,3 @@
-
 from flask import Flask, jsonify
 from flask_cors import CORS
 
@@ -15,20 +14,19 @@ from routes.auth import auth_bp
 from routes.triage import triage_bp
 from routes.what_if import what_if_bp
 from routes.nlp import nlp_bp
-
 from routes.admin import admin_bp
 from routes.nurse_dashboard import nurse_dashboard_bp
-
-
 from routes.doctor_availability import doctor_availability_bp
 from routes.doctor_routing import doctor_routing_bp
+from routes.disease_prediction import disease_prediction_bp
+
 
 app = Flask(__name__)
 
 
-# ------------------------------------------
+# ==================================================
 # CORS
-# ------------------------------------------
+# ==================================================
 
 CORS(
     app,
@@ -55,9 +53,9 @@ CORS(
 )
 
 
-# ------------------------------------------
+# ==================================================
 # EXISTING BLUEPRINTS
-# ------------------------------------------
+# ==================================================
 
 app.register_blueprint(health_bp)
 app.register_blueprint(patients_bp)
@@ -68,6 +66,7 @@ app.register_blueprint(auth_bp)
 app.register_blueprint(triage_bp)
 app.register_blueprint(what_if_bp)
 app.register_blueprint(nlp_bp)
+
 app.register_blueprint(doctor_routing_bp)
 app.register_blueprint(doctor_availability_bp)
 app.register_blueprint(doctor_clinical_review_bp)
@@ -94,7 +93,14 @@ app.register_blueprint(admin_bp)
 app.register_blueprint(nurse_dashboard_bp)
 
 
-# ------------------------------------------
+# ==================================================
+# DISEASE PREDICTION
+# ==================================================
+
+app.register_blueprint(disease_prediction_bp)
+
+
+# ==================================================
 # BACKEND HOME
 # ==================================================
 
