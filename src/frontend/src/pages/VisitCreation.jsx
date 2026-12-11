@@ -59,13 +59,9 @@ function VisitCreation() {
     ? `${patient.first_name || ""} ${patient.last_name || ""}`.trim()
     : "";
 
-<<<<<<< HEAD
-  const accessToken = sessionStorage.getItem("intellitriage_access_token");
-=======
   // Use the same token key as Login.jsx.
   const getAccessToken = () =>
     sessionStorage.getItem("intellitriage_access_token") || "";
->>>>>>> 058494242a7a4b8e2c71235c2c1f802403c507cf
 
   const handleChange = (event) => {
     const { name, value } = event.target;
