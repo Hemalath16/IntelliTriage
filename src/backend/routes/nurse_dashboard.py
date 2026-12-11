@@ -1,200 +1,331 @@
-from datetime import datetime, timezone
+
+from datetime import datetime
 from zoneinfo import ZoneInfo
+import traceback
 
-from flask import Blueprint, jsonify
+from flask import Blueprint, jsonify, request
 
-from config.supabase_client import get_admin_client
 from services.auth_service import verify_user
-from services.doctor_availability_service import availability_label, schedule_is_active
+from config.supabase_client import get_authenticated_client
+
 
 nurse_dashboard_bp = Blueprint("nurse_dashboard", __name__)
 
 
-def _nurse_context():
+def get_nurse_client():
+
     user, error = verify_user()
+
     if error:
-        return None, None, (jsonify({"error": error}), 401)
+        return None, None, (
+            jsonify({"error": error}),
+            401
+        )
+
+    auth_header = request.headers.get("Authorization", "")
+
+    if not auth_header.startswith("Bearer "):
+        return None, None, (
+            jsonify({"error": "Authentication token is required"}),
+            401
+        )
+
+    token = auth_header.split(" ", 1)[1].strip()
 
     try:
-        client = get_admin_client()
+        client = get_authenticated_client(token)
+
         role_result = (
             client.table("user_roles")
             .select("role")
             .eq("user_id", str(user.id))
-            .maybe_single()
+            .limit(1)
             .execute()
         )
-        role = (role_result.data or {}).get("role")
-        if role != "nurse":
-            return None, None, (jsonify({"error": "Nurse dashboard access required"}), 403)
 
-        profile_result = (
-            client.table("staff_profiles")
-            .select("approval_status")
-            .eq("user_id", str(user.id))
-            .maybe_single()
-            .execute()
-        )
-        if (profile_result.data or {}).get("approval_status") != "approved":
-            return None, None, (jsonify({"error": "Approved nurse profile not found"}), 403)
+        if not role_result.data:
+            return None, None, (
+                jsonify({"error": "User role not found"}),
+                403
+            )
+
+        if role_result.data[0].get("role") != "nurse":
+            return None, None, (
+                jsonify({"error": "Nurse access required"}),
+                403
+            )
+
         return user, client, None
+
     except Exception as exc:
         print("NURSE DASHBOARD AUTH ERROR:", repr(exc))
-        return None, None, (jsonify({"error": "Unable to verify nurse access"}), 500)
+        traceback.print_exc()
+
+        return None, None, (
+            jsonify({"error": "Unable to verify nurse access"}),
+            500
+        )
+
+
+def attach_patient_and_visit(client, records):
+
+    patient_ids = sorted({
+        str(item["patient_id"])
+        for item in records
+        if item.get("patient_id")
+    })
+
+    visit_ids = sorted({
+        str(item["visit_id"])
+        for item in records
+        if item.get("visit_id")
+    })
+
+    patients_by_id = {}
+    visits_by_id = {}
+
+    if patient_ids:
+        result = (
+            client.table("patients")
+            .select("id, patient_code, first_name, last_name")
+            .in_("id", patient_ids)
+            .execute()
+        )
+
+        patients_by_id = {
+            str(item["id"]): item
+            for item in (result.data or [])
+        }
+
+    if visit_ids:
+        result = (
+            client.table("visits")
+            .select(
+                "id, patient_id, chief_complaint, "
+                "visit_type, created_at"
+            )
+            .in_("id", visit_ids)
+            .execute()
+        )
+
+        visits_by_id = {
+            str(item["id"]): item
+            for item in (result.data or [])
+        }
+
+    for item in records:
+        item["patient"] = patients_by_id.get(
+            str(item.get("patient_id")),
+            {}
+        )
+
+        item["visit"] = visits_by_id.get(
+            str(item.get("visit_id")),
+            {}
+        )
+
+    return records
 
 
 @nurse_dashboard_bp.get("/api/nurse/dashboard/overview")
 def nurse_dashboard_overview():
-    user, client, failure = _nurse_context()
+
+    user, client, failure = get_nurse_client()
+
     if failure:
         return failure
 
     try:
-        patient_count = client.table("patients").select("id", count="exact", head=True).execute().count or 0
-        visit_count = client.table("visits").select("id", count="exact", head=True).execute().count or 0
 
-        facility_now = datetime.now(ZoneInfo("Asia/Kolkata"))
-        day_start = facility_now.replace(hour=0, minute=0, second=0, microsecond=0)
-        day_end = facility_now.replace(hour=23, minute=59, second=59, microsecond=999999)
-        today_count = (
+        # --------------------------------------------------
+        # PATIENT COUNT
+        # --------------------------------------------------
+
+        patient_count_result = (
+            client.table("patients")
+            .select("id", count="exact", head=True)
+            .execute()
+        )
+
+        total_patients = patient_count_result.count or 0
+
+        # --------------------------------------------------
+        # VISIT COUNT
+        # --------------------------------------------------
+
+        visit_count_result = (
             client.table("visits")
             .select("id", count="exact", head=True)
-            .gte("created_at", day_start.isoformat())
-            .lte("created_at", day_end.isoformat())
-            .execute().count or 0
+            .execute()
         )
 
-        visit_result = (
+        total_visits = visit_count_result.count or 0
+
+        # --------------------------------------------------
+        # TODAY'S VISITS
+        # --------------------------------------------------
+
+        now = datetime.now(ZoneInfo("Asia/Kolkata"))
+
+        start = now.replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+
+        end = now.replace(
+            hour=23, minute=59, second=59, microsecond=999999
+        )
+
+        today_result = (
             client.table("visits")
-            .select("id, patient_id, chief_complaint, visit_type, created_at")
+            .select("id", count="exact", head=True)
+            .gte("created_at", start.isoformat())
+            .lte("created_at", end.isoformat())
+            .execute()
+        )
+
+        today_visits = today_result.count or 0
+
+        # --------------------------------------------------
+        # RECENT VISITS
+        # --------------------------------------------------
+
+        recent_result = (
+            client.table("visits")
+            .select(
+                "id, patient_id, chief_complaint, "
+                "visit_type, created_at"
+            )
             .order("created_at", desc=True)
-            .limit(6)
+            .limit(10)
             .execute()
         )
-        visits = visit_result.data or []
-        patient_ids = sorted({str(row["patient_id"]) for row in visits if row.get("patient_id")})
-        patients_by_id = {}
-        if patient_ids:
-            patient_result = (
-                client.table("patients")
-                .select("id, patient_code, first_name, last_name")
-                .in_("id", patient_ids)
-                .execute()
-            )
-            patients_by_id = {str(row["id"]): row for row in (patient_result.data or [])}
 
-        for visit in visits:
-            visit["patient"] = patients_by_id.get(str(visit.get("patient_id")), {})
+        recent_visits = recent_result.data or []
 
-        doctor_result = (
-            client.table("staff_profiles")
-            .select("user_id, staff_code, full_name, qualification, specialization")
-            .eq("role", "doctor")
-            .eq("approval_status", "approved")
-            .order("full_name")
-            .execute()
+        recent_visits = attach_patient_and_visit(
+            client,
+            recent_visits
         )
-        doctors = doctor_result.data or []
-        doctor_ids = [str(row["user_id"]) for row in doctors]
-        availability_by_id = {}
-        schedules_by_id = {}
-        assignment_by_id = {}
-        now_utc = datetime.now(timezone.utc)
-        if doctor_ids:
-            availability_result = (
-                client.table("doctor_availability")
-                .select("doctor_user_id, availability_status, expected_available_at, reason, updated_at")
-                .in_("doctor_user_id", doctor_ids)
+
+        # --------------------------------------------------
+        # EMERGENCY ASSESSMENTS
+        # Use original urgency_level only.
+        # Never select doctor_feedback or corrected_urgency.
+        # --------------------------------------------------
+
+        emergency_cases = []
+        assessments_available = True
+        assessment_message = None
+
+        try:
+            triage_result = (
+                client.table("triage_assessments")
+                .select(
+                    "id, patient_id, visit_id, "
+                    "urgency_level, created_at"
+                )
+                .eq("urgency_level", "Emergency")
+                .order("created_at", desc=True)
+                .limit(50)
                 .execute()
             )
-            availability_by_id = {
-                str(row["doctor_user_id"]): row
-                for row in (availability_result.data or [])
-            }
 
-            schedule_result = (
-                client.table("doctor_schedules")
-                .select("doctor_user_id, day_of_week, start_time, end_time, timezone, is_active")
-                .in_("doctor_user_id", doctor_ids)
-                .eq("is_active", True)
+            emergency_cases = triage_result.data or []
+
+            emergency_cases = attach_patient_and_visit(
+                client,
+                emergency_cases
+            )
+
+        except Exception as exc:
+            assessments_available = False
+            assessment_message = str(exc)
+
+            print("NURSE EMERGENCY QUERY ERROR:", repr(exc))
+
+        # --------------------------------------------------
+        # PATIENT-SPECIFIC MODEL PREDICTION RESULTS
+        # --------------------------------------------------
+
+        prediction_results = []
+        predictions_available = True
+        prediction_message = None
+
+        try:
+            prediction_result = (
+                client.table("disease_prediction_results")
+                .select(
+                    "id, patient_id, visit_id, assessment_id, "
+                    "model_version, feature_schema_version, "
+                    "prediction_output, created_at"
+                )
+                .order("created_at", desc=True)
+                .limit(100)
                 .execute()
             )
-            for row in schedule_result.data or []:
-                schedules_by_id.setdefault(str(row["doctor_user_id"]), []).append(row)
 
-            assignment_result = (
-                client.table("doctor_assignments")
-                .select("doctor_user_id, assignment_status")
-                .in_("doctor_user_id", doctor_ids)
-                .in_("assignment_status", ["REQUESTED", "ACCEPTED"])
-                .execute()
+            prediction_results = prediction_result.data or []
+
+            prediction_results = attach_patient_and_visit(
+                client,
+                prediction_results
             )
-            for row in assignment_result.data or []:
-                doctor_id = str(row["doctor_user_id"])
-                current = assignment_by_id.get(doctor_id)
-                if row.get("assignment_status") == "ACCEPTED" or current is None:
-                    assignment_by_id[doctor_id] = row.get("assignment_status")
 
-        for doctor in doctors:
-            doctor_id = str(doctor["user_id"])
-            status_record = availability_by_id.get(doctor_id)
-            reported_status = availability_label(status_record)
-            doctor_schedules = schedules_by_id.get(doctor_id, [])
-            schedule_active = any(
-                schedule_is_active(schedule, now_utc)
-                for schedule in doctor_schedules
-            )
-            active_assignment = assignment_by_id.get(doctor_id)
+        except Exception as exc:
+            predictions_available = False
+            prediction_message = str(exc)
 
-            if active_assignment == "ACCEPTED":
-                routing_status = "ASSIGNED"
-                routing_note = "Doctor has accepted an active patient assignment."
-            elif active_assignment == "REQUESTED":
-                routing_status = "ASSIGNMENT_PENDING"
-                routing_note = "A nurse assignment request is awaiting doctor response."
-            elif reported_status != "AVAILABLE":
-                routing_status = reported_status
-                routing_note = (status_record or {}).get("reason") or "Doctor is not marked as currently available."
-            elif schedule_active:
-                routing_status = "AVAILABLE"
-                routing_note = "Doctor is marked available and has an active duty schedule."
-            elif doctor_schedules:
-                routing_status = "OUTSIDE_SHIFT"
-                routing_note = "Doctor is marked available but is outside the recorded active shift."
-            else:
-                routing_status = "NO_SCHEDULE"
-                routing_note = "No active duty schedule is recorded."
-
-            doctor["availability"] = {
-                "status": reported_status,
-                "routing_status": routing_status,
-                "routing_note": routing_note,
-                "schedule_active_now": schedule_active,
-                "active_assignment_status": active_assignment,
-                "expected_available_at": (status_record or {}).get("expected_available_at"),
-                "reason": (status_record or {}).get("reason"),
-                "updated_at": (status_record or {}).get("updated_at"),
-            }
+            print("NURSE PREDICTION QUERY ERROR:", repr(exc))
 
         return jsonify({
-            "message": "Nurse dashboard overview retrieved successfully",
+
+            "message": "Nurse dashboard loaded successfully",
+
             "overview": {
-                "total_patients": patient_count,
-                "total_visits": visit_count,
-                "today_visits": today_count,
+                "total_patients": total_patients,
+                "total_visits": total_visits,
+                "today_visits": today_visits,
+                "emergency_cases": (
+                    len(emergency_cases)
+                    if assessments_available
+                    else None
+                ),
+                "total_predictions": (
+                    len(prediction_results)
+                    if predictions_available
+                    else None
+                ),
                 "today_visits_timezone": "Asia/Kolkata",
-                "approved_doctors": len(doctors),
             },
-            "recent_visits": visits,
-            "doctors": doctors,
-            "clinical_support": {
-                "triage_mode": "DRAFT_SHADOW_ONLY",
-                "classification_enabled": False,
-                "disease_prediction_enabled": False,
-                "doctor_assignment_enabled": True,
-                "requires_clinician_review": True,
-            },
+
+            "recent_visits": recent_visits,
+
+            "emergency_cases": emergency_cases,
+
+            "assessment_results": [
+                {
+                    **item,
+                    "possible_conditions": item.get(
+                        "prediction_output"
+                    ),
+                    "prediction_status": "AVAILABLE",
+                }
+                for item in prediction_results
+            ],
+
+            "assessments_available": assessments_available,
+            "assessment_message": assessment_message,
+
+            "predictions_available": predictions_available,
+            "prediction_message": prediction_message,
+
         }), 200
+
     except Exception as exc:
         print("NURSE DASHBOARD OVERVIEW ERROR:", repr(exc))
-        return jsonify({"error": "Unable to retrieve nurse dashboard information"}), 500
+        traceback.print_exc()
+
+        return jsonify({
+            "error": "Unable to retrieve nurse dashboard information",
+            "detail": str(exc),
+        }), 500
