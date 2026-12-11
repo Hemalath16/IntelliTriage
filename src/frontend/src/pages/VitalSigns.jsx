@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Activity, AlertCircle, ArrowLeft, CheckCircle2, ClipboardCheck, RotateCcw, Save } from "lucide-react";
 import { apiRequest } from "../services/api";
 import "./VitalSigns.css";
+import "./NurseFormsTypography.css";
 
 const FIELDS = [
   ["temperature", "Temperature", "°C", "any"],

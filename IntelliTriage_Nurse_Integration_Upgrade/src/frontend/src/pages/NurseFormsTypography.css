@@ -1,0 +1,16 @@
+/* Readability pass for existing symptom and vital-sign forms. */
+.symptom-page,.vitals-page{font-size:14px}
+.symptom-heading h1,.vitals-heading h1{font-size:clamp(25px,3vw,31px)}
+.symptom-heading p,.vitals-heading p{font-size:14px;line-height:1.65}
+.symptom-notice p,.vitals-info-card p{font-size:13px;line-height:1.65}
+.symptom-section-heading h2,.vitals-section-heading h2{font-size:18px}
+.symptom-section-heading p,.vitals-section-heading p{font-size:13px}
+.symptom-field label,.vitals-field label{font-size:13px;font-weight:700}
+.symptom-field input,.symptom-field select,.symptom-field textarea,.vitals-field input,.vitals-field select{font-size:14px;min-height:45px;padding:10px 12px}
+.symptom-field textarea,.vitals-field textarea{line-height:1.6}
+.symptom-field small,.vitals-field small,.symptom-form-footer p{font-size:12px;line-height:1.55}
+.symptom-submit,.symptom-reset,.vitals-submit,.vitals-reset{font-size:13px;min-height:43px;padding:10px 15px}
+.symptom-review-grid span,.vitals-review-item span{font-size:12px}
+.symptom-review-grid strong,.vitals-review-item strong{font-size:14px}
+.vitals-error,.vitals-review-note{font-size:13px;line-height:1.6}
+@media(max-width:580px){.symptom-heading h1,.vitals-heading h1{font-size:24px}.symptom-section-heading h2,.vitals-section-heading h2{font-size:17px}}

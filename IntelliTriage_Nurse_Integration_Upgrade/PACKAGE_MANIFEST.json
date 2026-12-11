@@ -1,0 +1,76 @@
+{
+  "package": "IntelliTriage Nurse Dashboard Integration Upgrade",
+  "file_count": 14,
+  "files": [
+    {
+      "path": "README_NURSE_UPGRADE.md",
+      "size": 8414,
+      "sha256": "b416b24a11a5def9214fde7dd0857bb8faad66eb0a290966ab8b725810666ea5"
+    },
+    {
+      "path": "install.py",
+      "size": 7805,
+      "sha256": "4faf36f7e71600111e4e1226da1acee4e4cc547e42ba2cfaaba1ce2cb522cfac"
+    },
+    {
+      "path": "scripts/apply_backend_safety_patch.py",
+      "size": 17958,
+      "sha256": "863cb4b215d05de81b4bad76d5430c0ea3298f6cfb7028c2884f11f0f8f033bf"
+    },
+    {
+      "path": "src/backend/migrations/20261211_doctor_assignment_active_guard.sql",
+      "size": 1469,
+      "sha256": "9eff838f9dc5e34954c879f55f93aec84f8a123d8c38f854d1bcb8dbe956d4c0"
+    },
+    {
+      "path": "src/backend/migrations/20261211_doctor_schedule_weekday_convention.sql",
+      "size": 475,
+      "sha256": "3246a3c2c0e3b3c99837e0525ccffe39ac2fd4942dc87a30a9be84d4792db99e"
+    },
+    {
+      "path": "src/frontend/src/pages/DoctorAvailability.css",
+      "size": 7353,
+      "sha256": "f847e67a2a7d9594f20fe7d980f43b3e7d949327e41ab9e91394841e56faa66a"
+    },
+    {
+      "path": "src/frontend/src/pages/DoctorAvailability.jsx",
+      "size": 13292,
+      "sha256": "0a51847b5e902c701714bb7411c4bd1095929ebe9b43af1334cb0e2f7190cc4d"
+    },
+    {
+      "path": "src/frontend/src/pages/MedicalHistory.css",
+      "size": 5698,
+      "sha256": "65bc68323656ba9a2092e9df7788a610257fc9adcdcbb35680d64f9eea01e0c8"
+    },
+    {
+      "path": "src/frontend/src/pages/MedicalHistory.jsx",
+      "size": 9361,
+      "sha256": "04b822dcd49486c8fcf9c18baf25a677d947dab727787389b810e4d2ab6e8f38"
+    },
+    {
+      "path": "src/frontend/src/pages/NurseClinicalReview.css",
+      "size": 11156,
+      "sha256": "f8ea151c1d27a8a52354ce18c113a5539a2cf4ff8313474201640509d5036413"
+    },
+    {
+      "path": "src/frontend/src/pages/NurseClinicalReview.jsx",
+      "size": 27600,
+      "sha256": "afb76faa30091e56764954e676efbb47ed2bec7f427e4c64633ec555b3b91bbc"
+    },
+    {
+      "path": "src/frontend/src/pages/NurseFormsTypography.css",
+      "size": 1317,
+      "sha256": "5c247f97b951cd1cbd1800a39a6def64e0aace9db10da14a8d69a179bc36e93c"
+    },
+    {
+      "path": "src/frontend/src/pages/dashboards/NurseDashboard.css",
+      "size": 13285,
+      "sha256": "82e24cb503e1013c8d8c2fd6958fc33147476271c9e0116556b51e8c9f0c1a7c"
+    },
+    {
+      "path": "src/frontend/src/pages/dashboards/NurseDashboard.jsx",
+      "size": 16462,
+      "sha256": "05c4578f1455ab34dafd9370334cd54127605f8b17a187bf9e6f0f5b67a76ad6"
+    }
+  ]
+}

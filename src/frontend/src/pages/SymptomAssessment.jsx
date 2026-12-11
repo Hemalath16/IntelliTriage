@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Activity, AlertCircle, ArrowLeft, CheckCircle2, ClipboardList, RotateCcw, Save, Stethoscope } from "lucide-react";
 import { apiRequest } from "../services/api";
 import "./SymptomAssessment.css";
+import "./NurseFormsTypography.css";
 
 export default function SymptomAssessment() {
   const navigate = useNavigate();

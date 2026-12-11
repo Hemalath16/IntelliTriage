@@ -5,7 +5,7 @@ from flask import Blueprint, jsonify
 
 from config.supabase_client import get_admin_client
 from services.auth_service import verify_user
-from services.doctor_availability_service import availability_label
+from services.doctor_availability_service import availability_label, schedule_is_active
 
 nurse_dashboard_bp = Blueprint("nurse_dashboard", __name__)
 
@@ -97,6 +97,9 @@ def nurse_dashboard_overview():
         doctors = doctor_result.data or []
         doctor_ids = [str(row["user_id"]) for row in doctors]
         availability_by_id = {}
+        schedules_by_id = {}
+        assignment_by_id = {}
+        now_utc = datetime.now(timezone.utc)
         if doctor_ids:
             availability_result = (
                 client.table("doctor_availability")
@@ -109,10 +112,65 @@ def nurse_dashboard_overview():
                 for row in (availability_result.data or [])
             }
 
+            schedule_result = (
+                client.table("doctor_schedules")
+                .select("doctor_user_id, day_of_week, start_time, end_time, timezone, is_active")
+                .in_("doctor_user_id", doctor_ids)
+                .eq("is_active", True)
+                .execute()
+            )
+            for row in schedule_result.data or []:
+                schedules_by_id.setdefault(str(row["doctor_user_id"]), []).append(row)
+
+            assignment_result = (
+                client.table("doctor_assignments")
+                .select("doctor_user_id, assignment_status")
+                .in_("doctor_user_id", doctor_ids)
+                .in_("assignment_status", ["REQUESTED", "ACCEPTED"])
+                .execute()
+            )
+            for row in assignment_result.data or []:
+                doctor_id = str(row["doctor_user_id"])
+                current = assignment_by_id.get(doctor_id)
+                if row.get("assignment_status") == "ACCEPTED" or current is None:
+                    assignment_by_id[doctor_id] = row.get("assignment_status")
+
         for doctor in doctors:
-            status_record = availability_by_id.get(str(doctor["user_id"]))
+            doctor_id = str(doctor["user_id"])
+            status_record = availability_by_id.get(doctor_id)
+            reported_status = availability_label(status_record)
+            doctor_schedules = schedules_by_id.get(doctor_id, [])
+            schedule_active = any(
+                schedule_is_active(schedule, now_utc)
+                for schedule in doctor_schedules
+            )
+            active_assignment = assignment_by_id.get(doctor_id)
+
+            if active_assignment == "ACCEPTED":
+                routing_status = "ASSIGNED"
+                routing_note = "Doctor has accepted an active patient assignment."
+            elif active_assignment == "REQUESTED":
+                routing_status = "ASSIGNMENT_PENDING"
+                routing_note = "A nurse assignment request is awaiting doctor response."
+            elif reported_status != "AVAILABLE":
+                routing_status = reported_status
+                routing_note = (status_record or {}).get("reason") or "Doctor is not marked as currently available."
+            elif schedule_active:
+                routing_status = "AVAILABLE"
+                routing_note = "Doctor is marked available and has an active duty schedule."
+            elif doctor_schedules:
+                routing_status = "OUTSIDE_SHIFT"
+                routing_note = "Doctor is marked available but is outside the recorded active shift."
+            else:
+                routing_status = "NO_SCHEDULE"
+                routing_note = "No active duty schedule is recorded."
+
             doctor["availability"] = {
-                "status": availability_label(status_record),
+                "status": reported_status,
+                "routing_status": routing_status,
+                "routing_note": routing_note,
+                "schedule_active_now": schedule_active,
+                "active_assignment_status": active_assignment,
                 "expected_available_at": (status_record or {}).get("expected_available_at"),
                 "reason": (status_record or {}).get("reason"),
                 "updated_at": (status_record or {}).get("updated_at"),

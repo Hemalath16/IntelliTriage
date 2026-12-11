@@ -1,0 +1,16 @@
+{
+  "name": "IntelliTriage Nurse Dashboard and Visit Navigation Fix",
+  "version": "1.0.0",
+  "files": [
+    "install.py",
+    "README_NURSE_FIX.md",
+    "src/backend/routes/nurse_dashboard.py",
+    "src/frontend/src/pages/VisitCreation.jsx",
+    "src/frontend/src/pages/VisitCreation.css"
+  ],
+  "additional_local_patches": [
+    "src/frontend/src/pages/dashboards/NurseDashboard.jsx",
+    "src/frontend/src/pages/dashboards/NurseDashboard.css"
+  ],
+  "installer_behaviour": "Creates timestamped backups before replacing files; checks expected source fragments before writing; restores prior files if a write fails."
+}

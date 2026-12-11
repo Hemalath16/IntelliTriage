@@ -53,8 +53,8 @@ CREATE TABLE IF NOT EXISTS public.doctor_schedules (
     doctor_user_id uuid NOT NULL
         REFERENCES auth.users(id) ON DELETE CASCADE,
 
-    -- PostgreSQL convention:
-    -- Sunday = 0, Monday = 1, ... Saturday = 6.
+    -- React/Python convention:
+    -- Monday = 0, Tuesday = 1, ... Sunday = 6.
     day_of_week smallint NOT NULL
         CHECK (day_of_week BETWEEN 0 AND 6),
 

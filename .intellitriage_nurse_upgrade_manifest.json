@@ -1,0 +1,26 @@
+{
+  "package": "IntelliTriage Nurse Integration Upgrade",
+  "installed_at": "2026-12-10T22:16:26",
+  "backup_directory": "C:\\Users\\hemal\\IntelliTriage\\.intellitriage_backups\\nurse_upgrade_20261210_221625",
+  "full_replacements": [
+    "frontend/src/pages/dashboards/NurseDashboard.jsx",
+    "frontend/src/pages/dashboards/NurseDashboard.css",
+    "frontend/src/pages/NurseClinicalReview.jsx",
+    "frontend/src/pages/NurseClinicalReview.css",
+    "frontend/src/pages/DoctorAvailability.jsx",
+    "frontend/src/pages/DoctorAvailability.css",
+    "frontend/src/pages/MedicalHistory.jsx",
+    "frontend/src/pages/MedicalHistory.css",
+    "frontend/src/pages/NurseFormsTypography.css",
+    "backend/migrations/20261211_doctor_schedule_weekday_convention.sql",
+    "backend/migrations/20261211_doctor_assignment_active_guard.sql"
+  ],
+  "patched_existing_files": [
+    "backend/routes/doctor_routing.py",
+    "backend/routes/nurse_dashboard.py",
+    "backend/migrations/20261211_nurse_routing_availability.sql",
+    "frontend/src/pages/VisitCreation.jsx",
+    "frontend/src/pages/SymptomAssessment.jsx",
+    "frontend/src/pages/VitalSigns.jsx"
+  ]
+}

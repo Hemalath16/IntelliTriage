@@ -123,6 +123,7 @@ def recommend_doctors():
         ids = [str(row["user_id"]) for row in candidates]
         avail_by_id = {}
         schedules_by_id = {}
+        open_assignment_doctors = set()
         if ids:
             avail_result = (
                 client.table("doctor_availability")
@@ -140,6 +141,17 @@ def recommend_doctors():
             )
             for row in schedule_result.data or []:
                 schedules_by_id.setdefault(str(row["doctor_user_id"]), []).append(row)
+            active_assignment_result = (
+                client.table("doctor_assignments")
+                .select("doctor_user_id, assignment_status")
+                .in_("doctor_user_id", ids)
+                .in_("assignment_status", ["REQUESTED", "ACCEPTED"])
+                .execute()
+            )
+            open_assignment_doctors = {
+                str(row["doctor_user_id"])
+                for row in (active_assignment_result.data or [])
+            }
 
         available, other = [], []
         now = datetime.now(timezone.utc)
@@ -157,11 +169,14 @@ def recommend_doctors():
                 "expected_available_at": (availability or {}).get("expected_available_at"),
                 "availability_reason": (availability or {}).get("reason"),
                 "schedule_active_now": active_shift,
+                "has_open_assignment": doctor_id in open_assignment_doctors,
             }
-            if status == "AVAILABLE" and active_shift:
+            if status == "AVAILABLE" and active_shift and doctor_id not in open_assignment_doctors:
                 available.append(item)
             else:
-                if status == "AVAILABLE" and not schedules_by_id.get(doctor_id):
+                if doctor_id in open_assignment_doctors:
+                    item["routing_note"] = "Doctor already has a pending or accepted assignment."
+                elif status == "AVAILABLE" and not schedules_by_id.get(doctor_id):
                     item["routing_note"] = "No active schedule is recorded."
                 elif status == "AVAILABLE":
                     item["routing_note"] = "Doctor is marked available but is outside a recorded active shift."
@@ -258,6 +273,19 @@ def request_doctor_assignment():
         if not any(schedule_is_active(row, now) for row in (schedule_result.data or [])):
             return jsonify({"error": "The doctor has no active schedule at this time. Refresh recommendations."}), 409
 
+        active_assignment_result = (
+            client.table("doctor_assignments")
+            .select("id")
+            .eq("doctor_user_id", doctor_user_id)
+            .in_("assignment_status", ["REQUESTED", "ACCEPTED"])
+            .limit(1)
+            .execute()
+        )
+        if active_assignment_result.data:
+            return jsonify({
+                "error": "The selected doctor already has a pending or accepted assignment. Refresh recommendations."
+            }), 409
+
         assignment = {
             "patient_id": patient_id,
             "visit_id": visit_id,
@@ -278,6 +306,14 @@ def request_doctor_assignment():
         }), 201
     except Exception as exc:
         print("DOCTOR ASSIGNMENT ERROR:", repr(exc))
+        error_text = str(exc).lower()
+        if (
+            "uq_doctor_assignments_one_active_per_doctor" in error_text
+            or "duplicate key value violates unique constraint" in error_text
+        ):
+            return jsonify({
+                "error": "This doctor already has a pending or accepted assignment. Refresh recommendations."
+            }), 409
         return jsonify({"error": "Unable to create doctor assignment request"}), 500
 
 
@@ -320,6 +356,23 @@ def respond_to_assignment(assignment_id):
             if not any(schedule_is_active(row, datetime.now(timezone.utc)) for row in schedules):
                 return jsonify({"error": "No active duty schedule covers the current time."}), 409
 
+        if decision == "ACCEPTED":
+            other_active_result = (
+                client.table("doctor_assignments")
+                .select("id")
+                .eq("doctor_user_id", str(user.id))
+                .in_("assignment_status", ["REQUESTED", "ACCEPTED"])
+                .execute()
+            )
+            has_other_active = any(
+                str(row.get("id")) != assignment_id
+                for row in (other_active_result.data or [])
+            )
+            if has_other_active:
+                return jsonify({
+                    "error": "You already have another pending or accepted assignment. Complete or decline it before accepting another request."
+                }), 409
+
         result = (
             client.table("doctor_assignments")
             .update({
@@ -338,6 +391,39 @@ def respond_to_assignment(assignment_id):
     except Exception as exc:
         print("DOCTOR ASSIGNMENT RESPONSE ERROR:", repr(exc))
         return jsonify({"error": "Unable to update assignment response"}), 500
+
+
+@doctor_routing_bp.patch("/api/doctor/assignments/<assignment_id>/complete")
+def complete_doctor_assignment(assignment_id):
+    """Let the assigned doctor close an accepted operational assignment."""
+    user, role, client, failure = _context()
+    if failure:
+        return failure
+    if role != "doctor":
+        return jsonify({"error": "Only doctors can complete their assignments"}), 403
+
+    assignment_id = _uuid(assignment_id)
+    if not assignment_id:
+        return jsonify({"error": "Invalid assignment ID"}), 400
+
+    try:
+        result = (
+            client.table("doctor_assignments")
+            .update({
+                "assignment_status": "COMPLETED",
+                "doctor_response_at": datetime.now(timezone.utc).isoformat(),
+            })
+            .eq("id", assignment_id)
+            .eq("doctor_user_id", str(user.id))
+            .eq("assignment_status", "ACCEPTED")
+            .execute()
+        )
+        if not result.data:
+            return jsonify({"error": "Accepted assignment was not found"}), 404
+        return jsonify({"message": "Assignment marked completed", "assignment": result.data}), 200
+    except Exception as exc:
+        print("COMPLETE DOCTOR ASSIGNMENT ERROR:", repr(exc))
+        return jsonify({"error": "Unable to complete doctor assignment"}), 500
 
 
 @doctor_routing_bp.get("/api/doctor/assignments/me")

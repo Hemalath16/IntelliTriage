@@ -1,145 +1,661 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+
 import {
-  Activity, ArrowRight, CalendarDays,ClipboardList,
-  FileText, HeartPulse, RefreshCw, Search, ShieldAlert, ShieldCheck,
-  Stethoscope, UserRound, Users
+  Activity,
+  ArrowRight,
+  CalendarDays,
+  ClipboardList,
+  FileText,
+  RefreshCw,
+  ShieldCheck,
+  UserRound,
+  Users,
+  AlertCircle,
 } from "lucide-react";
+
 import DashboardLayout from "./DashboardLayout";
 import { apiRequest } from "../../services/api";
 import "./NurseDashboard.css";
 
-const menuItems = [
+// ---------------------------------------------
+// NURSE DASHBOARD NAVIGATION
+// ---------------------------------------------
+
+const MENU_ITEMS = [
   { name: "Overview", icon: Activity },
-  { name: "Patients", icon: Users, path: "/registered-patients" },
-  { name: "Create Visit", icon: CalendarDays, path: "/registered-patients" },
-  { name: "Symptom Assessment", icon: Stethoscope, path: "/symptom-assessment" },
-  { name: "Vital Signs", icon: HeartPulse, path: "/vital-signs" },
-  { name: "Clinical Review", icon: ShieldCheck, path: "/nurse/clinical-review" },
-  { name: "Medical History", icon: FileText, path: "/medical-history" },
-  { name: "Assessment History", icon: ClipboardList, path: "/assessment-history" },
+  {
+    name: "Patients",
+    icon: Users,
+    path: "/registered-patients",
+  },
+  {
+    name: "Create Visit",
+    icon: CalendarDays,
+    path: "/create-visit",
+  },
+  {
+    name: "Medical History",
+    icon: FileText,
+    path: "/medical-history",
+  },
+  {
+    name: "Assessment History",
+    icon: ClipboardList,
+    path: "/assessment-history",
+  },
 ];
 
-const statusLabel = (value) => String(value || "STATUS_NOT_RECORDED").replaceAll("_", " ").toLowerCase();
+// ---------------------------------------------
+// HELPERS
+// ---------------------------------------------
 
-function Metric({ icon: Icon, title, value, detail, tone }) {
-  return <article className={`nurse-metric ${tone}`}>
-    <span className="nurse-metric-icon"><Icon size={22} /></span>
-    <div><span>{title}</span><strong>{value ?? "—"}</strong><small>{detail}</small></div>
-  </article>;
+function getPatientName(patient) {
+  return (
+    `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim() ||
+    "Patient name unavailable"
+  );
 }
 
-export default function NurseDashboard({ staffName = "Nurse" }) {
+function formatDate(value) {
+  if (!value) return "Date not recorded";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date not recorded";
+  }
+
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+// ---------------------------------------------
+// STATISTICS CARD
+// ---------------------------------------------
+
+function MetricCard({ icon: Icon, title, value, detail, tone }) {
+  return (
+    <article className={`nurse-metric-card ${tone}`}>
+      <span className="nurse-metric-icon">
+        <Icon size={22} />
+      </span>
+
+      <div className="nurse-metric-copy">
+        <span>{title}</span>
+        <strong>{value}</strong>
+        <small>{detail}</small>
+      </div>
+    </article>
+  );
+}
+
+// ---------------------------------------------
+// QUICK ACTION CARD
+// ---------------------------------------------
+
+function ActionCard({ icon: Icon, title, description, onClick }) {
+  return (
+    <button
+      type="button"
+      className="nurse-action-card"
+      onClick={onClick}
+    >
+      <span className="nurse-action-icon">
+        <Icon size={21} />
+      </span>
+
+      <strong>{title}</strong>
+
+      <p>{description}</p>
+
+      <em>
+        Open module <ArrowRight size={15} />
+      </em>
+    </button>
+  );
+}
+
+// ---------------------------------------------
+// MAIN DASHBOARD
+// ---------------------------------------------
+
+export default function NurseDashboard({
+  staffName = "Nurse",
+}) {
   const navigate = useNavigate();
-  const token = sessionStorage.getItem("intellitriage_access_token");
-  const [overview, setOverview] = useState(null);
+
+  const [patients, setPatients] = useState([]);
   const [visits, setVisits] = useState([]);
-  const [doctors, setDoctors] = useState([]);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
-    if (!token) { navigate("/login", { replace: true }); return; }
-    setLoading(true); setError("");
+  // -------------------------------------------
+  // FETCH ACTUAL BACKEND DATA
+  // -------------------------------------------
+
+  const loadDashboard = useCallback(async () => {
+    const token = sessionStorage.getItem(
+      "intellitriage_access_token"
+    );
+
+    if (!token) {
+      navigate("/login", { replace: true });
+      return;
+    }
+
     try {
-      const result = await apiRequest("/api/nurse/dashboard/overview", { accessToken: token });
-      setOverview(result.overview || null);
-      setVisits(result.recent_visits || []);
-      setDoctors(result.doctors || []);
+      const [patientResponse, visitResponse] =
+        await Promise.all([
+          apiRequest("/api/nurse/patients", {
+            accessToken: token,
+          }),
+
+          apiRequest("/api/nurse/visits", {
+            accessToken: token,
+          }),
+        ]);
+
+      setError("");
+      setPatients(
+        Array.isArray(patientResponse?.patients)
+          ? patientResponse.patients
+          : []
+      );
+
+      setVisits(
+        Array.isArray(visitResponse?.visits)
+          ? visitResponse.visits
+          : []
+      );
     } catch (err) {
-      setError(err.message || "Unable to load nurse dashboard data.");
-      if (err.status === 401 || err.status === 403) {
-        sessionStorage.removeItem("intellitriage_access_token");
-        sessionStorage.removeItem("intellitriage_refresh_token");
-        sessionStorage.removeItem("intellitriage_staff");
+      console.error("Nurse dashboard error:", err);
+
+      if (err?.status === 401 || err?.status === 403) {
+        sessionStorage.removeItem(
+          "intellitriage_access_token"
+        );
+
+        sessionStorage.removeItem(
+          "intellitriage_refresh_token"
+        );
+
+        sessionStorage.removeItem(
+          "intellitriage_staff"
+        );
+
         navigate("/login", { replace: true });
+        return;
       }
-    } finally { setLoading(false); }
-  }, [token, navigate]);
+
+      setError(
+        err?.message ||
+          "Unable to retrieve dashboard information."
+      );
+
+      setPatients([]);
+      setVisits([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
+  // -------------------------------------------
+  // INITIAL LOAD
+  // -------------------------------------------
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      void load();
+      loadDashboard();
     }, 0);
 
     return () => window.clearTimeout(timeoutId);
-  }, [load]);
+  }, [loadDashboard]);
 
-  const filteredDoctors = useMemo(() => doctors.filter((doctor) => {
-    const q = search.trim().toLowerCase();
-    const status = doctor.availability?.status || "STATUS_NOT_RECORDED";
-    return (!q || [doctor.full_name, doctor.staff_code, doctor.specialization, doctor.qualification].join(" ").toLowerCase().includes(q)) &&
-      (statusFilter === "all" || status === statusFilter);
-  }), [doctors, search, statusFilter]);
+  // -------------------------------------------
+  // DASHBOARD STATISTICS
+  // -------------------------------------------
 
-  const openVisit = (visit) => {
-    if (!visit?.patient?.id || !visit?.id) return;
-    navigate("/symptom-assessment", { state: { patient: visit.patient, visit_id: visit.id, visit } });
-  };
+  const todayVisits = visits.filter((visit) => {
+    const dateValue = visit.visit_date || visit.created_at;
+
+    if (!dateValue) return false;
+
+    const visitDate = new Date(dateValue);
+
+    return (
+      !Number.isNaN(visitDate.getTime()) &&
+      visitDate.toDateString() === new Date().toDateString()
+    );
+  }).length;
+
+  const uniquePatientsWithVisits = new Set(
+    visits.map((visit) => visit.patient_id).filter(Boolean)
+  ).size;
+
+  // -------------------------------------------
+  // PATIENT LOOKUP
+  // -------------------------------------------
+
+  const patientMap = new Map(
+    patients.map((patient) => [
+      patient.id,
+      patient,
+    ])
+  );
+
+  // -------------------------------------------
+  // QUICK ACTIONS
+  // -------------------------------------------
 
   const quickActions = [
-    [Users, "Patient Records", "Find registered patients", "/registered-patients"],
-    [CalendarDays, "Create Visit", "Choose a patient to start a visit", "/registered-patients"],
-    [Stethoscope, "Symptoms", "Record reported symptoms", "/symptom-assessment"],
-    [HeartPulse, "Vital Signs", "Save measurements and AVPU", "/vital-signs"],
-    [ShieldCheck, "Clinical Review", "Review structured observations and triage candidates", "/nurse/clinical-review"],
-    [ClipboardList, "Assessment History", "Review recorded assessments", "/assessment-history"],
+    {
+      icon: Users,
+      title: "Patient records",
+      description:
+        "View registered patients and access their information.",
+      path: "/registered-patients",
+    },
+    {
+      icon: CalendarDays,
+      title: "Create a visit",
+      description:
+        "Create a new clinical visit for a registered patient.",
+      path: "/create-visit",
+    },
+    {
+      icon: FileText,
+      title: "Medical history",
+      description:
+        "Access patient medical history records.",
+      path: "/medical-history",
+    },
+    {
+      icon: ClipboardList,
+      title: "Assessment history",
+      description:
+        "Review previously recorded clinical assessments.",
+      path: "/assessment-history",
+    },
   ];
 
-  return <DashboardLayout role="Nurse" staffName={staffName} menuItems={menuItems}>
-    <div className="nurse-home">
-      <header className="nurse-hero">
-        <div><span>NURSING / PATIENT CARE WORKSPACE</span><h1>Welcome back, {staffName}</h1>
-          <p>Manage visits, save clinical information, review triage-support findings and locate approved doctors.</p>
-        </div>
-        <button type="button" onClick={load} disabled={loading}><RefreshCw size={16} className={loading ? "nurse-spin" : ""}/>{loading ? "Loading" : "Refresh"}</button>
-      </header>
+  // -------------------------------------------
+  // OPEN EXISTING VISIT
+  // -------------------------------------------
 
-      {error && <div className="nurse-alert" role="alert"><ShieldAlert size={19}/><span>{error}</span><button type="button" onClick={load}>Retry</button></div>}
+  const openVisit = (visit) => {
+    const patient = patientMap.get(visit.patient_id);
 
-      <section className="nurse-metrics">
-        <Metric icon={Users} title="Registered Patients" value={loading ? "—" : overview?.total_patients} detail="Patient records" tone="teal"/>
-        <Metric icon={ClipboardList} title="Total Visits" value={loading ? "—" : overview?.total_visits} detail="Recorded visits" tone="blue"/>
-        <Metric icon={CalendarDays} title="Today's Visits" value={loading ? "—" : overview?.today_visits} detail="Asia/Kolkata facility day" tone="orange"/>
-        <Metric icon={Stethoscope} title="Approved Doctors" value={loading ? "—" : overview?.approved_doctors} detail="Approved profiles" tone="purple"/>
-      </section>
+    if (!patient || !visit.id) {
+      setError(
+        "Patient information is unavailable for this visit."
+      );
+      return;
+    }
 
-      <section className="nurse-panel">
-        <div className="nurse-section-title"><div><span>WORKSPACE</span><h2>Quick Actions</h2><p>Open a clinical or patient-management module.</p></div></div>
-        <div className="nurse-actions-grid">
-          {quickActions.map(([Icon, title, description, path]) => <button type="button" key={title} onClick={() => navigate(path)} className="nurse-action">
-            <span><Icon size={22}/></span><strong>{title}</strong><p>{description}</p><em>Open module <ArrowRight size={14}/></em>
-          </button>)}
-        </div>
-      </section>
+    navigate("/symptom-assessment", {
+      state: {
+        patient,
+        visit_id: visit.id,
+        visit,
+      },
+    });
+  };
 
-      <section className="nurse-panel">
-        <div className="nurse-section-title"><div><span>CLINICAL DECISION SUPPORT</span><h2>Triage and Clinical Review</h2><p>Current project capabilities and approval status.</p></div></div>
-        <div className="nurse-clinical-grid">
-          <article><span className="nurse-feature-icon"><Activity/></span><span className="nurse-pill pending">Draft / shadow mode</span><h3>Emergency Criteria Review</h3><p>The existing Adult IITT evaluator returns candidate matches and unresolved criteria for clinician review. It does not assign a final urgency category.</p><button type="button" onClick={() => navigate("/nurse/clinical-review")}>Open clinical review <ArrowRight size={14}/></button></article>
-          <article><span className="nurse-feature-icon"><HeartPulse/></span><span className="nurse-pill disabled">Not enabled</span><h3>Disease Prediction</h3><p>No independently validated disease prediction model is configured. The dashboard will not generate unvalidated diagnoses or probabilities.</p><button type="button" onClick={() => navigate("/assessment-history")}>Review assessment history <ArrowRight size={14}/></button></article>
-          <article><span className="nurse-feature-icon"><Stethoscope/></span><span className="nurse-pill available">Availability directory</span><h3>Doctor and Speciality Routing</h3><p>View approved doctors, their reported availability and any scheduled return time. Recommendations require a clinically approved speciality mapping.</p><button type="button" onClick={() => document.getElementById("nurse-doctor-directory")?.scrollIntoView({ behavior: "smooth" })}>View doctor directory <ArrowRight size={14}/></button></article>
-        </div>
-      </section>
+  // -------------------------------------------
+  // RENDER
+  // -------------------------------------------
 
-      <section className="nurse-panel">
-        <div className="nurse-section-title"><div><span>PATIENT CARE</span><h2>Recent Patient Visits</h2><p>Latest visits recorded in IntelliTriage.</p></div><button type="button" className="nurse-secondary" onClick={() => navigate("/registered-patients")}>Patient records <ArrowRight size={14}/></button></div>
-        {loading ? <div className="nurse-empty">Loading visits...</div> : visits.length === 0 ? <div className="nurse-empty"><ClipboardList/><strong>No visits recorded yet</strong><button type="button" onClick={() => navigate("/registered-patients")}>Select a patient</button></div> : <div className="nurse-visits">
-          {visits.map(visit => <article key={visit.id}><span className="nurse-visit-avatar"><UserRound/></span><div className="nurse-visit-copy"><strong>{`${visit.patient?.first_name || ""} ${visit.patient?.last_name || ""}`.trim() || "Patient"}</strong><small>{visit.patient?.patient_code || "Code unavailable"}</small><p>{visit.chief_complaint || "No chief complaint recorded"}</p></div><div className="nurse-visit-actions"><time>{visit.created_at ? new Date(visit.created_at).toLocaleString() : "Date unavailable"}</time><button type="button" onClick={() => openVisit(visit)}>Start assessment <ArrowRight size={14}/></button></div></article>)}
-        </div>}
-      </section>
+  return (
+    <DashboardLayout
+      role="Nurse"
+      staffName={staffName}
+      menuItems={MENU_ITEMS}
+    >
+      <div className="nurse-home">
 
-      <section className="nurse-panel" id="nurse-doctor-directory">
-        <div className="nurse-section-title"><div><span>CLINICAL TEAM</span><h2>Approved Doctor Directory</h2><p>Availability is based on the doctor's latest recorded status. It is not proof of real-time physical presence.</p></div><strong className="nurse-count">{doctors.length} doctors</strong></div>
-        <div className="nurse-doctor-filters"><label><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search doctor, code or speciality..."/></label><select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="all">All availability statuses</option>{["AVAILABLE","BUSY","ON_BREAK","LATE","UNAVAILABLE","ON_CALL","STATUS_NOT_RECORDED"].map(s => <option key={s} value={s}>{statusLabel(s)}</option>)}</select></div>
-        {loading ? <div className="nurse-empty">Loading approved doctors...</div> : filteredDoctors.length === 0 ? <div className="nurse-empty">No matching approved doctors.</div> : <div className="nurse-doctors">
-          {filteredDoctors.map(doctor => <article key={doctor.user_id}><div className="nurse-doctor-top"><span className="nurse-doctor-avatar">{(doctor.full_name || "D").charAt(0).toUpperCase()}</span><span className={`nurse-doctor-status ${doctor.availability?.status || "unknown"}`}>{statusLabel(doctor.availability?.status)}</span></div><h3>{doctor.full_name || "Doctor"}</h3><p>{doctor.specialization || "Speciality not recorded"}</p><small>{doctor.qualification || "Qualification not recorded"}</small><div className="nurse-doctor-meta"><b>{doctor.staff_code || "Staff code unavailable"}</b>{doctor.availability?.expected_available_at && <span>Expected: {new Date(doctor.availability.expected_available_at).toLocaleString()}</span>}</div></article>)}
-        </div>}
-      </section>
+        {/* WELCOME */}
 
-      <aside className="nurse-safety"><ShieldCheck size={20}/><div><strong>Clinical safety and escalation</strong><p>Do not delay emergency escalation while searching for a particular specialist. The triage evaluator remains in draft/shadow mode until clinical approval. Doctor assignment is a workflow request and requires confirmation.</p></div></aside>
-    </div>
-  </DashboardLayout>;
+        <header className="nurse-hero">
+          <div>
+            <span className="nurse-eyebrow">
+              NURSING / PATIENT CARE WORKSPACE
+            </span>
+
+            <h1>Welcome back, {staffName}</h1>
+
+            <p>
+              Manage registered patients, create visits
+              and access patient clinical records.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="nurse-refresh-button"
+            onClick={loadDashboard}
+            disabled={loading}
+          >
+            <RefreshCw
+              size={17}
+              className={loading ? "nurse-spin" : ""}
+            />
+
+            {loading ? "Refreshing..." : "Refresh dashboard"}
+          </button>
+        </header>
+
+        {/* ERROR */}
+
+        {error && (
+          <div className="nurse-alert" role="alert">
+            <AlertCircle size={19} />
+
+            <span>{error}</span>
+
+            <button
+              type="button"
+              onClick={loadDashboard}
+              disabled={loading}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* STATISTICS */}
+
+        <section
+          className="nurse-metrics"
+          aria-label="Nurse dashboard statistics"
+        >
+          <MetricCard
+            icon={Users}
+            title="Registered patients"
+            value={loading ? "—" : patients.length}
+            detail="Total patient records"
+            tone="teal"
+          />
+
+          <MetricCard
+            icon={ClipboardList}
+            title="Total visits"
+            value={loading ? "—" : visits.length}
+            detail="Created patient visits"
+            tone="blue"
+          />
+
+          <MetricCard
+            icon={CalendarDays}
+            title="Today's visits"
+            value={loading ? "—" : todayVisits}
+            detail="Visits recorded today"
+            tone="orange"
+          />
+
+          <MetricCard
+            icon={UserRound}
+            title="Patients with visits"
+            value={loading ? "—" : uniquePatientsWithVisits}
+            detail="Patients with visit records"
+            tone="purple"
+          />
+        </section>
+
+        {/* QUICK ACTIONS */}
+
+        <section className="nurse-panel">
+          <div className="nurse-section-heading">
+            <div>
+              <span>WORKSPACE</span>
+              <h2>Quick actions</h2>
+              <p>
+                Manage patients and their visit records.
+              </p>
+            </div>
+          </div>
+
+          <div className="nurse-actions-grid">
+            {quickActions.map((action) => (
+              <ActionCard
+                key={action.title}
+                icon={action.icon}
+                title={action.title}
+                description={action.description}
+                onClick={() => navigate(action.path)}
+              />
+            ))}
+          </div>
+        </section>
+
+        {/* PATIENT VISIT WORKFLOW */}
+
+        <section className="nurse-panel">
+          <div className="nurse-section-heading">
+            <div>
+              <span>PATIENT CARE WORKFLOW</span>
+
+              <h2>Patient visit management</h2>
+
+              <p>
+                All clinical activities are managed
+                through individual patient visits.
+              </p>
+            </div>
+          </div>
+
+          <div className="nurse-clinical-grid">
+
+            <article>
+              <span className="nurse-feature-icon">
+                <CalendarDays size={22} />
+              </span>
+
+              <span className="nurse-status-badge available">
+                Available
+              </span>
+
+              <h3>Create patient visit</h3>
+
+              <p>
+                Select a registered patient and create
+                a unique visit record. Clinical information
+                will be connected to that visit.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => navigate("/create-visit")}
+              >
+                Open created visits
+                <ArrowRight size={15} />
+              </button>
+            </article>
+
+            <article>
+              <span className="nurse-feature-icon">
+                <StethoscopeIcon />
+              </span>
+
+              <span className="nurse-status-badge available">
+                Visit-based workflow
+              </span>
+
+              <h3>Clinical assessment</h3>
+
+              <p>
+                Symptom assessment, vital signs and
+                clinical review are accessed through
+                the selected patient's visit.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => navigate("/create-visit")}
+              >
+                View patient visits
+                <ArrowRight size={15} />
+              </button>
+            </article>
+
+            <article>
+              <span className="nurse-feature-icon">
+                <ShieldCheck size={22} />
+              </span>
+
+              <span className="nurse-status-badge pending">
+                Clinical oversight
+              </span>
+
+              <h3>Clinical review</h3>
+
+              <p>
+                Clinical review remains part of the
+                patient-specific assessment workflow.
+                It is not removed from IntelliTriage.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => navigate("/create-visit")}
+              >
+                Select patient visit
+                <ArrowRight size={15} />
+              </button>
+            </article>
+
+          </div>
+        </section>
+
+        {/* RECENT CREATED VISITS */}
+
+        <section className="nurse-panel">
+          <div className="nurse-section-heading">
+            <div>
+              <span>RECENT ACTIVITY</span>
+
+              <h2>Recent patient visits</h2>
+
+              <p>
+                Latest visits retrieved from the backend.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="nurse-secondary-button"
+              onClick={() => navigate("/create-visit")}
+            >
+              All visits
+              <ArrowRight size={15} />
+            </button>
+          </div>
+
+          {loading ? (
+            <div className="nurse-empty">
+              Loading patient visits...
+            </div>
+          ) : visits.length === 0 ? (
+            <div className="nurse-empty">
+              <ClipboardList size={28} />
+
+              <strong>No visits created yet</strong>
+
+              <span>
+                Create a visit to start the patient
+                clinical workflow.
+              </span>
+
+              <button
+                type="button"
+                onClick={() => navigate("/create-visit")}
+              >
+                Create New Visit
+              </button>
+            </div>
+          ) : (
+            <div className="nurse-visits">
+              {visits.slice(0, 5).map((visit) => {
+                const patient = patientMap.get(
+                  visit.patient_id
+                );
+
+                return (
+                  <article key={visit.id}>
+                    <span className="nurse-visit-avatar">
+                      <UserRound size={21} />
+                    </span>
+
+                    <div className="nurse-visit-copy">
+                      <strong>
+                        {getPatientName(patient)}
+                      </strong>
+
+                      <small>
+                        {patient?.patient_code ||
+                          "Patient code unavailable"}
+                      </small>
+
+                      <p>
+                        {visit.chief_complaint ||
+                          "No chief complaint recorded"}
+                      </p>
+                    </div>
+
+                    <div className="nurse-visit-actions">
+                      <time>
+                        {formatDate(
+                          visit.visit_date || visit.created_at
+                        )}
+                      </time>
+
+                      <button
+                        type="button"
+                        onClick={() => openVisit(visit)}
+                        disabled={!patient}
+                      >
+                        Open visit
+                        <ArrowRight size={14} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* CLINICAL SAFETY */}
+
+        <aside className="nurse-safety">
+          <ShieldCheck size={21} />
+
+          <div>
+            <strong>Clinical safety and escalation</strong>
+
+            <p>
+              IntelliTriage supports clinical decision-making
+              and does not replace professional judgement.
+              Emergency escalation must not be delayed.
+              Clinical review and triage-support outputs
+              require appropriate clinical oversight.
+            </p>
+          </div>
+        </aside>
+
+      </div>
+    </DashboardLayout>
+  );
+}
+
+// Small icon wrapper
+function StethoscopeIcon() {
+  return <Activity size={22} />;
 }

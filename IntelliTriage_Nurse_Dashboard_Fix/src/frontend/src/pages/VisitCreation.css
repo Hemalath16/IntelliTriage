@@ -1,0 +1,120 @@
+
+/* Patient selector used when Create Visit is opened from the nurse sidebar. */
+.visit-patient-picker {
+  padding: 24px;
+  border: 1px solid #e0ebeb;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 5px 18px rgba(7, 54, 74, 0.045);
+}
+
+.visit-picker-header { margin-bottom: 20px; }
+
+.visit-patient-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  margin: 0 0 16px;
+  padding: 0 14px;
+  border: 1px solid #d4e1e1;
+  border-radius: 9px;
+  background: #fbfdfd;
+  color: #819198;
+}
+
+.visit-patient-search:focus-within {
+  border-color: #0b9689;
+  box-shadow: 0 0 0 3px rgba(11, 150, 137, 0.11);
+}
+
+.visit-patient-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #173e4d;
+  font: inherit;
+  font-size: 13px;
+}
+
+.visit-patient-list { display: flex; flex-direction: column; gap: 9px; }
+
+.visit-patient-option {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #e3ecec;
+  border-radius: 10px;
+  background: #fbfdfd;
+  color: #087f78;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .18s, background .18s, transform .18s;
+}
+
+.visit-patient-option:hover {
+  transform: translateY(-1px);
+  border-color: #a9d8ce;
+  background: #f3fbf8;
+}
+
+.visit-patient-option-avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 10px;
+  background: #e1f4ee;
+  color: #047d78;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.visit-patient-option-copy { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.visit-patient-option-copy strong { color: #173e4d; font-size: 13px; }
+.visit-patient-option-copy small { color: #84949a; font-size: 11px; overflow-wrap: anywhere; }
+
+.visit-picker-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 150px;
+  color: #82949e;
+  font-size: 12px;
+  text-align: center;
+}
+
+.visit-picker-state strong { color: #315365; font-size: 14px; }
+.visit-picker-state span { max-width: 480px; line-height: 1.6; }
+.visit-picker-spin { animation: visit-picker-spin 1s linear infinite; }
+@keyframes visit-picker-spin { to { transform: rotate(360deg); } }
+
+.visit-change-patient {
+  margin-left: auto;
+  padding: 8px 11px;
+  border: 1px solid #cde8e1;
+  border-radius: 8px;
+  background: #eff9f6;
+  color: #047d78;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 650px) {
+  .visit-patient-picker { padding: 18px; }
+  .visit-patient-option { padding: 11px; }
+  .visit-patient-option-copy small { line-height: 1.5; }
+  .visit-change-patient { align-self: flex-start; margin-left: 0; }
+}
+
+.visit-picker-error-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.visit-picker-retry { padding: 9px 12px; border: 1px solid #cde8e1; border-radius: 8px; background: #eff9f6; color: #047d78; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
