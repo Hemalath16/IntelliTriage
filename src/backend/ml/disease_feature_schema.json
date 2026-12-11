@@ -1,0 +1,51 @@
+{
+  "model_version": "intellitriage-disease-model-v1",
+  "feature_schema_version": "adult-patient-features-v1",
+  "target_column": "confirmed_diagnosis",
+  "patient_group_column": "patient_id",
+  "features": [
+    {
+      "name": "age_years",
+      "type": "numeric",
+      "source": "patient",
+      "field": "age"
+    },
+    {
+      "name": "gender",
+      "type": "categorical",
+      "source": "patient",
+      "field": "gender"
+    },
+    {
+      "name": "heart_rate",
+      "type": "numeric",
+      "source": "vital",
+      "field": "heart_rate"
+    },
+    {
+      "name": "respiratory_rate",
+      "type": "numeric",
+      "source": "vital",
+      "field": "respiratory_rate"
+    },
+    {
+      "name": "temperature",
+      "type": "numeric",
+      "source": "vital",
+      "field": "temperature"
+    },
+    {
+      "name": "oxygen_saturation",
+      "type": "numeric",
+      "source": "vital",
+      "field": "oxygen_saturation"
+    },
+    {
+      "name": "symptom_fever",
+      "type": "binary",
+      "source": "symptom",
+      "symptom_name": "fever",
+      "absence_means_false": false
+    }
+  ]
+}
