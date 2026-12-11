@@ -1,6 +1,7 @@
 
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+
 import {
   ArrowLeft,
   ClipboardCheck,
@@ -9,152 +10,159 @@ import {
   Clock,
   MessageSquare,
   RefreshCw,
-  ShieldCheck
+  ShieldCheck,
+  UserRound,
+  Activity
 } from "lucide-react";
 
 import { apiRequest } from "../services/api";
 import "./DoctorReview.css";
 
-function DoctorReview() {
-  const location = useLocation();
+
+const URGENCY_LEVELS = [
+  "Emergency",
+  "Urgent",
+  "Routine"
+];
+
+
+function formatValue(value) {
+  if (value === null || value === undefined || value === "") {
+    return "Not available";
+  }
+
+  if (Array.isArray(value)) {
+    return value.length
+      ? value.map(item => (
+          typeof item === "object"
+            ? JSON.stringify(item)
+            : String(item)
+        )).join(", ")
+      : "None recorded";
+  }
+
+  if (typeof value === "object") {
+    return JSON.stringify(value, null, 2);
+  }
+
+  return String(value);
+}
+
+
+function formatDate(value) {
+  if (!value) return "Not recorded";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+
+  return date.toLocaleString("en-IN");
+}
+
+
+export default function DoctorReview() {
   const navigate = useNavigate();
-  const { assessmentId: routeAssessmentId } = useParams();
+  const { assignmentId } = useParams();
 
-  // Assessment can be passed from the previous page.
-  const assessment = location.state?.assessment || {};
+  const token = sessionStorage.getItem(
+    "intellitriage_access_token"
+  );
 
-  const assessmentId =
-    routeAssessmentId ||
-    assessment.assessment_id ||
-    assessment.id ||
-    location.state?.assessmentId;
-
-  // Reuse the token passed through navigation, or the existing
-  // localStorage token if your login page stores it there.
-  const accessToken =
-    location.state?.accessToken ||
-    localStorage.getItem("access_token") ||
-    localStorage.getItem("accessToken");
+  const [record, setRecord] = useState(null);
 
   const [feedback, setFeedback] = useState("");
   const [correctedUrgency, setCorrectedUrgency] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
 
-  const [feedbackHistory, setFeedbackHistory] = useState([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const urgencyLevels = ["Emergency", "Urgent", "Routine"];
 
-  const getErrorMessage = (err) => {
-    if (err.status === 401) {
-      return "Your session may have expired. Please log in again.";
+  const loadRecord = useCallback(async () => {
+    if (!token) {
+      navigate("/login", { replace: true });
+      return;
     }
 
-    if (err.status === 403) {
-      return "Only authenticated doctors can submit clinical feedback.";
+    if (!assignmentId) {
+      setError("Assignment ID is missing.");
+      setLoading(false);
+      return;
     }
 
-    if (err.status === 404) {
-      return "The requested assessment or feedback record was not found.";
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await apiRequest(
+        `/api/doctor/assignments/${encodeURIComponent(assignmentId)}/clinical-record`,
+        { accessToken: token }
+      );
+
+      setRecord(response);
+
+    } catch (err) {
+      setError(
+        err.message || "Unable to retrieve assigned clinical records."
+      );
+
+      if (err.status === 401 || err.status === 403) {
+        sessionStorage.removeItem("intellitriage_access_token");
+        sessionStorage.removeItem("intellitriage_refresh_token");
+        sessionStorage.removeItem("intellitriage_staff");
+
+        navigate("/login", { replace: true });
+      }
+
+    } finally {
+      setLoading(false);
     }
+  }, [token, assignmentId, navigate]);
 
-    return err.message || "Something went wrong. Please try again.";
-  };
 
-  // Load feedback history when the page opens.
   useEffect(() => {
-    let active = true;
+    void loadRecord();
+  }, [loadRecord]);
 
-    async function loadFeedbackHistory() {
-      if (!assessmentId) {
-        setError("Assessment ID is missing. Please open this page from an assessment.");
-        setLoadingHistory(false);
-        return;
-      }
 
-      if (!accessToken) {
-        setError("Authentication token is missing. Please log in again.");
-        setLoadingHistory(false);
-        return;
-      }
-
-      try {
-        setLoadingHistory(true);
-
-        const response = await apiRequest(
-          `/api/triage/assessments/${encodeURIComponent(assessmentId)}/feedback-history`,
-          { accessToken }
-        );
-
-        if (!active) return;
-
-        const records =
-          Array.isArray(response) ? response :
-          response?.feedback_history ||
-          response?.history ||
-          response?.data ||
-          [];
-
-        setFeedbackHistory(Array.isArray(records) ? records : []);
-      } catch (err) {
-        if (active) {
-          setError(getErrorMessage(err));
-        }
-      } finally {
-        if (active) {
-          setLoadingHistory(false);
-        }
-      }
-    }
-
-    loadFeedbackHistory();
-
-    return () => {
-      active = false;
-    };
-  }, [assessmentId, accessToken]);
-
-  const handleFeedbackChange = (value) => {
-    setFeedback(value);
-    setError("");
-    setSuccess("");
-
-    if (value === "agree") {
-      setCorrectedUrgency("");
-      setCorrectionReason("");
-    }
-  };
-
-  const handleSubmit = async (event) => {
+  const submitFeedback = async (event) => {
     event.preventDefault();
 
     setError("");
     setSuccess("");
 
+    const assessmentId = record?.assessment_id;
+    const assignment = record?.assignment;
+
     if (!assessmentId) {
-      setError("Assessment ID is missing.");
+      setError(
+        "There is no assessment ID associated with this assignment."
+      );
       return;
     }
 
-    if (!accessToken) {
-      setError("Please log in again. Your authentication token is missing.");
+    if (assignment?.assignment_status !== "ACCEPTED") {
+      setError(
+        "Accept the assignment before submitting clinical feedback."
+      );
       return;
     }
 
     if (!feedback) {
-      setError("Please select agree or disagree.");
+      setError("Select agree or disagree.");
       return;
     }
 
     if (
       feedback === "disagree" &&
-      !urgencyLevels.includes(correctedUrgency)
+      !URGENCY_LEVELS.includes(correctedUrgency)
     ) {
-      setError("Please select a valid corrected urgency.");
+      setError("Select a valid corrected urgency.");
       return;
     }
 
@@ -162,20 +170,9 @@ function DoctorReview() {
       feedback === "disagree" &&
       !correctionReason.trim()
     ) {
-      setError("Please provide a correction reason.");
+      setError("Enter the clinical correction reason.");
       return;
     }
-
-    const payload =
-      feedback === "agree"
-        ? {
-            doctor_feedback: "agree"
-          }
-        : {
-            doctor_feedback: "disagree",
-            corrected_urgency: correctedUrgency,
-            correction_reason: correctionReason.trim()
-          };
 
     try {
       setSubmitting(true);
@@ -184,384 +181,558 @@ function DoctorReview() {
         `/api/triage/assessments/${encodeURIComponent(assessmentId)}/feedback`,
         {
           method: "POST",
-          body: payload,
-          accessToken
+          accessToken: token,
+          body: {
+            doctor_feedback: feedback,
+            corrected_urgency:
+              feedback === "disagree"
+                ? correctedUrgency
+                : null,
+            correction_reason:
+              feedback === "disagree"
+                ? correctionReason.trim()
+                : null
+          }
         }
       );
 
-      setSuccess("Doctor feedback submitted successfully.");
-
-      // Refresh feedback history after successful submission.
-      const historyResponse = await apiRequest(
-        `/api/triage/assessments/${encodeURIComponent(assessmentId)}/feedback-history`,
-        { accessToken }
-      );
-
-      const records =
-        Array.isArray(historyResponse) ? historyResponse :
-        historyResponse?.feedback_history ||
-        historyResponse?.history ||
-        historyResponse?.data ||
-        [];
-
-      setFeedbackHistory(Array.isArray(records) ? records : []);
+      setSuccess("Clinical feedback submitted successfully.");
 
       setFeedback("");
       setCorrectedUrgency("");
       setCorrectionReason("");
+
+      await loadRecord();
+
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(
+        err.message || "Unable to submit clinical feedback."
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const formatValue = (value) => {
-    if (value === null || value === undefined || value === "") {
-      return "Not available";
-    }
 
-    if (Array.isArray(value)) {
-      return value.length ? value.join(", ") : "None recorded";
-    }
+  if (loading) {
+    return (
+      <div className="doctor-review-page">
+        <p>Loading assigned clinical record...</p>
+      </div>
+    );
+  }
 
-    if (typeof value === "object") {
-      return JSON.stringify(value);
-    }
 
-    return String(value);
-  };
+  const patient = record?.patient || {};
+  const visit = record?.visit || {};
+  const assignment = record?.assignment || {};
+  const triage = record?.triage_assessment || null;
 
-  const formatDate = (value) => {
-    if (!value) return "Not available";
+  const symptoms = record?.symptoms || [];
+  const vitals = record?.vital_signs || null;
+  const observations = record?.clinical_observations || [];
+  const history = record?.feedback_history || [];
 
-    const date = new Date(value);
+  const patientName = (
+    `${patient.first_name || ""} ${patient.last_name || ""}`.trim()
+    || "Patient name unavailable"
+  );
 
-    return Number.isNaN(date.getTime())
-      ? String(value)
-      : date.toLocaleString();
-  };
-
-  const getHistoryFeedback = (item) =>
-    item.doctor_feedback ||
-    item.feedback ||
-    item.decision ||
-    "Not available";
-
-  const getHistoryUrgency = (item) =>
-    item.corrected_urgency ||
-    item.urgency ||
-    "Not specified";
-
-  const getHistoryReason = (item) =>
-    item.correction_reason ||
-    item.reason ||
-    "No correction reason recorded";
 
   return (
     <div className="doctor-review-page">
+
       <header className="doctor-review-header">
+
         <button
           className="doctor-review-back"
-          onClick={() => navigate(-1)}
           type="button"
+          onClick={() => navigate("/dashboard")}
         >
           <ArrowLeft size={18} />
-          Back
+          Dashboard
         </button>
 
         <div>
-          <h1>Doctor Review</h1>
-          <p>Clinical review and AI triage feedback</p>
+          <h1>Doctor Clinical Review</h1>
+          <p>Assigned patient and assessment review</p>
         </div>
+
+        <button
+          type="button"
+          onClick={loadRecord}
+          disabled={loading}
+        >
+          <RefreshCw size={17} />
+          Refresh
+        </button>
+
       </header>
+
 
       <main className="doctor-review-content">
 
         {error && (
-          <div className="doctor-review-alert error">
+          <div className="doctor-review-alert error" role="alert">
             <AlertCircle size={19} />
             <span>{error}</span>
           </div>
         )}
 
         {success && (
-          <div className="doctor-review-alert success">
+          <div className="doctor-review-alert success" role="status">
             <CheckCircle size={19} />
             <span>{success}</span>
           </div>
         )}
 
+
         <section className="doctor-review-card">
+
           <div className="doctor-review-card-heading">
-            <ClipboardCheck size={21} />
-            <h2>Assessment Information</h2>
+            <UserRound size={21} />
+            <h2>Patient Information</h2>
           </div>
 
           <div className="doctor-review-details">
+
             <div>
-              <span>Assessment ID</span>
-              <strong>{formatValue(assessmentId)}</strong>
+              <span>Patient name</span>
+              <strong>{patientName}</strong>
             </div>
 
             <div>
-              <span>Patient Code</span>
-              <strong>{formatValue(assessment.patient_code)}</strong>
+              <span>Patient code</span>
+              <strong>{formatValue(patient.patient_code)}</strong>
             </div>
 
             <div>
               <span>Patient ID</span>
-              <strong>{formatValue(assessment.patient_id)}</strong>
+              <strong>{formatValue(patient.id)}</strong>
+            </div>
+
+            <div>
+              <span>Date of birth</span>
+              <strong>{formatValue(patient.date_of_birth)}</strong>
+            </div>
+
+            <div>
+              <span>Gender</span>
+              <strong>{formatValue(patient.gender)}</strong>
             </div>
 
             <div>
               <span>Visit ID</span>
-              <strong>{formatValue(assessment.visit_id)}</strong>
+              <strong>{formatValue(visit.id)}</strong>
             </div>
 
-            <div>
-              <span>Evaluation Status</span>
-              <strong>
-                {formatValue(assessment.evaluation_status)}
-              </strong>
-            </div>
-
-            <div>
-              <span>AI Urgency Level</span>
-              <strong>
-                {formatValue(
-                  assessment.urgency_level ||
-                  assessment.urgency ||
-                  assessment.triage_level
-                )}
-              </strong>
-            </div>
           </div>
+
         </section>
 
+
         <section className="doctor-review-card">
+
+          <div className="doctor-review-card-heading">
+            <ClipboardCheck size={21} />
+            <h2>Assignment Information</h2>
+          </div>
+
+          <div className="doctor-review-details">
+
+            <div>
+              <span>Assignment ID</span>
+              <strong>{formatValue(assignment.id)}</strong>
+            </div>
+
+            <div>
+              <span>Assignment status</span>
+              <strong>{formatValue(assignment.assignment_status)}</strong>
+            </div>
+
+            <div>
+              <span>Department</span>
+              <strong>{formatValue(assignment.department)}</strong>
+            </div>
+
+            <div>
+              <span>Speciality</span>
+              <strong>{formatValue(assignment.speciality)}</strong>
+            </div>
+
+            <div>
+              <span>Assessment ID</span>
+              <strong>{formatValue(record?.assessment_id)}</strong>
+            </div>
+
+            <div>
+              <span>Assignment date</span>
+              <strong>{formatDate(assignment.created_at)}</strong>
+            </div>
+
+          </div>
+
+        </section>
+
+
+        <section className="doctor-review-card">
+
+          <div className="doctor-review-card-heading">
+            <Activity size={21} />
+            <h2>Symptoms Recorded by Nurse</h2>
+          </div>
+
+          {symptoms.length === 0 ? (
+            <p className="doctor-review-empty">
+              No symptoms were recorded for this visit.
+            </p>
+          ) : (
+            <div className="doctor-review-findings">
+
+              {symptoms.map((item, index) => (
+                <article key={`${item.symptom_name}-${index}`}>
+                  <h3>{item.symptom_name || "Symptom"}</h3>
+
+                  <p>
+                    Description: {formatValue(item.description)}
+                  </p>
+
+                  <p>
+                    Duration: {formatValue(item.duration)}
+                  </p>
+
+                  <p>
+                    Severity: {formatValue(item.severity)}
+                  </p>
+                </article>
+              ))}
+
+            </div>
+          )}
+
+        </section>
+
+
+        <section className="doctor-review-card">
+
+          <div className="doctor-review-card-heading">
+            <Activity size={21} />
+            <h2>Vital Signs</h2>
+          </div>
+
+          {vitals ? (
+            <pre className="doctor-review-data">
+              {JSON.stringify(vitals, null, 2)}
+            </pre>
+          ) : (
+            <p className="doctor-review-empty">
+              No vital-sign record was found for this visit.
+            </p>
+          )}
+
+        </section>
+
+
+        <section className="doctor-review-card">
+
+          <div className="doctor-review-card-heading">
+            <ClipboardCheck size={21} />
+            <h2>Structured Clinical Observations</h2>
+          </div>
+
+          {observations.length === 0 ? (
+            <p className="doctor-review-empty">
+              No structured observations were recorded for this assessment session.
+            </p>
+          ) : (
+            <div className="doctor-review-findings">
+
+              {observations.map((item, index) => (
+                <article key={item.observation_id || index}>
+
+                  <h3>
+                    {item.observation_name || item.observation_code}
+                  </h3>
+
+                  <p>
+                    Status: {formatValue(item.status)}
+                  </p>
+
+                  <p>
+                    Value: {formatValue(
+                      item.numeric_value ??
+                      item.text_value ??
+                      item.boolean_value
+                    )}
+                  </p>
+
+                  <p>
+                    Notes: {formatValue(item.notes)}
+                  </p>
+
+                  <p>
+                    Recorded: {formatDate(item.recorded_at)}
+                  </p>
+
+                </article>
+              ))}
+
+            </div>
+          )}
+
+        </section>
+
+
+        <section className="doctor-review-card">
+
           <div className="doctor-review-card-heading">
             <ShieldCheck size={21} />
             <h2>AI Assessment Findings</h2>
           </div>
 
-          <div className="doctor-review-findings">
-            <div>
-              <h3>Possible Conditions</h3>
+          {!triage ? (
+            <div className="doctor-review-empty">
+              <strong>No saved AI assessment is available.</strong>
               <p>
-                {formatValue(assessment.possible_conditions)}
+                The current evaluator may return draft/shadow findings
+                without creating a saved triage assessment.
+                Review the clinical observations and patient records.
+                Do not treat missing AI output as a clinical finding.
               </p>
             </div>
+          ) : (
+            <div className="doctor-review-findings">
 
-            <div>
-              <h3>Red Flags</h3>
-              <p>
-                {formatValue(assessment.red_flags)}
-              </p>
-            </div>
+              <article>
+                <h3>Urgency level stored in assessment</h3>
+                <p>{formatValue(triage.urgency_level)}</p>
+              </article>
 
-            <div>
-              <h3>AI Explanation</h3>
-              <p>
-                {formatValue(assessment.explanation)}
-              </p>
-            </div>
+              <article>
+                <h3>Possible conditions</h3>
+                <pre className="doctor-review-data">
+                  {formatValue(triage.possible_conditions)}
+                </pre>
+              </article>
 
-            <div>
-              <h3>Missing Information</h3>
-              <p>
-                {formatValue(assessment.missing_information)}
-              </p>
+              <article>
+                <h3>Red flags</h3>
+                <pre className="doctor-review-data">
+                  {formatValue(triage.red_flags)}
+                </pre>
+              </article>
+
+              <article>
+                <h3>Explanation</h3>
+                <pre className="doctor-review-data">
+                  {formatValue(triage.explanation)}
+                </pre>
+              </article>
+
+              <article>
+                <h3>Missing information</h3>
+                <pre className="doctor-review-data">
+                  {formatValue(triage.missing_information)}
+                </pre>
+              </article>
+
             </div>
-          </div>
+          )}
+
         </section>
 
-        <section className="doctor-review-card">
-          <div className="doctor-review-card-heading">
-            <MessageSquare size={21} />
-            <h2>Doctor Clinical Feedback</h2>
-          </div>
 
-          <p className="doctor-review-description">
-            Review the AI assessment and record your clinical agreement
-            or disagreement.
-          </p>
+        {triage && (
+          <section className="doctor-review-card">
 
-          <form onSubmit={handleSubmit}>
-            <div className="doctor-review-choice">
-              <label
-                className={`feedback-option ${
-                  feedback === "agree" ? "selected" : ""
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="doctor_feedback"
-                  value="agree"
-                  checked={feedback === "agree"}
-                  onChange={() => handleFeedbackChange("agree")}
-                />
-
-                <CheckCircle size={21} />
-
-                <span>
-                  <strong>Agree with AI assessment</strong>
-                  <small>Confirm agreement with the AI result.</small>
-                </span>
-              </label>
-
-              <label
-                className={`feedback-option ${
-                  feedback === "disagree" ? "selected" : ""
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="doctor_feedback"
-                  value="disagree"
-                  checked={feedback === "disagree"}
-                  onChange={() => handleFeedbackChange("disagree")}
-                />
-
-                <AlertCircle size={21} />
-
-                <span>
-                  <strong>Disagree with AI assessment</strong>
-                  <small>Provide a corrected urgency and reason.</small>
-                </span>
-              </label>
+            <div className="doctor-review-card-heading">
+              <MessageSquare size={21} />
+              <h2>Doctor Clinical Feedback</h2>
             </div>
 
-            {feedback === "disagree" && (
-              <div className="doctor-review-correction">
-                <label htmlFor="correctedUrgency">
-                  Corrected Urgency Level *
-                </label>
+            <p className="doctor-review-description">
+              Record your agreement or disagreement with the stored
+              triage assessment. Your feedback is saved through the
+              existing doctor-feedback backend function.
+            </p>
 
-                <select
-                  id="correctedUrgency"
-                  value={correctedUrgency}
-                  onChange={(event) =>
-                    setCorrectedUrgency(event.target.value)
-                  }
-                  required
-                >
-                  <option value="">Select corrected urgency</option>
-
-                  {urgencyLevels.map((level) => (
-                    <option key={level} value={level}>
-                      {level}
-                    </option>
-                  ))}
-                </select>
-
-                <label htmlFor="correctionReason">
-                  Clinical Correction Reason *
-                </label>
-
-                <textarea
-                  id="correctionReason"
-                  value={correctionReason}
-                  onChange={(event) =>
-                    setCorrectionReason(event.target.value)
-                  }
-                  placeholder="Explain the clinical reason for disagreeing..."
-                  rows={5}
-                  required
-                />
-              </div>
+            {assignment.assignment_status !== "ACCEPTED" && (
+              <p className="doctor-review-empty">
+                Accept this assignment before submitting feedback.
+              </p>
             )}
 
-            <button
-              type="submit"
-              className="doctor-review-submit"
-              disabled={submitting}
-            >
-              {submitting ? (
-                <>
-                  <RefreshCw size={17} className="review-spinner" />
-                  Submitting...
-                </>
-              ) : (
-                <>
-                  <CheckCircle size={17} />
-                  Submit Clinical Feedback
-                </>
+            <form onSubmit={submitFeedback}>
+
+              <div className="doctor-review-choice">
+
+                <label className={`feedback-option ${feedback === "agree" ? "selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="doctor_feedback"
+                    value="agree"
+                    checked={feedback === "agree"}
+                    onChange={() => setFeedback("agree")}
+                    disabled={assignment.assignment_status !== "ACCEPTED"}
+                  />
+
+                  <CheckCircle size={21} />
+
+                  <span>
+                    <strong>Agree with assessment</strong>
+                    <small>Record agreement with the stored assessment.</small>
+                  </span>
+                </label>
+
+
+                <label className={`feedback-option ${feedback === "disagree" ? "selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="doctor_feedback"
+                    value="disagree"
+                    checked={feedback === "disagree"}
+                    onChange={() => setFeedback("disagree")}
+                    disabled={assignment.assignment_status !== "ACCEPTED"}
+                  />
+
+                  <AlertCircle size={21} />
+
+                  <span>
+                    <strong>Disagree with assessment</strong>
+                    <small>Provide the corrected urgency and clinical reason.</small>
+                  </span>
+                </label>
+
+              </div>
+
+
+              {feedback === "disagree" && (
+                <div className="doctor-review-correction">
+
+                  <label htmlFor="correctedUrgency">
+                    Corrected urgency
+                  </label>
+
+                  <select
+                    id="correctedUrgency"
+                    value={correctedUrgency}
+                    onChange={event => setCorrectedUrgency(event.target.value)}
+                    required
+                  >
+                    <option value="">Select corrected urgency</option>
+
+                    {URGENCY_LEVELS.map(level => (
+                      <option value={level} key={level}>
+                        {level}
+                      </option>
+                    ))}
+
+                  </select>
+
+
+                  <label htmlFor="correctionReason">
+                    Clinical correction reason
+                  </label>
+
+                  <textarea
+                    id="correctionReason"
+                    value={correctionReason}
+                    onChange={event => setCorrectionReason(event.target.value)}
+                    rows={5}
+                    maxLength={3000}
+                    placeholder="Document the clinical reason for your correction."
+                    required
+                  />
+
+                </div>
               )}
-            </button>
-          </form>
-        </section>
+
+
+              <button
+                type="submit"
+                className="doctor-review-submit"
+                disabled={
+                  submitting ||
+                  assignment.assignment_status !== "ACCEPTED"
+                }
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw size={17} />
+                    Saving feedback...
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle size={17} />
+                    Submit clinical feedback
+                  </>
+                )}
+              </button>
+
+            </form>
+
+          </section>
+        )}
+
 
         <section className="doctor-review-card">
+
           <div className="doctor-review-card-heading">
             <Clock size={21} />
-            <h2>Previous Feedback History</h2>
+            <h2>Previous Doctor Feedback</h2>
           </div>
 
-          {loadingHistory ? (
-            <p className="doctor-review-empty">
-              Loading feedback history...
-            </p>
-          ) : feedbackHistory.length === 0 ? (
+          {history.length === 0 ? (
             <p className="doctor-review-empty">
               No previous feedback records available.
             </p>
           ) : (
             <div className="feedback-history-list">
-              {feedbackHistory.map((item, index) => (
+
+              {history.map(item => (
                 <article
                   className="feedback-history-item"
-                  key={
-                    item.id ||
-                    item.feedback_id ||
-                    `${index}-${getHistoryFeedback(item)}`
-                  }
+                  key={item.id}
                 >
+
                   <div className="history-item-top">
                     <strong>
-                      {formatValue(getHistoryFeedback(item)).toUpperCase()}
+                      {formatValue(item.doctor_feedback).toUpperCase()}
                     </strong>
 
-                    <span>
-                      {formatDate(
-                        item.created_at ||
-                        item.submitted_at ||
-                        item.feedback_date
-                      )}
-                    </span>
+                    <span>{formatDate(item.reviewed_at)}</span>
                   </div>
 
                   <p>
                     <b>Corrected urgency:</b>{" "}
-                    {formatValue(getHistoryUrgency(item))}
+                    {formatValue(item.corrected_urgency)}
                   </p>
 
                   <p>
                     <b>Correction reason:</b>{" "}
-                    {formatValue(getHistoryReason(item))}
+                    {formatValue(item.correction_reason)}
                   </p>
 
                   <p>
-                    <b>Doctor:</b>{" "}
-                    {formatValue(
-                      item.doctor_name ||
-                      item.created_by ||
-                      item.doctor_id
-                    )}
+                    <b>Doctor ID:</b>{" "}
+                    {formatValue(item.doctor_id)}
                   </p>
+
                 </article>
               ))}
+
             </div>
           )}
+
         </section>
+
 
         <p className="doctor-review-disclaimer">
           IntelliTriage supports clinical decision-making. It does not
-          replace professional medical judgment.
+          replace professional medical judgement.
         </p>
+
       </main>
     </div>
   );
 }
-
-export default DoctorReview;

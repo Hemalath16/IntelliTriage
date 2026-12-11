@@ -47,6 +47,7 @@ export default function App() {
               <Route path="/nurse/clinical-review" element={<NurseClinicalReview />} />
         <Route path="/doctor/availability" element={<DoctorAvailability />} />
         <Route path="/admin/doctor-availability" element={<AdminRoute><AdminDoctorAvailability /></AdminRoute>} />
+        <Route path="/doctor/assignments/:assignmentId/review" element={<DoctorReview />} />
 </Routes>
     </BrowserRouter>
   );

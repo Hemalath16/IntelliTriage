@@ -1,30 +1,503 @@
-import { useNavigate } from "react-router-dom";
-import { Activity, ArrowRight, BrainCircuit, CalendarClock, ClipboardCheck, ClipboardList, ShieldCheck, Stethoscope, Users } from "lucide-react";
-import DashboardLayout from "./DashboardLayout";
 
-export default function DoctorDashboard({ staffName = "Doctor" }) {
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import {
+  Activity,
+  ArrowRight,
+  BrainCircuit,
+  CalendarClock,
+  CheckCircle,
+  ClipboardCheck,
+  ClipboardList,
+  RefreshCw,
+  ShieldCheck,
+  Stethoscope,
+  Users,
+  XCircle
+} from "lucide-react";
+
+import DashboardLayout from "./DashboardLayout";
+import { apiRequest } from "../../services/api";
+import "./DoctorDashboard.css";
+
+
+const MENU_ITEMS = [
+  { name: "Overview", icon: Activity, path: "/dashboard" },
+  { name: "Patient Records", icon: Users, path: "/registered-patients" },
+  { name: "Assessment History", icon: ClipboardList, path: "/assessment-history" },
+  { name: "AI Triage Results", icon: BrainCircuit, path: "/ai-triage-results" },
+  { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" }
+];
+
+
+function formatDate(value) {
+  if (!value) return "Not recorded";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Not recorded";
+  }
+
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+
+function getPatientName(patient) {
+  return (
+    `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim()
+    || "Patient name unavailable"
+  );
+}
+
+
+function statusClass(status) {
+  return String(status || "UNKNOWN").toLowerCase();
+}
+
+
+export default function DoctorDashboard({
+  staffName = "Doctor"
+}) {
   const navigate = useNavigate();
-  const menuItems = [
-    { name: "Overview", icon: Activity },
-    { name: "Patients", icon: Users, path: "/registered-patients" },
-    { name: "Symptom Assessment", icon: Stethoscope, path: "/symptom-assessment" },
-    { name: "Assessment History", icon: ClipboardList, path: "/assessment-history" },
-    { name: "AI Triage Results", icon: BrainCircuit, path: "/ai-triage-results" },
-    { name: "Doctor Clinical Review", icon: ClipboardCheck, path: "/assessment-history" },
-    { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
-  ];
-  const cards = [
-    [Users, "Patient Records", "Access registered patient information.", "/registered-patients"],
-    [Stethoscope, "Symptom Assessment", "Review symptoms and saved visit information.", "/symptom-assessment"],
-    [ClipboardList, "Assessment History", "View recorded patient assessments.", "/assessment-history"],
-    [BrainCircuit, "AI Triage Results", "Review available draft triage evaluation records.", "/ai-triage-results"],
-    [ClipboardCheck, "Doctor Clinical Review", "Review and record clinical feedback.", "/assessment-history"],
-    [CalendarClock, "My Availability & Schedule", "Update availability, breaks and weekly duty hours.", "/doctor/availability"],
-  ];
-  return <DashboardLayout role="Doctor" staffName={staffName} menuItems={menuItems}>
-    <div className="dashboard-welcome"><div><h1>Welcome back, Dr. {staffName}!</h1><p>Review patient records, assess clinical information and manage your availability.</p></div></div>
-    <div className="dashboard-stats">{cards.map(([Icon, title, description, path]) => <button type="button" className="stat-card clickable-card" key={title} onClick={() => navigate(path)} style={{ fontFamily: "inherit", textAlign: "left", width: "100%", cursor: "pointer" }}><div className="stat-icon"><Icon/></div><h3>{title}</h3><p>{description}</p><span className="card-link">Open Section <ArrowRight size={15}/></span></button>)}</div>
-    <div className="dashboard-information"><h2><ShieldCheck size={21} style={{ verticalAlign: "middle", marginRight: 8 }}/>Clinical Review</h2><p>Clinical evaluator outputs remain in draft/shadow mode until the governing clinical protocol, validation evidence and supervisor approval are complete. Final urgency and disease prediction are not automatically enabled.</p></div>
-    <div className="dashboard-information"><h2><CalendarClock size={21} style={{ verticalAlign: "middle", marginRight: 8 }}/>Doctor Availability</h2><p>Update your current status and weekly duty schedule so the nurse-facing directory can distinguish available, busy, on-break, late, unavailable and on-call doctors.</p><button type="button" className="card-link" onClick={() => navigate("/doctor/availability")} style={{ border: 0, background: "transparent", cursor: "pointer", marginTop: 10 }}>Manage availability <ArrowRight size={15}/></button></div>
-  </DashboardLayout>;
+
+  const [assignments, setAssignments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const token = sessionStorage.getItem(
+    "intellitriage_access_token"
+  );
+
+
+  const loadAssignments = useCallback(async () => {
+    if (!token) {
+      navigate("/login", { replace: true });
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await apiRequest(
+        "/api/doctor/assignments/me",
+        { accessToken: token }
+      );
+
+      setAssignments(
+        Array.isArray(response?.assignments)
+          ? response.assignments
+          : []
+      );
+
+    } catch (err) {
+      setError(
+        err.message || "Unable to load doctor assignments."
+      );
+
+      if (err.status === 401 || err.status === 403) {
+        sessionStorage.removeItem("intellitriage_access_token");
+        sessionStorage.removeItem("intellitriage_refresh_token");
+        sessionStorage.removeItem("intellitriage_staff");
+
+        navigate("/login", { replace: true });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [token, navigate]);
+
+
+  useEffect(() => {
+    void loadAssignments();
+  }, [loadAssignments]);
+
+
+  const respondToAssignment = async (
+    assignment,
+    decision
+  ) => {
+    if (!assignment?.id) {
+      setError("Assignment ID is missing.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      decision === "ACCEPTED"
+        ? "Accept this patient assignment?"
+        : "Decline this patient assignment?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setBusyId(assignment.id);
+      setError("");
+      setMessage("");
+
+      const response = await apiRequest(
+        `/api/doctor/assignments/${encodeURIComponent(assignment.id)}/respond`,
+        {
+          method: "PATCH",
+          accessToken: token,
+          body: {
+            decision,
+            note: null
+          }
+        }
+      );
+
+      setMessage(
+        response?.message || `Assignment ${decision.toLowerCase()}.`
+      );
+
+      await loadAssignments();
+
+    } catch (err) {
+      setError(
+        err.message || "Unable to update assignment."
+      );
+    } finally {
+      setBusyId("");
+    }
+  };
+
+
+  const openClinicalReview = (assignment) => {
+    if (!assignment?.id) {
+      setError("Assignment ID is missing.");
+      return;
+    }
+
+    navigate(
+      `/doctor/assignments/${encodeURIComponent(assignment.id)}/review`,
+      {
+        state: {
+          assignment
+        }
+      }
+    );
+  };
+
+
+  const pendingCount = assignments.filter(
+    item => item.assignment_status === "REQUESTED"
+  ).length;
+
+  const acceptedCount = assignments.filter(
+    item => item.assignment_status === "ACCEPTED"
+  ).length;
+
+  const completedCount = assignments.filter(
+    item => item.assignment_status === "COMPLETED"
+  ).length;
+
+
+  return (
+    <DashboardLayout
+      role="Doctor"
+      staffName={staffName}
+      menuItems={MENU_ITEMS}
+    >
+
+      <div className="doctor-dashboard">
+
+        <header className="doctor-dashboard-hero">
+          <div>
+            <span className="doctor-eyebrow">
+              DOCTOR / CLINICAL WORKSPACE
+            </span>
+
+            <h1>Welcome back, Dr. {staffName}</h1>
+
+            <p>
+              Review assigned patients, respond to referrals
+              and record clinical feedback.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="doctor-refresh-button"
+            onClick={loadAssignments}
+            disabled={loading}
+          >
+            <RefreshCw size={17} />
+            {loading ? "Refreshing..." : "Refresh"}
+          </button>
+        </header>
+
+
+        {error && (
+          <div className="doctor-alert error" role="alert">
+            {error}
+          </div>
+        )}
+
+        {message && (
+          <div className="doctor-alert success" role="status">
+            {message}
+          </div>
+        )}
+
+
+        <section className="doctor-stat-grid">
+
+          <article className="doctor-stat-card">
+            <ClipboardList size={23} />
+            <span>Pending requests</span>
+            <strong>{loading ? "—" : pendingCount}</strong>
+          </article>
+
+          <article className="doctor-stat-card">
+            <ClipboardCheck size={23} />
+            <span>Accepted assignments</span>
+            <strong>{loading ? "—" : acceptedCount}</strong>
+          </article>
+
+          <article className="doctor-stat-card">
+            <CheckCircle size={23} />
+            <span>Completed assignments</span>
+            <strong>{loading ? "—" : completedCount}</strong>
+          </article>
+
+        </section>
+
+
+        <section className="doctor-section">
+
+          <div className="doctor-section-heading">
+            <div>
+              <span>REFERRAL MANAGEMENT</span>
+              <h2>Patient assignment requests</h2>
+              <p>
+                Requests sent by nurses through the approved
+                speciality-routing workflow.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={loadAssignments}
+              disabled={loading}
+            >
+              <RefreshCw size={16} />
+              Refresh list
+            </button>
+          </div>
+
+
+          {loading ? (
+            <div className="doctor-empty">
+              Loading assignment requests...
+            </div>
+          ) : assignments.length === 0 ? (
+            <div className="doctor-empty">
+              <ClipboardList size={32} />
+              <strong>No assignment requests</strong>
+              <p>
+                New nurse referrals will appear here.
+              </p>
+            </div>
+          ) : (
+
+            <div className="doctor-assignment-list">
+
+              {assignments.map(assignment => {
+                const patient = assignment.patient || {};
+                const status = assignment.assignment_status;
+                const isBusy = busyId === assignment.id;
+
+                return (
+                  <article
+                    className="doctor-assignment-card"
+                    key={assignment.id}
+                  >
+
+                    <div className="doctor-assignment-top">
+                      <div>
+                        <span className="doctor-patient-code">
+                          {patient.patient_code || "Patient code unavailable"}
+                        </span>
+
+                        <h3>{getPatientName(patient)}</h3>
+                      </div>
+
+                      <span
+                        className={`doctor-assignment-status ${statusClass(status)}`}
+                      >
+                        {status || "UNKNOWN"}
+                      </span>
+                    </div>
+
+
+                    <div className="doctor-assignment-details">
+
+                      <div>
+                        <span>Department</span>
+                        <strong>
+                          {assignment.department || "Not specified"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Speciality</span>
+                        <strong>
+                          {assignment.speciality || "Not specified"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Presentation</span>
+                        <strong>
+                          {assignment.presentation_key || "Not specified"}
+                        </strong>
+                      </div>
+
+                      <div>
+                        <span>Requested on</span>
+                        <strong>
+                          {formatDate(assignment.created_at)}
+                        </strong>
+                      </div>
+
+                    </div>
+
+
+                    <div className="doctor-assignment-reason">
+                      <strong>Routing reason</strong>
+                      <p>
+                        {assignment.routing_reason || "No routing reason recorded."}
+                      </p>
+                    </div>
+
+
+                    <div className="doctor-assignment-actions">
+
+                      {status === "REQUESTED" && (
+                        <>
+                          <button
+                            type="button"
+                            className="doctor-accept-button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              respondToAssignment(
+                                assignment,
+                                "ACCEPTED"
+                              )
+                            }
+                          >
+                            <CheckCircle size={16} />
+                            {isBusy ? "Processing..." : "Accept"}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="doctor-decline-button"
+                            disabled={isBusy}
+                            onClick={() =>
+                              respondToAssignment(
+                                assignment,
+                                "DECLINED"
+                              )
+                            }
+                          >
+                            <XCircle size={16} />
+                            Decline
+                          </button>
+                        </>
+                      )}
+
+
+                      {status === "ACCEPTED" && (
+                        <button
+                          type="button"
+                          className="doctor-review-button"
+                          onClick={() =>
+                            openClinicalReview(assignment)
+                          }
+                        >
+                          <ClipboardCheck size={16} />
+                          Open clinical review
+                          <ArrowRight size={16} />
+                        </button>
+                      )}
+
+
+                      {status === "COMPLETED" && (
+                        <span className="doctor-completed-note">
+                          Assignment completed
+                        </span>
+                      )}
+
+
+                      {status === "DECLINED" && (
+                        <span className="doctor-declined-note">
+                          Assignment declined
+                        </span>
+                      )}
+
+                    </div>
+
+                  </article>
+                );
+              })}
+
+            </div>
+          )}
+
+        </section>
+
+
+        <section className="doctor-section doctor-availability-panel">
+
+          <div>
+            <ShieldCheck size={23} />
+
+            <div>
+              <h2>Doctor availability</h2>
+              <p>
+                Keep your current availability and weekly
+                schedule updated for nurse-facing recommendations.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate("/doctor/availability")}
+          >
+            Manage availability
+            <ArrowRight size={16} />
+          </button>
+
+        </section>
+
+
+        <section className="doctor-safety-note">
+          <ShieldCheck size={21} />
+
+          <p>
+            IntelliTriage supports clinical decision-making
+            and does not replace professional medical judgement.
+            Doctors remain responsible for their clinical decisions.
+            Draft evaluator findings must not be treated as a
+            validated diagnosis or final urgency classification.
+          </p>
+        </section>
+
+      </div>
+
+    </DashboardLayout>
+  );
 }
