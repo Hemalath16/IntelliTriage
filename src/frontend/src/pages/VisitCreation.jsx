@@ -29,10 +29,16 @@ function getAccessToken() {
 }
 
 function getPatientName(patient) {
-  return (
-    `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim() ||
-    "Unknown patient"
-  );
+  if (!patient) return "Unknown patient";
+
+  const fullName = [
+    patient.first_name || "",
+    patient.last_name || "",
+  ]
+    .join(" ")
+    .trim();
+
+  return fullName || patient.full_name || patient.name || "Unknown patient";
 }
 
 function formatDate(value) {
@@ -53,6 +59,16 @@ function formatDate(value) {
   });
 }
 
+function extractList(response, key) {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.[key])) return response[key];
+  if (Array.isArray(response?.data?.[key])) return response.data[key];
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.[key]?.data)) return response[key].data;
+
+  return [];
+}
+
 // --------------------------------------------------
 // MAIN COMPONENT
 // --------------------------------------------------
@@ -63,20 +79,15 @@ export default function VisitCreation() {
 
   const initialPatient = location.state?.patient || null;
 
-  // Previously created visits
   const [visits, setVisits] = useState([]);
-
-  // Registered patients are used only for new visit selection
   const [patients, setPatients] = useState([]);
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  // Search
   const [search, setSearch] = useState("");
+  const [patientSearch, setPatientSearch] = useState("");
 
-  // Create visit form
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState(
     initialPatient?.id || ""
@@ -85,11 +96,20 @@ export default function VisitCreation() {
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [visitType, setVisitType] = useState("");
 
-  const [patientSearch, setPatientSearch] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  // Create a lookup table so each visit can display its patient details.
+  const patientMap = useMemo(() => {
+    return new Map(
+      patients
+        .filter((patient) => patient?.id)
+        .map((patient) => [String(patient.id), patient])
+    );
+  }, [patients]);
 
   // ------------------------------------------------
-  // LOAD CREATED VISITS AND PATIENT DETAILS
+  // LOAD VISITS AND REGISTERED PATIENTS
   // ------------------------------------------------
 
   const loadData = useCallback(async () => {
@@ -106,38 +126,56 @@ export default function VisitCreation() {
     try {
       const [visitResponse, patientResponse] = await Promise.all([
         apiRequest("/api/nurse/visits", {
+          method: "GET",
           accessToken: token,
         }),
-
         apiRequest("/api/nurse/patients", {
+          method: "GET",
           accessToken: token,
         }),
       ]);
 
-      const visitList = Array.isArray(visitResponse?.visits)
-        ? visitResponse.visits
-        : [];
+      const patientList = extractList(patientResponse, "patients");
+      const visitList = extractList(visitResponse, "visits");
 
-      const patientList = Array.isArray(patientResponse?.patients)
-        ? patientResponse.patients
-        : [];
-
-      setVisits(visitList);
       setPatients(patientList);
-    } catch (err) {
-      console.error("Visit list loading error:", err);
 
-      if (err?.status === 401 || err?.status === 403) {
+      // Attach patient details to each visit using patient_id.
+      const patientLookup = new Map(
+        patientList
+          .filter((patient) => patient?.id)
+          .map((patient) => [String(patient.id), patient])
+      );
+
+      const visitsWithPatients = visitList.map((visit) => {
+        const relatedPatient =
+          visit.patient ||
+          patientLookup.get(String(visit.patient_id || ""));
+
+        return {
+          ...visit,
+          id: visit.id || visit.visit_id,
+          patient: relatedPatient || null,
+        };
+      });
+
+      setVisits(
+        visitsWithPatients.filter((visit) => visit.id)
+      );
+    } catch (err) {
+      console.error("Unable to load nurse visits:", err);
+
+      if (err?.status === 401) {
         sessionStorage.removeItem("intellitriage_access_token");
         sessionStorage.removeItem("intellitriage_refresh_token");
         sessionStorage.removeItem("intellitriage_staff");
-
         navigate("/login", { replace: true });
         return;
       }
 
       setError(
-        err?.message || "Unable to retrieve created visits."
+        err?.message ||
+          "Unable to load visits and patients. Please try again."
       );
     } finally {
       setLoading(false);
@@ -147,111 +185,79 @@ export default function VisitCreation() {
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void loadData();
-    }, -10);
+    }, 0);
 
     return () => window.clearTimeout(timeoutId);
   }, [loadData]);
 
   // ------------------------------------------------
-  // MAP VISITS TO PATIENT DETAILS
-  // ------------------------------------------------
-
-  const patientMap = useMemo(() => {
-    return new Map(
-      patients.map((patient) => [
-        patient.id,
-        patient,
-      ])
-    );
-  }, [patients]);
-
-  const visitRecords = useMemo(() => {
-    return visits.map((visit) => ({
-      ...visit,
-      patient: patientMap.get(visit.patient_id) || null,
-    }));
-  }, [visits, patientMap]);
-
-  // ------------------------------------------------
-  // SEARCH CREATED VISITS
+  // FILTER VISITS
   // ------------------------------------------------
 
   const filteredVisits = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const searchValue = search.trim().toLowerCase();
 
-    if (!query) return visitRecords;
+    if (!searchValue) return visits;
 
-    return visitRecords.filter((visit) => {
-      const patient = visit.patient;
+    return visits.filter((visit) => {
+      const patient = visit.patient || {};
 
-      const searchableText = [
-        patient?.first_name,
-        patient?.last_name,
-        patient?.patient_code,
-        patient?.phone,
+      const searchableValues = [
+        getPatientName(patient),
+        patient.patient_code,
+        patient.id,
         visit.id,
+        visit.patient_id,
         visit.chief_complaint,
         visit.visit_type,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
+      ];
 
-      return searchableText.includes(query);
+      return searchableValues.some((value) =>
+        String(value || "").toLowerCase().includes(searchValue)
+      );
     });
-  }, [visitRecords, search]);
+  }, [visits, search]);
 
   // ------------------------------------------------
-  // FILTER PATIENTS FOR NEW VISIT
+  // FILTER REGISTERED PATIENTS FOR NEW VISIT
   // ------------------------------------------------
 
   const filteredPatients = useMemo(() => {
-    const query = patientSearch.trim().toLowerCase();
+    const searchValue = patientSearch.trim().toLowerCase();
+
+    if (!searchValue) return patients;
 
     return patients.filter((patient) => {
-      if (!query) return true;
-
-      const searchableText = [
-        patient.first_name,
-        patient.last_name,
+      return [
+        getPatientName(patient),
         patient.patient_code,
-        patient.phone,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
-      return searchableText.includes(query);
+        patient.id,
+      ].some((value) =>
+        String(value || "").toLowerCase().includes(searchValue)
+      );
     });
   }, [patients, patientSearch]);
 
   // ------------------------------------------------
-  // OPEN CREATE VISIT FORM
+  // CREATE FORM CONTROLS
   // ------------------------------------------------
 
   const openCreateForm = () => {
-    setShowCreateForm(true);
     setError("");
     setSuccess("");
-
-    if (initialPatient?.id) {
-      setSelectedPatientId(initialPatient.id);
-    }
+    setPatientSearch("");
+    setChiefComplaint("");
+    setVisitType("");
+    setSelectedPatientId(initialPatient?.id || "");
+    setShowCreateForm(true);
   };
-
-  // ------------------------------------------------
-  // CLOSE CREATE VISIT FORM
-  // ------------------------------------------------
 
   const closeCreateForm = () => {
     if (submitting) return;
 
     setShowCreateForm(false);
-    setSelectedPatientId("");
-    setChiefComplaint("");
-    setVisitType("");
-    setPatientSearch("");
     setError("");
+    setPatientSearch("");
   };
 
   // ------------------------------------------------
@@ -309,31 +315,29 @@ export default function VisitCreation() {
       const savedVisit =
         response?.visit?.[0] ||
         response?.visit ||
+        response?.data?.visit?.[0] ||
         response?.data?.visit ||
+        response?.data ||
         null;
 
       const savedVisitId =
         response?.visit_id ||
+        response?.data?.visit_id ||
         savedVisit?.id ||
         savedVisit?.visit_id;
 
       if (!savedVisitId) {
         throw new Error(
-          "Visit response did not contain a Visit ID."
+          "The server response did not contain a Visit ID. Please check the backend response."
         );
       }
 
-      setSuccess(
-        `Visit created successfully. Visit ID: ${savedVisitId}`
-      );
-
+      setShowCreateForm(false);
       setChiefComplaint("");
       setVisitType("");
       setSelectedPatientId("");
       setPatientSearch("");
-      setShowCreateForm(false);
 
-      // Reload the actual backend visit list.
       await loadData();
 
       setSuccess(
@@ -351,9 +355,7 @@ export default function VisitCreation() {
         return;
       }
 
-      setError(
-        err?.message || "Unable to create the visit."
-      );
+      setError(err?.message || "Unable to create the visit.");
     } finally {
       setSubmitting(false);
     }
@@ -366,7 +368,7 @@ export default function VisitCreation() {
   const openVisit = (visit) => {
     if (!visit?.id || !visit?.patient) {
       setError(
-        "Patient details are unavailable for this visit."
+        "Patient details are unavailable for this visit. Refresh the page and try again."
       );
       return;
     }
@@ -387,7 +389,6 @@ export default function VisitCreation() {
   return (
     <div className="visit-page">
       <main className="visit-container">
-
         {/* HEADER */}
 
         <header className="visit-header">
@@ -429,9 +430,7 @@ export default function VisitCreation() {
 
             <div>
               <small>Total visits created</small>
-              <strong>
-                {loading ? "—" : visits.length}
-              </strong>
+              <strong>{loading ? "—" : visits.length}</strong>
             </div>
           </article>
 
@@ -445,7 +444,9 @@ export default function VisitCreation() {
               <strong>
                 {loading
                   ? "—"
-                  : new Set(visits.map((visit) => visit.patient_id)).size}
+                  : new Set(
+                      visits.map((visit) => visit.patient_id)
+                    ).size}
               </strong>
             </div>
           </article>
@@ -476,10 +477,9 @@ export default function VisitCreation() {
           </article>
         </section>
 
-        {/* MAIN VISIT LIST */}
+        {/* CREATED VISITS LIST */}
 
         <section className="visit-list-panel">
-
           <div className="visit-list-heading">
             <div>
               <span className="visit-eyebrow">
@@ -503,7 +503,7 @@ export default function VisitCreation() {
             </button>
           </div>
 
-          {/* SEARCH */}
+          {/* SEARCH AND REFRESH */}
 
           <div className="visit-search-toolbar">
             <label className="visit-search-box">
@@ -547,6 +547,7 @@ export default function VisitCreation() {
             <div className="visit-error" role="alert">
               <AlertCircle size={18} />
               {error}
+
               <button
                 type="button"
                 onClick={() => setError("")}
@@ -561,6 +562,7 @@ export default function VisitCreation() {
             <div className="visit-success-message" role="status">
               <CheckCircle size={18} />
               {success}
+
               <button
                 type="button"
                 onClick={() => setSuccess("")}
@@ -571,7 +573,7 @@ export default function VisitCreation() {
             </div>
           )}
 
-          {/* LOADING */}
+          {/* LOADING OR VISIT LIST */}
 
           {loading ? (
             <div className="visit-empty-state">
@@ -580,9 +582,6 @@ export default function VisitCreation() {
               <p>Retrieving visit records from the backend.</p>
             </div>
           ) : filteredVisits.length === 0 ? (
-
-            /* EMPTY STATE */
-
             <div className="visit-empty-state">
               <ClipboardList size={38} />
 
@@ -610,9 +609,6 @@ export default function VisitCreation() {
               )}
             </div>
           ) : (
-
-            /* CREATED VISITS TABLE */
-
             <div className="visit-table-wrapper">
               <table className="visit-table">
                 <thead>
@@ -655,8 +651,7 @@ export default function VisitCreation() {
                       </td>
 
                       <td>
-                        {visit.chief_complaint ||
-                          "Not recorded"}
+                        {visit.chief_complaint || "Not recorded"}
                       </td>
 
                       <td>
@@ -695,7 +690,7 @@ export default function VisitCreation() {
           </div>
         </section>
 
-        {/* CREATE NEW VISIT FORM */}
+        {/* CREATE NEW VISIT MODAL */}
 
         {showCreateForm && (
           <div
@@ -796,7 +791,7 @@ export default function VisitCreation() {
                       <span>
                         Selected:{" "}
                         {getPatientName(
-                          patientMap.get(selectedPatientId)
+                          patientMap.get(String(selectedPatientId))
                         )}
                       </span>
                     </div>
@@ -874,7 +869,10 @@ export default function VisitCreation() {
                   >
                     {submitting ? (
                       <>
-                        <RefreshCw size={17} className="visit-spin" />
+                        <RefreshCw
+                          size={17}
+                          className="visit-spin"
+                        />
                         Creating...
                       </>
                     ) : (
@@ -889,7 +887,6 @@ export default function VisitCreation() {
             </section>
           </div>
         )}
-
       </main>
     </div>
   );
