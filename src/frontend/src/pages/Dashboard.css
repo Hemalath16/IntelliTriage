@@ -1,6 +1,7 @@
 
 /* =========================================
-   INTELLITRIAGE - PREMIUM ADMIN DASHBOARD
+   INTELLITRIAGE - SHARED ROLE DASHBOARD
+   Admin | Doctor | Nurse | Receptionist
 ========================================= */
 
 .dashboard-container {
@@ -25,7 +26,12 @@
   flex-direction: column;
   padding: 25px 19px;
   box-sizing: border-box;
-  background: linear-gradient(180deg, #022D48 0%, #033b50 55%, #047D78 130%);
+  background: linear-gradient(
+    180deg,
+    #022D48 0%,
+    #033b50 55%,
+    #047D78 130%
+  );
   color: white;
   box-shadow: 8px 0 30px rgba(2, 45, 72, 0.12);
   position: relative;
@@ -142,7 +148,7 @@
   border-color: rgba(255,255,255,0.16);
   color: white;
   font-weight: 750;
-  box-shadow: 0 7px 20px rgba(0, 180, 160, 0.2);
+  box-shadow: 0 7px 20px rgba(0,180,160,0.2);
 }
 
 .dashboard-menu-item.active::before {
@@ -154,6 +160,18 @@
   height: 60%;
   border-radius: 0 5px 5px 0;
   background: #a5f3e4;
+}
+
+.dashboard-menu-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.dashboard-menu-item:disabled:hover {
+  background: transparent;
+  border-color: transparent;
+  color: #e1f0f1;
 }
 
 /* LOGOUT */
@@ -177,8 +195,8 @@
 
 .dashboard-logout:hover {
   color: white;
-  background: rgba(255, 100, 100, 0.13);
-  border-color: rgba(255, 150, 150, 0.18);
+  background: rgba(255,100,100,0.13);
+  border-color: rgba(255,150,150,0.18);
 }
 
 /* MAIN CONTENT */
@@ -346,7 +364,7 @@
 
 .dashboard-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 23px;
   margin-bottom: 32px;
 }
@@ -355,6 +373,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  min-width: 0;
   min-height: 160px;
   padding: 25px;
   border: 1px solid rgba(255,255,255,0.9);
@@ -365,22 +384,28 @@
   cursor: default;
 }
 
-.stat-card:nth-child(1) {
+.stat-card:nth-child(4n + 1) {
   --card-accent: #079b91;
   --card-soft: #d9f6f0;
   --card-glow: rgba(7,155,145,0.14);
 }
 
-.stat-card:nth-child(2) {
+.stat-card:nth-child(4n + 2) {
   --card-accent: #5284e8;
   --card-soft: #e1eaff;
   --card-glow: rgba(82,132,232,0.14);
 }
 
-.stat-card:nth-child(3) {
+.stat-card:nth-child(4n + 3) {
   --card-accent: #9460db;
   --card-soft: #efe5ff;
   --card-glow: rgba(148,96,219,0.14);
+}
+
+.stat-card:nth-child(4n + 4) {
+  --card-accent: #d58a38;
+  --card-soft: #fff0dc;
+  --card-glow: rgba(213,138,56,0.14);
 }
 
 .stat-card::after {
@@ -401,12 +426,11 @@
   box-shadow: 0 15px 30px var(--card-glow);
 }
 
-/* CLICKABLE STAFF MANAGEMENT CARD */
-
 .stat-card.clickable-card {
   cursor: pointer;
   border-color: #ccebe5;
   text-align: left;
+  font-family: inherit;
 }
 
 .stat-card.clickable-card:hover {
@@ -487,6 +511,7 @@
   position: relative;
   overflow: hidden;
   padding: 30px;
+  margin-bottom: 22px;
   border: 1px solid #e4eeee;
   border-radius: 19px;
   background: rgba(255,255,255,0.95);
@@ -515,6 +540,12 @@
   color: #82939e;
   font-size: 14px;
   line-height: 1.8;
+}
+
+/* MOBILE SIDEBAR OVERLAY */
+
+.sidebar-overlay {
+  display: none;
 }
 
 /* TABLET */
@@ -555,6 +586,7 @@
     height: 100vh;
     overflow-y: auto;
     transform: translateX(-105%);
+    z-index: 10;
   }
 
   .dashboard-sidebar.sidebar-open {
@@ -564,6 +596,8 @@
 
   .dashboard-main {
     width: 100%;
+    position: relative;
+    z-index: 1;
   }
 
   .sidebar-toggle {
@@ -613,6 +647,20 @@
   .dashboard-information {
     padding: 25px 22px;
   }
+
+  .sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: none;
+    background: rgba(2,25,40,0.48);
+    cursor: pointer;
+    animation: overlayReveal 0.25s ease;
+  }
 }
 
 /* SMALL MOBILE */
@@ -640,11 +688,33 @@
   }
 }
 
+/* ANIMATIONS */
+
+@keyframes overlayReveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ACCESSIBILITY */
+
+.dashboard-menu-item:focus-visible,
+.dashboard-logout:focus-visible,
+.sidebar-toggle:focus-visible,
+.notification-button:focus-visible {
+  outline: 3px solid #08b8a7;
+  outline-offset: 3px;
+}
+
 /* REDUCED MOTION */
 
 @media (prefers-reduced-motion: reduce) {
   .dashboard-welcome,
-  .dashboard-content {
+  .dashboard-content,
+  .sidebar-overlay {
     animation: none;
   }
 
@@ -655,138 +725,4 @@
   .card-link {
     transition: none;
   }
-}
-
-
-
-/* =========================================
-   MOBILE SIDEBAR OVERLAY
-========================================= */
-
-.sidebar-overlay {
-  display: none;
-}
-
-@media (max-width: 760px) {
-  .sidebar-overlay {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 8;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: none;
-    background: rgba(2, 25, 40, 0.48);
-    cursor: pointer;
-    animation: overlayReveal 0.25s ease;
-  }
-
-  .dashboard-sidebar {
-    z-index: 10;
-  }
-
-  .dashboard-main {
-    position: relative;
-    z-index: 1;
-  }
-}
-
-@keyframes overlayReveal {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-/* SIDEBAR KEYBOARD ACCESSIBILITY */
-
-.dashboard-menu-item:focus-visible,
-.dashboard-logout:focus-visible,
-.sidebar-toggle:focus-visible,
-.notification-button:focus-visible {
-  outline: 3px solid #08b8a7;
-  outline-offset: 3px;
-}
-
-.dashboard-menu-item:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.dashboard-menu-item:disabled:hover {
-  background: transparent;
-  border-color: transparent;
-  color: #e1f0f1;
-}
-
-
-
-/* =========================================
-   MOBILE SIDEBAR OVERLAY
-========================================= */
-
-.sidebar-overlay {
-  display: none;
-}
-
-@media (max-width: 760px) {
-  .sidebar-overlay {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 8;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    border: none;
-    background: rgba(2, 25, 40, 0.48);
-    cursor: pointer;
-    animation: overlayReveal 0.25s ease;
-  }
-
-  .dashboard-sidebar {
-    z-index: 10;
-  }
-
-  .dashboard-main {
-    position: relative;
-    z-index: 1;
-  }
-}
-
-@keyframes overlayReveal {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-/* SIDEBAR KEYBOARD ACCESSIBILITY */
-
-.dashboard-menu-item:focus-visible,
-.dashboard-logout:focus-visible,
-.sidebar-toggle:focus-visible,
-.notification-button:focus-visible {
-  outline: 3px solid #08b8a7;
-  outline-offset: 3px;
-}
-
-.dashboard-menu-item:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.dashboard-menu-item:disabled:hover {
-  background: transparent;
-  border-color: transparent;
-  color: #e1f0f1;
 }

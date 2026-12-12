@@ -7,7 +7,12 @@ import {
   Activity,
   ArrowRight,
   ClipboardList,
-  ShieldCheck
+  ShieldCheck,
+  Search,
+  UserRound,
+  History,
+  CalendarDays,
+  Clock
 } from "lucide-react";
 
 import DashboardLayout from "./DashboardLayout";
@@ -18,31 +23,96 @@ function ReceptionistDashboard({
   const navigate = useNavigate();
 
   const menuItems = [
-    { name: "Overview", icon: Activity },
+    {
+      name: "Overview",
+      icon: Activity,
+      path: "/receptionist-dashboard"
+    },
+    {
+      name: "Register Patient",
+      icon: UserPlus,
+      path: "/patient-registration"
+    },
     {
       name: "Registered Patients",
       icon: Users,
       path: "/registered-patients"
     },
     {
-      name: "Register Patient",
-      icon: UserPlus,
-      path: "/patient-registration"
+      name: "Patient Visit List",
+      icon: History,
+      path: "/registered-patients"
+    },
+    {
+      name: "Appointment Management",
+      icon: CalendarDays,
+      path: "/appointments"
+    },
+    {
+      name: "Queue Management",
+      icon: Clock,
+      path: "/queue-management"
     }
   ];
 
   const receptionistCards = [
     {
-      title: "Registered Patients",
-      description: "View and search existing patient records.",
-      icon: Users,
-      path: "/registered-patients"
+      title: "Patient Registration",
+      description:
+        "Enter patient information and register new patients.",
+      icon: UserPlus,
+      path: "/patient-registration",
+      available: true
     },
     {
-      title: "Register Patient",
-      description: "Enter information to register a new patient.",
-      icon: UserPlus,
-      path: "/patient-registration"
+      title: "Registered Patient List",
+      description:
+        "View and search existing registered patient records.",
+      icon: Users,
+      path: "/registered-patients",
+      available: true
+    },
+    {
+      title: "Patient Search",
+      description:
+        "Find patients using the existing patient list and search functionality.",
+      icon: Search,
+      path: "/registered-patients",
+      available: true
+    },
+    {
+      title: "Patient Details",
+      description:
+        "Access available patient information and registration details.",
+      icon: UserRound,
+      path: "/registered-patients",
+      available: true
+    },
+    {
+      title: "Patient Visit List",
+      description:
+        "Access available patient visit history through registered patient records.",
+      icon: History,
+      path: "/registered-patients",
+      available: true
+    },
+    {
+      title: "Appointment Management",
+      description:
+        "Open the appointment management placeholder. Functional integration is pending.",
+      icon: CalendarDays,
+      path: "/appointments",
+      available: true,
+      pending: true
+    },
+    {
+      title: "Queue Management",
+      description:
+        "Open the queue management placeholder. Functional integration is pending.",
+      icon: Clock,
+      path: "/queue-management",
+      available: true,
+      pending: true
     }
   ];
 
@@ -55,10 +125,12 @@ function ReceptionistDashboard({
       <div className="dashboard-welcome">
         <div>
           <h1>Welcome back, {staffName}!</h1>
+
           <p>
-            Manage patient registration and access
-            registered patient information through
-            the IntelliTriage reception workspace.
+            Manage patient registration, search registered
+            patients and access available patient
+            information through the IntelliTriage
+            reception workspace.
           </p>
         </div>
       </div>
@@ -72,12 +144,20 @@ function ReceptionistDashboard({
               type="button"
               className="stat-card clickable-card"
               key={card.title}
-              onClick={() => navigate(card.path)}
+              disabled={!card.available}
+              onClick={() => {
+                if (card.available && card.path) {
+                  navigate(card.path);
+                }
+              }}
               style={{
                 fontFamily: "inherit",
                 textAlign: "left",
                 width: "100%",
-                cursor: "pointer"
+                cursor: card.available
+                  ? "pointer"
+                  : "not-allowed",
+                opacity: card.available ? 1 : 0.65
               }}
             >
               <div className="stat-icon">
@@ -85,10 +165,15 @@ function ReceptionistDashboard({
               </div>
 
               <h3>{card.title}</h3>
+
               <p>{card.description}</p>
 
               <span className="card-link">
-                Open Section <ArrowRight size={15} />
+                {card.pending
+                  ? "Open Placeholder"
+                  : "Open Section"}
+
+                <ArrowRight size={15} />
               </span>
             </button>
           );
@@ -111,8 +196,9 @@ function ReceptionistDashboard({
           Use patient registration to enter new patient
           details and the registered patients section
           to access existing patient information.
-          Ensure that patient details are entered
-          accurately.
+          Search and identify patients using their
+          displayed patient code while retaining the
+          patient UUID internally for backend requests.
         </p>
       </div>
 
@@ -131,7 +217,9 @@ function ReceptionistDashboard({
         <p>
           Handle patient information responsibly and
           follow the organization's approved privacy
-          and data-handling procedures.
+          and data-handling procedures. Receptionist
+          access is limited to authorized administrative
+          patient operations.
         </p>
       </div>
     </DashboardLayout>

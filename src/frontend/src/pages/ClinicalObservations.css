@@ -1,0 +1,389 @@
+
+.observations-page {
+  min-height: 100vh;
+  background: #f4f7fb;
+  padding: 30px 20px;
+  color: #1e293b;
+}
+
+.observations-container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.observations-header {
+  margin-bottom: 25px;
+}
+
+.observations-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 22px;
+}
+
+.observations-heading {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.observations-heading-icon {
+  width: 55px;
+  height: 55px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dbeafe;
+  color: #2563eb;
+  border-radius: 13px;
+}
+
+.observations-heading h1 {
+  margin: 0 0 6px;
+  font-size: 27px;
+}
+
+.observations-heading p {
+  margin: 0;
+  color: #64748b;
+}
+
+.observations-content {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.observations-message,
+.observations-patient-card,
+.observations-form-card,
+.observations-review-card,
+.observations-history-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  padding: 22px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.observations-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  color: #2563eb;
+}
+
+.observations-message strong {
+  color: #1e293b;
+}
+
+.observations-message p {
+  margin: 6px 0 0;
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.observations-message button {
+  margin-top: 12px;
+  padding: 10px 15px;
+  background: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.observations-patient-card h2,
+.observations-form-card h2,
+.observations-review-card h2,
+.observations-history-card h2 {
+  font-size: 19px;
+  margin: 0 0 18px;
+}
+
+.observations-patient-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.observations-patient-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.observations-patient-grid label {
+  font-size: 13px;
+  color: #64748b;
+}
+
+.observations-patient-grid strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.observations-uuid {
+  font-size: 12px !important;
+}
+
+.observations-section-heading {
+  margin-bottom: 20px;
+}
+
+.observations-section-heading h2 {
+  margin-bottom: 7px;
+}
+
+.observations-section-heading p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.observations-pending {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 17px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 9px;
+  color: #c2410c;
+}
+
+.observations-pending strong {
+  color: #9a3412;
+}
+
+.observations-pending p {
+  margin: 6px 0 0;
+  color: #7c2d12;
+  line-height: 1.6;
+}
+
+.observations-add-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.observations-add-row select {
+  flex: 1;
+}
+
+.observations-add-row select,
+.observations-field input,
+.observations-field select,
+.observations-field textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1e293b;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.observations-field textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+.observations-add-button,
+.observations-submit-button,
+.observations-reset-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 17px;
+  border: none;
+  border-radius: 7px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.observations-add-button,
+.observations-submit-button {
+  background: #2563eb;
+  color: white;
+}
+
+.observations-reset-button {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.observation-entry {
+  padding: 19px;
+  border: 1px solid #dbe3ed;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  background: #fbfdff;
+}
+
+.observation-entry-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 18px;
+}
+
+.observation-entry-heading h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.observation-entry-heading small {
+  color: #64748b;
+}
+
+.observation-remove-button {
+  border: none;
+  background: #fee2e2;
+  color: #b91c1c;
+  border-radius: 7px;
+  padding: 9px;
+  cursor: pointer;
+}
+
+.observations-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.observations-field label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.observations-value-note {
+  padding: 10px 12px;
+  background: #eff6ff;
+  border-radius: 7px;
+  color: #1d4ed8;
+  font-size: 14px;
+}
+
+.observations-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.observations-error,
+.observations-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 8px;
+  line-height: 1.5;
+}
+
+.observations-error {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.observations-success {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.observations-field-error {
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.observations-review-item,
+.observations-history-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 16px;
+  margin-bottom: 13px;
+  overflow-wrap: anywhere;
+}
+
+.observations-review-item strong,
+.observations-history-item strong {
+  display: block;
+  margin-bottom: 9px;
+}
+
+.observations-review-item p,
+.observations-history-item p {
+  color: #475569;
+  font-size: 14px;
+  margin: 6px 0;
+}
+
+.observations-review-card > button {
+  margin-top: 12px;
+}
+
+.observations-history-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.observations-history-card > p {
+  color: #64748b;
+}
+
+.observations-add-button:disabled,
+.observations-submit-button:disabled,
+.observations-reset-button:disabled,
+.observation-remove-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .observations-page {
+    padding: 18px 12px;
+  }
+
+  .observations-heading h1 {
+    font-size: 22px;
+  }
+
+  .observations-patient-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .observations-add-row {
+    flex-direction: column;
+  }
+
+  .observations-actions {
+    flex-direction: column;
+  }
+
+  .observations-actions button {
+    width: 100%;
+  }
+
+  .observations-message,
+  .observations-patient-card,
+  .observations-form-card,
+  .observations-review-card,
+  .observations-history-card {
+    padding: 16px;
+  }
+}

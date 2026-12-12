@@ -705,3 +705,171 @@
     margin: 13px 0;
   }
 }
+
+
+
+/* PATIENT VISIT HISTORY */
+
+.patient-visits-section {
+  margin-top: 8px;
+  padding-top: 20px;
+  border-top: 1px solid #edf1f3;
+}
+
+.patient-visits-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.patient-visits-heading h3 {
+  margin: 0 0 5px;
+  color: #153c51;
+  font-family: "Manrope", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.patient-visits-heading p {
+  margin: 0;
+  color: #91a1a9;
+  font-size: 11px;
+}
+
+.patient-visits-count {
+  padding: 7px 11px;
+  border-radius: 8px;
+  color: #047d78;
+  background: #eaf7f3;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.patient-visits-message {
+  padding: 20px;
+  border: 1px solid #e5edef;
+  border-radius: 10px;
+  background: #f8fbfc;
+  color: #80949e;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.patient-visits-error {
+  color: #b65353;
+  background: #fff7f6;
+  border-color: #f2d9d6;
+}
+
+.patient-visit-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 9px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #047d78;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.patient-visits-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 330px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.patient-visit-card {
+  padding: 15px;
+  border: 1px solid #e1ecee;
+  border-radius: 11px;
+  background: #fbfdfd;
+}
+
+.patient-visit-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+
+.patient-visit-card-heading strong {
+  color: #153c51;
+  font-size: 12px;
+}
+
+.patient-visit-card-heading span {
+  padding: 5px 9px;
+  border-radius: 7px;
+  color: #047d78;
+  background: #e6f5f0;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.patient-visit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.patient-visit-field span {
+  color: #91a1a9;
+  font-size: 10px;
+}
+
+.patient-visit-field strong {
+  color: #315365;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.patient-modal-history {
+  min-height: 40px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #a8d7ce;
+  border-radius: 9px;
+  background: #eaf7f3;
+  color: #047d78;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.patient-modal-history:hover {
+  background: #dff3ed;
+}
+
+@media (max-width: 600px) {
+  .patient-visits-heading {
+    align-items: flex-start;
+  }
+
+  .patient-modal-history {
+    flex: 1;
+  }
+
+  .patient-visit-card-heading {
+    align-items: flex-start;
+  }
+}

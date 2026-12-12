@@ -25,10 +25,13 @@ function extractCreatedVisit(response) {
     response;
 
   const visitId =
-    visit?.visit_id ||
-    visit?.id ||
-    response?.visit_id ||
-    response?.data?.visit_id;
+  visit?.visit_id ||
+  visit?.visit_uuid ||
+  visit?.id ||
+  response?.visit_id ||
+  response?.visit_uuid ||
+  response?.data?.visit_id ||
+  response?.data?.visit_uuid;
 
   if (!visitId) {
     return null;

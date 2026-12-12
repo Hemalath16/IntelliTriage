@@ -7,31 +7,61 @@ import {
   Activity,
   ShieldCheck,
   ArrowRight,
-  ClipboardCheck
+  ClipboardCheck,
+  HeartPulse,
+  History,
+  CalendarPlus,
+  Baby,
+  MessageSquare,
+  FileText
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
 import DashboardLayout from "./DashboardLayout";
 
-function DoctorDashboard({
-  staffName = "Doctor"
-}) {
+function DoctorDashboard({ staffName = "Doctor" }) {
   const navigate = useNavigate();
 
   const menuItems = [
     {
       name: "Overview",
-      icon: Activity
+      icon: Activity,
+      path: "/doctor-dashboard"
     },
     {
-      name: "Patients",
+      name: "Patient Records",
       icon: Users,
       path: "/registered-patients"
+    },
+    {
+      name: "Create Patient Visit",
+      icon: CalendarPlus,
+      path: "/create-visit"
+    },
+    {
+      name: "Vital Signs",
+      icon: HeartPulse,
+      path: "/vital-signs"
     },
     {
       name: "Symptom Assessment",
       icon: Stethoscope,
       path: "/symptom-assessment"
+    },
+    {
+      name: "Clinical Observations",
+      icon: ClipboardCheck,
+      path: "/clinical-observations"
+    },
+    {
+      name: "Pregnancy Assessment",
+      icon: Baby,
+      path: "/pregnancy-assessment"
+    },
+    {
+      name: "Medical History",
+      icon: History,
+      path: "/medical-history"
     },
     {
       name: "Assessment History",
@@ -44,43 +74,117 @@ function DoctorDashboard({
       path: "/ai-triage-results"
     },
     {
-      name: "Doctor Clinical Review",
-      icon: ClipboardCheck,
-      path: "/assessment-history"
+      name: "Doctor Feedback",
+      icon: MessageSquare,
+      path: "/doctor-feedback"
+    },
+    {
+      name: "Feedback History",
+      icon: History,
+      path: "/doctor-feedback-history"
     }
   ];
 
   const doctorCards = [
     {
-      title: "Patient Records",
-      description: "Access registered patient information.",
+      title: "Patient Records & Visit History",
+      description:
+        "Access registered patient information and available visit records.",
       icon: Users,
-      path: "/registered-patients"
+      path: "/registered-patients",
+      available: true
+    },
+    {
+      title: "Create Patient Visit",
+      description:
+        "Start a new patient visit and record the chief complaint.",
+      icon: CalendarPlus,
+      path: "/create-visit",
+      available: true
+    },
+    {
+      title: "Vital Signs",
+      description:
+        "Review temperature, pulse, respiration, blood pressure, oxygen saturation and AVPU.",
+      icon: HeartPulse,
+      path: "/vital-signs",
+      available: true
     },
     {
       title: "Symptom Assessment",
-      description: "Review patient symptoms and clinical information.",
+      description:
+        "Review patient symptoms and clinical information.",
       icon: Stethoscope,
-      path: "/symptom-assessment"
+      path: "/symptom-assessment",
+      available: true
+    },
+    {
+      title: "Clinical Observations",
+      description:
+        "Open the clinical observations placeholder. Functional integration is pending.",
+      icon: ClipboardCheck,
+      path: "/clinical-observations",
+      available: true,
+      pending: true
+    },
+    {
+      title: "Pregnancy Assessment",
+      description:
+        "Open the pregnancy assessment placeholder. Functional integration is pending.",
+      icon: Baby,
+      path: "/pregnancy-assessment",
+      available: true,
+      pending: true
+    },
+    {
+      title: "Medical History",
+      description:
+        "Review available patient medical history.",
+      icon: History,
+      path: "/medical-history",
+      available: true
     },
     {
       title: "Assessment History",
-      description: "View previously recorded assessments.",
+      description:
+        "View previously recorded patient assessments.",
       icon: ClipboardList,
-      path: "/assessment-history"
+      path: "/assessment-history",
+      available: true
     },
     {
       title: "AI Triage Results",
-      description: "Review available AI-generated triage results.",
+      description:
+        "Review available AI-generated triage results.",
       icon: BrainCircuit,
-      path: "/ai-triage-results"
+      path: "/ai-triage-results",
+      available: true
     },
     {
       title: "Doctor Clinical Review",
       description:
-        "Review AI assessments and submit clinical agreement or correction feedback.",
-      icon: ClipboardCheck,
-      path: "/assessment-history"
+        "Review individual triage assessments using an actual assessment ID.",
+      icon: FileText,
+      path: null,
+      available: false
+    },
+    {
+      title: "Doctor Feedback",
+      description:
+        "Open the doctor feedback placeholder. Functional integration is pending.",
+      icon: MessageSquare,
+      path: "/doctor-feedback",
+      available: true,
+      pending: true
+    },
+    {
+      title: "Feedback History",
+      description:
+        "Open the feedback history placeholder. Functional integration is pending.",
+      icon: History,
+      path: "/doctor-feedback-history",
+      available: true,
+      pending: true
     }
   ];
 
@@ -90,19 +194,18 @@ function DoctorDashboard({
       staffName={staffName}
       menuItems={menuItems}
     >
-      {/* WELCOME SECTION */}
       <div className="dashboard-welcome">
         <div>
           <h1>Welcome back, Dr. {staffName}!</h1>
 
           <p>
-            Review patient information, examine available
-            assessments and access your clinical workspace.
+            Access patient records, review clinical
+            information, examine available AI triage
+            assessments and manage your clinical workspace.
           </p>
         </div>
       </div>
 
-      {/* DOCTOR DASHBOARD CARDS */}
       <div className="dashboard-stats">
         {doctorCards.map((card) => {
           const Icon = card.icon;
@@ -112,16 +215,24 @@ function DoctorDashboard({
               type="button"
               className="stat-card clickable-card"
               key={card.title}
-              onClick={() => navigate(card.path)}
+              disabled={!card.available}
+              onClick={() => {
+                if (card.available && card.path) {
+                  navigate(card.path);
+                }
+              }}
               style={{
                 fontFamily: "inherit",
                 textAlign: "left",
                 width: "100%",
-                cursor: "pointer"
+                cursor: card.available
+                  ? "pointer"
+                  : "not-allowed",
+                opacity: card.available ? 1 : 0.65
               }}
             >
               <div className="stat-icon">
-                <Icon />
+                <Icon size={23} />
               </div>
 
               <h3>{card.title}</h3>
@@ -129,14 +240,21 @@ function DoctorDashboard({
               <p>{card.description}</p>
 
               <span className="card-link">
-                Open Section <ArrowRight size={15} />
+                {card.available
+                  ? card.pending
+                    ? "Open Placeholder"
+                    : "Open Section"
+                  : "Integration Pending"}
+
+                {card.available && (
+                  <ArrowRight size={15} />
+                )}
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* CLINICAL WORKSPACE */}
       <div className="dashboard-information">
         <h2>
           <ShieldCheck
@@ -159,7 +277,43 @@ function DoctorDashboard({
         </p>
       </div>
 
-      {/* DOCTOR REVIEW INFORMATION */}
+      <div className="dashboard-information">
+        <h2>
+          <BrainCircuit
+            size={21}
+            style={{
+              verticalAlign: "middle",
+              marginRight: "8px"
+            }}
+          />
+          Triage Assessment Review
+        </h2>
+
+        <p>
+          Automated triage classifications must remain
+          Awaiting Clinical Approval until the authorized
+          supervisor completes the approval process.
+          AI-generated results must not be presented as
+          approved clinical decisions.
+        </p>
+
+        <button
+          type="button"
+          className="card-link"
+          onClick={() => navigate("/ai-triage-results")}
+          style={{
+            border: "none",
+            background: "transparent",
+            cursor: "pointer",
+            fontFamily: "inherit",
+            marginTop: "12px"
+          }}
+        >
+          Open AI Triage Results
+          <ArrowRight size={15} />
+        </button>
+      </div>
+
       <div className="dashboard-information">
         <h2>
           <ClipboardCheck
@@ -169,53 +323,14 @@ function DoctorDashboard({
               marginRight: "8px"
             }}
           />
-          Doctor Clinical Review
+          Doctor Review & Feedback
         </h2>
 
         <p>
-          Doctors can review available AI triage assessments,
-          agree with the assessment or disagree by providing
-          a corrected urgency level and clinical reason.
-          Submitted feedback is recorded through the
-          authenticated doctor feedback workflow.
-        </p>
-
-        <button
-          type="button"
-          className="card-link"
-          onClick={() => navigate("/assessment-history")}
-          style={{
-            border: "none",
-            background: "transparent",
-            cursor: "pointer",
-            fontFamily: "inherit",
-            marginTop: "12px"
-          }}
-        >
-          Open Assessment History
-          <ArrowRight size={15} />
-        </button>
-      </div>
-
-      {/* CLINICAL APPROVAL */}
-      <div className="dashboard-information">
-        <h2>
-          <Activity
-            size={21}
-            style={{
-              verticalAlign: "middle",
-              marginRight: "8px"
-            }}
-          />
-          Clinical Approval
-        </h2>
-
-        <p>
-          Clinical approval functionality will be
-          available when its dedicated workflow is
-          implemented and reviewed. AI triage results
-          should not be treated as automatic clinical
-          approval.
+          Doctor review requires an actual assessment ID.
+          Feedback and feedback history currently open
+          placeholder pages until their functional
+          integration is completed.
         </p>
       </div>
     </DashboardLayout>
