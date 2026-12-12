@@ -112,7 +112,7 @@ def prediction_context():
         )
 
 
-@disease_prediction_bp.route(
+@nurse_dashboard_bp.route(
     "/api/nurse/visits/<visit_id>/predict-disease",
     methods=["POST"]
 )
@@ -141,7 +141,6 @@ def predict_patient_disease(visit_id):
 
     try:
 
-        # 1. Load patient.
         patient_result = (
             client.table("patients")
             .select("id, date_of_birth, gender")
@@ -158,7 +157,6 @@ def predict_patient_disease(visit_id):
             patient.get("date_of_birth")
         )
 
-        # 2. Confirm that this visit belongs to this patient.
         visit_result = (
             client.table("visits")
             .select("id, patient_id")
@@ -175,7 +173,6 @@ def predict_patient_disease(visit_id):
                 "error": "Visit does not belong to the selected patient"
             }), 403
 
-        # 3. Confirm that the assessment session has saved observations.
         observation_result = (
             client.table("clinical_observations")
             .select(
@@ -200,7 +197,6 @@ def predict_patient_disease(visit_id):
                 "prediction_status": "INPUTS_NOT_SAVED"
             }), 409
 
-        # 4. Load symptoms saved for the visit.
         symptom_result = (
             client.table("patient_symptoms")
             .select(
@@ -212,7 +208,6 @@ def predict_patient_disease(visit_id):
 
         symptoms = symptom_result.data or []
 
-        # 5. Load the latest saved vital signs.
         vital_result = (
             client.table("vital_signs")
             .select("*")
@@ -230,7 +225,6 @@ def predict_patient_disease(visit_id):
             else {}
         )
 
-        # 6. Run only an approved model.
         prediction = predict_disease(
             client=client,
             patient=patient,
@@ -239,8 +233,6 @@ def predict_patient_disease(visit_id):
             observations=observations,
         )
 
-        # 7. Save the output against this exact patient, visit
-        # and clinical review session.
         record = {
             "patient_id": patient_id,
             "visit_id": visit_id,
