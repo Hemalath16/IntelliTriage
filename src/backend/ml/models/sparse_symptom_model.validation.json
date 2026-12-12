@@ -1,0 +1,53 @@
+{
+  "model_version": "intellitriage-symbipredict-sparse-symptoms-v1",
+  "feature_schema_version": "symbipredict-sparse-symptom-schema-v1",
+  "mode": "RESEARCH_ONLY",
+  "dataset_name": "SymbiPredict",
+  "target_column": "Prognosis",
+  "symptom_feature_count": 126,
+  "excluded_history_feature_count": 5,
+  "dataset_rows": 4961,
+  "unique_symptom_profiles": 300,
+  "disease_class_count": 41,
+  "grouped_validation": {
+    "method": "StratifiedKFold on unique symptom profiles (4 folds)",
+    "random_state": 42,
+    "accuracy": 1.0,
+    "top3_accuracy": 1.0
+  },
+  "simulated_symptom_omission_stress_test": {
+    "0.75": {
+      "mean_accuracy": 0.9787,
+      "mean_top3_accuracy": 0.9993,
+      "repeats": 5,
+      "warning": "Simulated symptom omission only; not external or clinical validation."
+    },
+    "0.50": {
+      "mean_accuracy": 0.9347,
+      "mean_top3_accuracy": 0.992,
+      "repeats": 5,
+      "warning": "Simulated symptom omission only; not external or clinical validation."
+    },
+    "0.35": {
+      "mean_accuracy": 0.8453,
+      "mean_top3_accuracy": 0.9653,
+      "repeats": 5,
+      "warning": "Simulated symptom omission only; not external or clinical validation."
+    }
+  },
+  "limitations": [
+    "The inspected SymbiPredict source contains 4,961 rows but only a small number of unique symptom profiles.",
+    "This model uses symptom names only; the source dataset contains no vital-sign measurements or free-text clinical descriptions.",
+    "Five medical-history/context features are excluded because the current patient_symptoms table does not capture them as symptom rows.",
+    "The reported results are internal dataset and simulated omission checks, not estimates of real-world or clinical performance.",
+    "Model scores are not calibrated probabilities and outputs must not determine diagnosis, treatment, urgency, or patient disposition."
+  ],
+  "excluded_history_features": [
+    "ExtraMaritalContacts",
+    "FamilyHistory",
+    "ReceivingBloodTransfusion",
+    "ReceivingUnsterileInjections",
+    "HistoryOfAlcoholConsumption"
+  ],
+  "model_artifact": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\models\\intellitriage_sparse_symptom_model.joblib"
+}

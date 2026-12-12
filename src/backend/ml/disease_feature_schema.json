@@ -1,51 +1,1078 @@
 {
-  "model_version": "intellitriage-disease-model-v1",
-  "feature_schema_version": "adult-patient-features-v1",
-  "target_column": "confirmed_diagnosis",
-  "patient_group_column": "patient_id",
-  "features": [
+  "schema_version": "symbipredict-feature-schema-v1",
+  "model_version": "intellitriage-symbipredict-rf-v1",
+  "dataset_name": "SymbiPredict",
+  "dataset_version": "Mendeley Data V1 (published 2024-04-02)",
+  "dataset_doi": "10.17632/dv5z3v2xyd.1",
+  "dataset_landing_page": "https://data.mendeley.com/datasets/dv5z3v2xyd/1",
+  "dataset_license": "CC BY 4.0",
+  "download_mirror_used_by_script": "https://raw.githubusercontent.com/iAmVendetta1/MedInsight/master/symbipredict_2022.csv",
+  "download_mirror_note": "Public GitHub mirror inspected for this deliverable. This mirror has 131 unique symptom columns and a final Prognosis column. Another public copy inspected had a duplicate fluid_overload feature and a different header; verify against the original Mendeley download before claiming byte-for-byte identity.",
+  "target_column": "Prognosis",
+  "row_count_reported_for_dataset": 4961,
+  "feature_count_in_inspected_mirror": 131,
+  "disease_class_count_reported": 41,
+  "input_features": [
     {
-      "name": "age_years",
-      "type": "numeric",
-      "source": "patient",
-      "field": "age"
+      "dataset_column": "Itching",
+      "normalized_input_key": "itching",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
     },
     {
-      "name": "gender",
-      "type": "categorical",
-      "source": "patient",
-      "field": "gender"
+      "dataset_column": "SkinRash",
+      "normalized_input_key": "skin_rash",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
     },
     {
-      "name": "heart_rate",
-      "type": "numeric",
-      "source": "vital",
-      "field": "heart_rate"
+      "dataset_column": "NodalSkinEruptions",
+      "normalized_input_key": "nodal_skin_eruptions",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
     },
     {
-      "name": "respiratory_rate",
-      "type": "numeric",
-      "source": "vital",
-      "field": "respiratory_rate"
+      "dataset_column": "ContinuousSneezing",
+      "normalized_input_key": "continuous_sneezing",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
     },
     {
-      "name": "temperature",
-      "type": "numeric",
-      "source": "vital",
-      "field": "temperature"
+      "dataset_column": "Shivering",
+      "normalized_input_key": "shivering",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
     },
     {
-      "name": "oxygen_saturation",
-      "type": "numeric",
-      "source": "vital",
-      "field": "oxygen_saturation"
+      "dataset_column": "Chills",
+      "normalized_input_key": "chills",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
     },
     {
-      "name": "symptom_fever",
-      "type": "binary",
-      "source": "symptom",
-      "symptom_name": "fever",
-      "absence_means_false": false
+      "dataset_column": "JointPain",
+      "normalized_input_key": "joint_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "StomachPain",
+      "normalized_input_key": "stomach_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Acidity",
+      "normalized_input_key": "acidity",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "UlcersOnTongue",
+      "normalized_input_key": "ulcers_on_tongue",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "MuscleWasting",
+      "normalized_input_key": "muscle_wasting",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Vomiting",
+      "normalized_input_key": "vomiting",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "BurningMicturition",
+      "normalized_input_key": "burning_micturition",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SpottingUrination",
+      "normalized_input_key": "spotting_urination",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Fatigue",
+      "normalized_input_key": "fatigue",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "WeightGain",
+      "normalized_input_key": "weight_gain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Anxiety",
+      "normalized_input_key": "anxiety",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ColdHandsAndFeet",
+      "normalized_input_key": "cold_hands_and_feet",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "MoodSwings",
+      "normalized_input_key": "mood_swings",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "WeightLoss",
+      "normalized_input_key": "weight_loss",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Restlessness",
+      "normalized_input_key": "restlessness",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Lethargy",
+      "normalized_input_key": "lethargy",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "PatchesInThroat",
+      "normalized_input_key": "patches_in_throat",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "IrregularSugarLevel",
+      "normalized_input_key": "irregular_sugar_level",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Cough",
+      "normalized_input_key": "cough",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "HighFever",
+      "normalized_input_key": "high_fever",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SunkenEyes",
+      "normalized_input_key": "sunken_eyes",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Breathlessness",
+      "normalized_input_key": "breathlessness",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Sweating",
+      "normalized_input_key": "sweating",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Dehydration",
+      "normalized_input_key": "dehydration",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Indigestion",
+      "normalized_input_key": "indigestion",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Headache",
+      "normalized_input_key": "headache",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "YellowishSkin",
+      "normalized_input_key": "yellowish_skin",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "DarkUrine",
+      "normalized_input_key": "dark_urine",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Nausea",
+      "normalized_input_key": "nausea",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "LossOfAppetite",
+      "normalized_input_key": "loss_of_appetite",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "PainBehindTheEyes",
+      "normalized_input_key": "pain_behind_the_eyes",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "BackPain",
+      "normalized_input_key": "back_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Constipation",
+      "normalized_input_key": "constipation",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "AbdominalPain",
+      "normalized_input_key": "abdominal_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Diarrhea",
+      "normalized_input_key": "diarrhea",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "MildFever",
+      "normalized_input_key": "mild_fever",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "YellowUrine",
+      "normalized_input_key": "yellow_urine",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "YellowingOfEyes",
+      "normalized_input_key": "yellowing_of_eyes",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "AcuteLiverFailure",
+      "normalized_input_key": "acute_liver_failure",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SwellingOfStomach",
+      "normalized_input_key": "swelling_of_stomach",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SwelledLymphNodes",
+      "normalized_input_key": "swelled_lymph_nodes",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Malaise",
+      "normalized_input_key": "malaise",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "BlurredAndDistortedVision",
+      "normalized_input_key": "blurred_and_distorted_vision",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Phlegm",
+      "normalized_input_key": "phlegm",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ThroatIrritation",
+      "normalized_input_key": "throat_irritation",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "RednessOfEyes",
+      "normalized_input_key": "redness_of_eyes",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SinusPressure",
+      "normalized_input_key": "sinus_pressure",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "RunnyNose",
+      "normalized_input_key": "runny_nose",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Congestion",
+      "normalized_input_key": "congestion",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ChestPain",
+      "normalized_input_key": "chest_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "WeaknessInLimbs",
+      "normalized_input_key": "weakness_in_limbs",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "FastHeartRate",
+      "normalized_input_key": "fast_heart_rate",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "PainDuringBowelMovements",
+      "normalized_input_key": "pain_during_bowel_movements",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "PainInAnalRegion",
+      "normalized_input_key": "pain_in_anal_region",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "BloodyStool",
+      "normalized_input_key": "bloody_stool",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "IrritationInAnus",
+      "normalized_input_key": "irritation_in_anus",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "NeckPain",
+      "normalized_input_key": "neck_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Dizziness",
+      "normalized_input_key": "dizziness",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Cramps",
+      "normalized_input_key": "cramps",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Bruising",
+      "normalized_input_key": "bruising",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Obesity",
+      "normalized_input_key": "obesity",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SwollenLegs",
+      "normalized_input_key": "swollen_legs",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SwollenBloodVessels",
+      "normalized_input_key": "swollen_blood_vessels",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "PuffyFaceAndEyes",
+      "normalized_input_key": "puffy_face_and_eyes",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "EnlargedThyroid",
+      "normalized_input_key": "enlarged_thyroid",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "BrittleNails",
+      "normalized_input_key": "brittle_nails",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SwollenExtremeties",
+      "normalized_input_key": "swollen_extremeties",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ExcessiveHunger",
+      "normalized_input_key": "excessive_hunger",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ExtraMaritalContacts",
+      "normalized_input_key": "extra_marital_contacts",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "medical_history_or_clinical_observation"
+    },
+    {
+      "dataset_column": "DryingAndTinglingLips",
+      "normalized_input_key": "drying_and_tingling_lips",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SlurredSpeech",
+      "normalized_input_key": "slurred_speech",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "KneePain",
+      "normalized_input_key": "knee_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "HipJointPain",
+      "normalized_input_key": "hip_joint_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "MuscleWeakness",
+      "normalized_input_key": "muscle_weakness",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "StiffNeck",
+      "normalized_input_key": "stiff_neck",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SwellingJoints",
+      "normalized_input_key": "swelling_joints",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "MovementStiffness",
+      "normalized_input_key": "movement_stiffness",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SpinningMovements",
+      "normalized_input_key": "spinning_movements",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "LossOfBalance",
+      "normalized_input_key": "loss_of_balance",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Unsteadiness",
+      "normalized_input_key": "unsteadiness",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "WeaknessOfOneBodySide",
+      "normalized_input_key": "weakness_of_one_body_side",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "LossOfSmell",
+      "normalized_input_key": "loss_of_smell",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "BladderDiscomfort",
+      "normalized_input_key": "bladder_discomfort",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "FoulSmellOfUrine",
+      "normalized_input_key": "foul_smell_of_urine",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ContinuousFeelOfUrine",
+      "normalized_input_key": "continuous_feel_of_urine",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "PassageOfGases",
+      "normalized_input_key": "passage_of_gases",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "InternalItching",
+      "normalized_input_key": "internal_itching",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ToxicLook_Typhos",
+      "normalized_input_key": "toxic_look_typhos",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Depression",
+      "normalized_input_key": "depression",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Irritability",
+      "normalized_input_key": "irritability",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "MusclePain",
+      "normalized_input_key": "muscle_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "AlteredSensorium",
+      "normalized_input_key": "altered_sensorium",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "RedSpotsOverBody",
+      "normalized_input_key": "red_spots_over_body",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "BellyPain",
+      "normalized_input_key": "belly_pain",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "AbnormalMenstruation",
+      "normalized_input_key": "abnormal_menstruation",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "DischromicPatches",
+      "normalized_input_key": "dischromic_patches",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "WateringFromEyes",
+      "normalized_input_key": "watering_from_eyes",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "IncreasedAppetite",
+      "normalized_input_key": "increased_appetite",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Polyuria",
+      "normalized_input_key": "polyuria",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "FamilyHistory",
+      "normalized_input_key": "family_history",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "medical_history_or_clinical_observation"
+    },
+    {
+      "dataset_column": "MucoidSputum",
+      "normalized_input_key": "mucoid_sputum",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "RustySputum",
+      "normalized_input_key": "rusty_sputum",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "LackOfConcentration",
+      "normalized_input_key": "lack_of_concentration",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "VisualDisturbances",
+      "normalized_input_key": "visual_disturbances",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ReceivingBloodTransfusion",
+      "normalized_input_key": "receiving_blood_transfusion",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "medical_history_or_clinical_observation"
+    },
+    {
+      "dataset_column": "ReceivingUnsterileInjections",
+      "normalized_input_key": "receiving_unsterile_injections",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "medical_history_or_clinical_observation"
+    },
+    {
+      "dataset_column": "Coma",
+      "normalized_input_key": "coma",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "StomachBleeding",
+      "normalized_input_key": "stomach_bleeding",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "DistentionOfAbdomen",
+      "normalized_input_key": "distention_of_abdomen",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "HistoryOfAlcoholConsumption",
+      "normalized_input_key": "history_of_alcohol_consumption",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "medical_history_or_clinical_observation"
+    },
+    {
+      "dataset_column": "fluid_overload",
+      "normalized_input_key": "fluid_overload",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "BloodInSputum",
+      "normalized_input_key": "blood_in_sputum",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "ProminentVeinsOnCalf",
+      "normalized_input_key": "prominent_veins_on_calf",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Palpitations",
+      "normalized_input_key": "palpitations",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "PainfulWalking",
+      "normalized_input_key": "painful_walking",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "PusFilledPimples",
+      "normalized_input_key": "pus_filled_pimples",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Blackheads",
+      "normalized_input_key": "blackheads",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Scurring",
+      "normalized_input_key": "scurring",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SkinPeeling",
+      "normalized_input_key": "skin_peeling",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SilverLikeDusting",
+      "normalized_input_key": "silver_like_dusting",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "SmallDentsInNails",
+      "normalized_input_key": "small_dents_in_nails",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "InflammatoryNails",
+      "normalized_input_key": "inflammatory_nails",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "Blister",
+      "normalized_input_key": "blister",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "RedSoreAroundNose",
+      "normalized_input_key": "red_sore_around_nose",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
+    },
+    {
+      "dataset_column": "YellowCrustOoze",
+      "normalized_input_key": "yellow_crust_ooze",
+      "data_type": "binary",
+      "present_value": 1,
+      "not_present_value": 0,
+      "input_source": "visit_symptoms_or_clinical_observations"
     }
-  ]
+  ],
+  "inference_semantics": {
+    "feature_value_1": "Feature explicitly recorded as present.",
+    "feature_value_0": "Feature explicitly assessed as absent.",
+    "missing_or_not_assessed": "Do not silently convert unknown to absent for clinical use. Require explicit assessment or return an insufficient-input status.",
+    "warning": "The benchmark represents symptoms as binary 0/1. A sparse symptom list from the application is not equivalent to a completed 131-feature assessment."
+  },
+  "dataset_reconstruction_note": "The CSV delivered alongside this schema was reconstructed as a row-equivalent multiset from the inspected iAmVendetta1/MedInsight public GitHub mirror: the 4,961 source rows were grouped into 304 unique binary symptom profiles, then expanded using each profile's exact observed frequency. Row order differs from the mirror's original CSV; feature patterns, class labels and frequencies are preserved. This is not claimed to be the byte-identical official Mendeley download.",
+  "source_mirror_git_blob_sha": "82d119d4d335873d9139f7ba9a834c2098517d5d",
+  "delivered_csv_sha256": "ef7bbafa9becf347b79ce2625428ba9f7bcf39a78a2f76a0b78c0b8e3345c222",
+  "unique_symptom_profiles_in_source_mirror": 304,
+  "row_order": "reconstructed_grouped_order_not_original",
+  "input_mapping_note": "The model was fit with feature names exactly as dataset_column (PascalCase/mixed-case). normalized_input_key is only an application lookup alias. Build inference DataFrame columns in artifact['feature_columns'] order; do not pass normalized keys directly.",
+  "dataset_citation": "Tucker, Jay (2024), SymbiPredict, Mendeley Data, V1, DOI: 10.17632/dv5z3v2xyd.1."
 }
