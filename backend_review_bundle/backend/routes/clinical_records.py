@@ -1,0 +1,397 @@
+
+from flask import Blueprint, request, jsonify
+from uuid import UUID
+
+from services.auth_service import verify_user
+from config.supabase_client import get_authenticated_client
+from services.missing_info_service import check_missing_information
+
+
+clinical_records_bp = Blueprint(
+    "clinical_records",
+    __name__
+)
+
+
+# Authenticate user and verify role
+def get_clinical_client():
+
+    user, error = verify_user()
+
+    if error:
+        return None, None, (jsonify({"error": error}), 401)
+
+    auth_header = request.headers.get("Authorization")
+
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None, None, (
+            jsonify({"error": "Authorization token is required"}),
+            401
+        )
+
+    token = auth_header.split(" ", 1)[1].strip()
+
+    if not token:
+        return None, None, (
+            jsonify({"error": "Invalid authorization token"}),
+            401
+        )
+
+    try:
+        client = get_authenticated_client(token)
+
+        role_result = (
+            client.table("user_roles")
+            .select("role")
+            .eq("user_id", user.id)
+            .single()
+            .execute()
+        )
+
+        role = role_result.data["role"]
+
+        if role not in ["nurse", "doctor"]:
+            return None, None, (
+                jsonify({
+                    "error": "Only nurses and doctors can access clinical records"
+                }),
+                403
+            )
+
+    except Exception as error:
+        print("ROLE VERIFICATION ERROR:", repr(error))
+
+        return None, None, (
+            jsonify({"error": "Unable to verify user role"}),
+            403
+        )
+
+    return client, user, None
+
+
+# Validate UUID
+def valid_uuid(value):
+
+    try:
+        UUID(str(value))
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
+# 1. Record patient symptoms
+@clinical_records_bp.route(
+    "/api/clinical/symptoms",
+    methods=["POST"]
+)
+def record_symptoms():
+
+    client, user, error_response = get_clinical_client()
+
+    if error_response:
+        return error_response
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request data is required"}), 400
+
+    visit_id = data.get("visit_id")
+    symptom_name = data.get("symptom_name")
+
+    if not visit_id or not symptom_name:
+        return jsonify({
+            "error": "Visit ID and symptom name are required"
+        }), 400
+
+    if not valid_uuid(visit_id):
+        return jsonify({"error": "Invalid visit ID"}), 400
+
+    if not isinstance(symptom_name, str) or not symptom_name.strip():
+        return jsonify({"error": "Invalid symptom name"}), 400
+
+    symptom_data = {
+        "visit_id": visit_id,
+        "symptom_name": symptom_name.strip(),
+        "description": data.get("description"),
+        "duration": data.get("duration"),
+        "severity": data.get("severity"),
+        "onset_date": data.get("onset_date"),
+        "recorded_by": user.id
+    }
+
+    try:
+        result = (
+            client.table("patient_symptoms")
+            .insert(symptom_data)
+            .execute()
+        )
+
+        return jsonify({
+            "message": "Patient symptoms recorded successfully",
+            "symptom": result.data
+        }), 201
+
+    except Exception as error:
+        print("SYMPTOM INSERT ERROR:", repr(error))
+
+        return jsonify({
+            "error": "Unable to record patient symptoms"
+        }), 500
+
+
+# 2. View symptoms for a visit
+@clinical_records_bp.route(
+    "/api/clinical/visits/<visit_id>/symptoms",
+    methods=["GET"]
+)
+def get_symptoms(visit_id):
+
+    client, user, error_response = get_clinical_client()
+
+    if error_response:
+        return error_response
+
+    if not valid_uuid(visit_id):
+        return jsonify({"error": "Invalid visit ID"}), 400
+
+    try:
+        result = (
+            client.table("patient_symptoms")
+            .select("*")
+            .eq("visit_id", visit_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        return jsonify({
+            "symptoms": result.data
+        }), 200
+
+    except Exception as error:
+        print("SYMPTOM RETRIEVAL ERROR:", repr(error))
+
+        return jsonify({
+            "error": "Unable to retrieve patient symptoms"
+        }), 500
+
+
+# 3. Record medical history
+@clinical_records_bp.route(
+    "/api/clinical/medical-history",
+    methods=["POST"]
+)
+def record_medical_history():
+
+    client, user, error_response = get_clinical_client()
+
+    if error_response:
+        return error_response
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request data is required"}), 400
+
+    patient_id = data.get("patient_id")
+    condition_name = data.get("condition_name")
+
+    if not patient_id or not condition_name:
+        return jsonify({
+            "error": "Patient ID and condition name are required"
+        }), 400
+
+    if not valid_uuid(patient_id):
+        return jsonify({"error": "Invalid patient ID"}), 400
+
+    if not isinstance(condition_name, str) or not condition_name.strip():
+        return jsonify({"error": "Invalid condition name"}), 400
+
+    history_data = {
+        "patient_id": patient_id,
+        "condition_name": condition_name.strip(),
+        "description": data.get("description"),
+        "diagnosed_date": data.get("diagnosed_date"),
+        "status": data.get("status"),
+        "recorded_by": user.id
+    }
+
+    try:
+        result = (
+            client.table("medical_history")
+            .insert(history_data)
+            .execute()
+        )
+
+        return jsonify({
+            "message": "Medical history recorded successfully",
+            "medical_history": result.data
+        }), 201
+
+    except Exception as error:
+        print("MEDICAL HISTORY INSERT ERROR:", repr(error))
+
+        return jsonify({
+            "error": "Unable to record medical history"
+        }), 500
+
+
+# 4. View medical history for a patient
+@clinical_records_bp.route(
+    "/api/clinical/patients/<patient_id>/medical-history",
+    methods=["GET"]
+)
+def get_medical_history(patient_id):
+
+    client, user, error_response = get_clinical_client()
+
+    if error_response:
+        return error_response
+
+    if not valid_uuid(patient_id):
+        return jsonify({"error": "Invalid patient ID"}), 400
+
+    try:
+        result = (
+            client.table("medical_history")
+            .select("*")
+            .eq("patient_id", patient_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        return jsonify({
+            "medical_history": result.data
+        }), 200
+
+    except Exception as error:
+        print("MEDICAL HISTORY RETRIEVAL ERROR:", repr(error))
+
+        return jsonify({
+            "error": "Unable to retrieve patient medical history"
+        }), 500
+
+
+# 5. Check completeness of a patient assessment
+@clinical_records_bp.route(
+    "/api/clinical/assessment-completeness",
+    methods=["POST"]
+)
+def check_assessment_completeness():
+
+    client, user, error_response = get_clinical_client()
+
+    if error_response:
+        return error_response
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request data is required"}), 400
+
+    patient_id = data.get("patient_id")
+    visit_id = data.get("visit_id")
+
+    if not patient_id or not visit_id:
+        return jsonify({
+            "error": "Patient ID and visit ID are required"
+        }), 400
+
+    if not valid_uuid(patient_id) or not valid_uuid(visit_id):
+        return jsonify({
+            "error": "Invalid patient ID or visit ID"
+        }), 400
+
+    try:
+        # Retrieve patient information
+        patient_result = (
+            client.table("patients")
+            .select("id, date_of_birth, gender")
+            .eq("id", patient_id)
+            .single()
+            .execute()
+        )
+
+        if not patient_result.data:
+            return jsonify({"error": "Patient not found"}), 404
+
+        # Retrieve visit-level pregnancy information
+        visit_result = (
+            client.table("visits")
+            .select(
+                "id, patient_id, pregnancy_status, "
+                "pregnancy_evidence_source"
+            )
+            .eq("id", visit_id)
+            .single()
+            .execute()
+        )
+
+        if not visit_result.data:
+            return jsonify({"error": "Visit not found"}), 404
+
+        if visit_result.data["patient_id"] != patient_id:
+            return jsonify({
+                "error": "Visit does not belong to this patient"
+            }), 400
+
+        # Pregnancy belongs to the visit, not the patient profile.
+        patient_data = dict(patient_result.data)
+
+        patient_data["pregnancy_status"] = (
+            visit_result.data.get("pregnancy_status")
+            or "NOT_ASSESSED"
+        )
+
+        patient_data["pregnancy_evidence_source"] = (
+            visit_result.data.get("pregnancy_evidence_source")
+            or "UNKNOWN"
+        )
+
+        # Retrieve symptoms
+        symptoms_result = (
+            client.table("patient_symptoms")
+            .select("symptom_name, duration")
+            .eq("visit_id", visit_id)
+            .execute()
+        )
+
+        # Retrieve the latest vital signs, including AVPU
+        vitals_result = (
+            client.table("vital_signs")
+            .select(
+                "temperature, heart_rate, respiratory_rate, "
+                "systolic_bp, diastolic_bp, oxygen_saturation, avpu"
+            )
+            .eq("visit_id", visit_id)
+            .order("recorded_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+
+        symptoms = symptoms_result.data or []
+        vital_records = vitals_result.data or []
+
+        vital_signs = (
+            vital_records[0] if vital_records else {}
+        )
+
+        # Check completeness using existing validation service
+        result = check_missing_information(
+            patient_data,
+            symptoms,
+            vital_signs
+        )
+
+        return jsonify({
+            "patient_id": patient_id,
+            "visit_id": visit_id,
+            "assessment_completeness": result
+        }), 200
+
+    except Exception as error:
+        print("ASSESSMENT COMPLETENESS ERROR:", repr(error))
+
+        return jsonify({
+            "error": "Unable to check assessment completeness"
+        }), 500
