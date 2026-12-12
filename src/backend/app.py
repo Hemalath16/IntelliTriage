@@ -1,3 +1,4 @@
+
 from flask import Flask, jsonify
 from flask_cors import CORS
 
@@ -14,15 +15,30 @@ from routes.auth import auth_bp
 from routes.triage import triage_bp
 from routes.what_if import what_if_bp
 from routes.nlp import nlp_bp
+
+# ==================================================
+# ADMIN AND NURSE DASHBOARDS
+# ==================================================
+
 from routes.admin import admin_bp
 from routes.nurse_dashboard import nurse_dashboard_bp
+
+# ==================================================
+# DOCTOR MODULES
+# ==================================================
+
 from routes.doctor_availability import doctor_availability_bp
 from routes.doctor_routing import doctor_routing_bp
+from routes.doctor_clinical_review import doctor_clinical_review_bp
+
+# ==================================================
+# DISEASE PREDICTION
+# ==================================================
+
 from routes.disease_prediction import disease_prediction_bp
 
 
 app = Flask(__name__)
-
 
 # ==================================================
 # CORS
@@ -52,9 +68,8 @@ CORS(
     ],
 )
 
-
 # ==================================================
-# EXISTING BLUEPRINTS
+# REGISTER EXISTING BLUEPRINTS
 # ==================================================
 
 app.register_blueprint(health_bp)
@@ -67,38 +82,19 @@ app.register_blueprint(triage_bp)
 app.register_blueprint(what_if_bp)
 app.register_blueprint(nlp_bp)
 
+# Doctor modules
 app.register_blueprint(doctor_routing_bp)
 app.register_blueprint(doctor_availability_bp)
 app.register_blueprint(doctor_clinical_review_bp)
 
-
-# ==================================================
-# DISEASE PREDICTION BLUEPRINT
-# ==================================================
-
-app.register_blueprint(disease_prediction_bp)
-
-
-# ==================================================
-# ADMIN DASHBOARD
-# ==================================================
-
+# Admin dashboard
 app.register_blueprint(admin_bp)
 
-
-# ==================================================
-# NURSE DASHBOARD
-# ==================================================
-
+# Nurse dashboard
 app.register_blueprint(nurse_dashboard_bp)
 
-
-# ==================================================
-# DISEASE PREDICTION
-# ==================================================
-
+# Disease prediction - register only once
 app.register_blueprint(disease_prediction_bp)
-
 
 # ==================================================
 # BACKEND HOME
