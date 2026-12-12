@@ -17,7 +17,7 @@ import {
 
 import { apiRequest } from "../services/api";
 import "./DoctorReview.css";
-
+import DoctorDiseasePredictionFeedback from "../components/DoctorDiseasePredictionFeedback";
 
 const URGENCY_LEVELS = [
   "Emergency",
@@ -126,7 +126,11 @@ export default function DoctorReview() {
 
 
   useEffect(() => {
-    void loadRecord();
+    const timeoutId = window.setTimeout(() => {
+      void loadRecord();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, [loadRecord]);
 
 
@@ -540,6 +544,9 @@ export default function DoctorReview() {
           )}
 
         </section>
+        <DoctorDiseasePredictionFeedback
+  assignmentId={assignmentId}
+/>
 
 
         {triage && (

@@ -112,7 +112,7 @@ def prediction_context():
         )
 
 
-@nurse_dashboard_bp.route(
+@disease_prediction_bp.route(
     "/api/nurse/visits/<visit_id>/predict-disease",
     methods=["POST"]
 )
@@ -285,4 +285,5 @@ def predict_patient_disease(visit_id):
         return jsonify({
             "error": "Unable to generate or save disease prediction"
         }), 500
+
 

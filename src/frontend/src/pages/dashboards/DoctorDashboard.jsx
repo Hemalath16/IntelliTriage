@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import DoctorMlPredictionHistory from "../../components/DoctorMlPredictionHistory";
 
 import {
   Activity,
@@ -12,7 +13,6 @@ import {
   ClipboardList,
   RefreshCw,
   ShieldCheck,
-  Stethoscope,
   Users,
   XCircle
 } from "lucide-react";
@@ -119,7 +119,11 @@ export default function DoctorDashboard({
 
 
   useEffect(() => {
-    void loadAssignments();
+    const timeoutId = window.setTimeout(() => {
+      void loadAssignments();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, [loadAssignments]);
 
 
@@ -457,6 +461,7 @@ export default function DoctorDashboard({
           )}
 
         </section>
+        <DoctorMlPredictionHistory />
 
 
         <section className="doctor-section doctor-availability-panel">

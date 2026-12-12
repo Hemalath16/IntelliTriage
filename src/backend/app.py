@@ -1,8 +1,10 @@
-
 from flask import Flask, jsonify
 from flask_cors import CORS
 
-# Existing application routes
+# ==================================================
+# EXISTING APPLICATION ROUTES
+# ==================================================
+
 from routes.health import health_bp
 from routes.patients import patients_bp
 from routes.nurse import nurse_bp
@@ -26,29 +28,55 @@ from routes.nurse_dashboard import nurse_dashboard_bp
 
 from routes.doctor_availability import doctor_availability_bp
 from routes.doctor_routing import doctor_routing_bp
+from routes.doctor_clinical_review import doctor_clinical_review_bp
+
+# ==================================================
+# DISEASE PREDICTION MODULES
+# ==================================================
+
 from routes.disease_prediction import disease_prediction_bp
 from routes.ml_demo_prediction import ml_demo_prediction_bp
+
+
+# ==================================================
+# CREATE FLASK APPLICATION
+# ==================================================
 
 app = Flask(__name__)
 
 
 # ==================================================
-# CORS
+# CORS CONFIGURATION
 # ==================================================
 
 CORS(
     app,
-    resources={r"/api/*": {"origins": [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ]}},
-    allow_headers=["Content-Type", "Authorization"],
-    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    resources={
+        r"/api/*": {
+            "origins": [
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+            ]
+        }
+    },
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+    ],
+    methods=[
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+    ],
 )
 
 
 # ==================================================
-# EXISTING BLUEPRINTS
+# REGISTER EXISTING BLUEPRINTS
+# Register each blueprint only once.
 # ==================================================
 
 app.register_blueprint(health_bp)
@@ -61,37 +89,18 @@ app.register_blueprint(triage_bp)
 app.register_blueprint(what_if_bp)
 app.register_blueprint(nlp_bp)
 
-app.register_blueprint(doctor_routing_bp)
-app.register_blueprint(doctor_availability_bp)
-app.register_blueprint(doctor_clinical_review_bp)
-
-
-# ==================================================
-# DISEASE PREDICTION BLUEPRINT
-# ==================================================
-
-app.register_blueprint(disease_prediction_bp)
-
-
-# ==================================================
-# ADMIN DASHBOARD
-# ==================================================
-
+# Admin and nurse
 app.register_blueprint(admin_bp)
-
-
-# ==================================================
-# NURSE DASHBOARD
-# ==================================================
-
 app.register_blueprint(nurse_dashboard_bp)
 
+# Doctor workflow
+app.register_blueprint(doctor_availability_bp)
+app.register_blueprint(doctor_routing_bp)
+app.register_blueprint(doctor_clinical_review_bp)
 
-# ==================================================
-# DISEASE PREDICTION
-# ==================================================
-
+# Disease prediction
 app.register_blueprint(disease_prediction_bp)
+app.register_blueprint(ml_demo_prediction_bp)
 
 
 # ==================================================
@@ -103,8 +112,13 @@ def home():
     return jsonify({
         "project": "IntelliTriage",
         "message": "Backend is running",
+        "ml_mode": "RESEARCH_ONLY",
     }), 200
 
+
+# ==================================================
+# RUN APPLICATION
+# ==================================================
 
 if __name__ == "__main__":
     app.run(debug=True)
