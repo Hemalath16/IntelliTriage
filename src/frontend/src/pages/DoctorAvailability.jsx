@@ -8,11 +8,10 @@ import DashboardLayout from "./dashboards/DashboardLayout";
 import { apiRequest } from "../services/api";
 import "./DoctorAvailability.css";
 
+// Keep the same navigation entries and order as the Doctor Dashboard.
 const MENU = [
   { name: "Overview", icon: Activity, path: "/dashboard" },
-  { name: "Patients", icon: Activity, path: "/registered-patients" },
-  { name: "Symptom Assessment", icon: Activity, path: "/symptom-assessment" },
-  { name: "Assessment History", icon: Activity, path: "/assessment-history" },
+  { name: "My Patients", icon: UserCheck, path: "/dashboard" },
   { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
 ];
 

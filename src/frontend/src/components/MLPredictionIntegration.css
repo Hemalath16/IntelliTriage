@@ -18,3 +18,47 @@
 .ml-history-refresh{margin-left:auto;border:1px solid #d4e0e7;background:white;border-radius:8px;padding:8px 10px;display:flex;align-items:center;gap:7px;color:#315263;cursor:pointer;white-space:nowrap}.ml-history-table-wrap{overflow:auto}.ml-history-table{width:100%;border-collapse:collapse;min-width:760px}.ml-history-table th,.ml-history-table td{text-align:left;padding:11px 10px;border-bottom:1px solid #e6edf1;font-size:12px;vertical-align:top}.ml-history-table th{color:#617987;text-transform:uppercase;font-size:10px;letter-spacing:.04em}.ml-history-table td strong,.ml-history-table td small{display:block}.ml-history-table td small{margin-top:3px;color:#708692}.ml-history-table td button{border:1px solid #b9d8d6;background:#f1f9f8;color:#076f6c;border-radius:7px;padding:7px 10px;cursor:pointer;font-weight:650}
 .ml-feedback-form{display:grid;gap:12px;border-top:1px solid #e5edf1;margin-top:16px;padding-top:16px}.ml-feedback-form h3,.ml-feedback-history h3{font-size:15px;margin:0}.ml-feedback-form label{display:grid;gap:6px;font-size:12px;color:#4d6878;font-weight:650}.ml-feedback-form button{justify-content:center;width:max-content}.ml-feedback-history{border-top:1px solid #e5edf1;margin-top:16px;padding-top:14px;display:grid;gap:10px}.ml-feedback-history article{background:#f8fbfc;border:1px solid #e5edf1;border-radius:9px;padding:11px}.ml-feedback-history article strong{font-size:12px}.ml-feedback-history article span{float:right;font-size:11px;color:#718794}.ml-feedback-history article p{font-size:12px;line-height:1.5;margin:7px 0 0;color:#486171}
 @media(max-width:680px){.ml-integration-card{padding:15px}.ml-candidate{align-items:flex-start;flex-direction:column}.ml-doctor-select-row{flex-direction:column}.ml-doctor-recommendation-title{align-items:flex-start;flex-direction:column}}
+
+/* Focused nurse clinical-context layout */
+.nurse-ml-focused-page{max-width:1500px;margin:0 auto;padding-bottom:30px}
+.nurse-ml-header-actions{display:flex;gap:9px;flex-wrap:wrap}
+.nurse-ml-header-actions button{display:inline-flex;align-items:center;gap:8px}
+.nurse-ml-selected-patient{display:grid;grid-template-columns:120px 1fr 120px 1fr;gap:8px 14px}
+.nurse-ml-empty-prompt{display:grid;justify-items:center;text-align:center;padding:34px;color:#607887}
+.nurse-ml-empty-prompt h2{margin:8px 0 4px;color:#123047}
+.nurse-ml-empty-prompt p{max-width:680px}
+.ml-context-section{margin:18px 0 22px}
+.ml-context-title{display:flex;align-items:center;gap:9px;margin-bottom:11px;color:#0b7774}
+.ml-context-title h3{margin:0;color:#17384c;font-size:15px}
+.ml-symptom-grid,.ml-observation-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.ml-symptom-card,.ml-observation-card{display:grid;gap:5px;padding:12px 14px;border:1px solid #e1eaf0;border-radius:10px;background:#fbfdfe}
+.ml-symptom-card strong,.ml-observation-card strong{font-size:13px;color:#16394d}
+.ml-symptom-card span,.ml-observation-card span{font-size:12px;line-height:1.4;color:#5a7180}
+.ml-vital-grid,.ml-doctor-vitals-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ml-vital-card,.ml-doctor-vital{display:grid;gap:5px;padding:12px;border:1px solid #e0eaf0;border-radius:10px;background:#f8fbfc}
+.ml-vital-card span,.ml-doctor-vital span{font-size:11px;color:#68808e}
+.ml-vital-card strong,.ml-doctor-vital strong{font-size:17px;color:#17384c}
+.ml-context-timestamp{display:block;margin-top:8px;color:#718794;font-size:11px}
+.ml-integration-divider{height:1px;background:#e6edf1;margin:22px 0}
+.ml-other-doctors{margin-top:10px;color:#536d7b;font-size:12px}
+.ml-other-doctors summary{cursor:pointer;font-weight:700}
+.ml-other-doctors p{margin:7px 0 0}
+.ml-doctor-history-list{display:grid;gap:14px}
+.ml-doctor-patient-card{border:1px solid #dfe8ee;border-radius:14px;padding:16px;background:#fff}
+.ml-doctor-patient-header{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;padding-bottom:12px;border-bottom:1px solid #e6edf1}
+.ml-doctor-patient-header small{font-size:10px;text-transform:uppercase;color:#66808f;font-weight:800}
+.ml-doctor-patient-header h3{font-size:17px;margin:4px 0;color:#14374b}
+.ml-doctor-patient-header p{font-size:12px;margin:0;color:#5b7482}
+.ml-doctor-patient-header>span{font-size:11px;border-radius:20px;padding:6px 9px;background:#eef7f6;color:#08736e;font-weight:750}
+.ml-doctor-context-section{padding-top:12px}
+.ml-doctor-context-section h4{display:flex;align-items:center;gap:7px;margin:0 0 9px;color:#1c475b;font-size:13px}
+.ml-doctor-symptom-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.ml-doctor-symptom-list article{display:grid;gap:4px;padding:10px;border:1px solid #e7eef2;border-radius:9px;background:#fbfdfe}
+.ml-doctor-symptom-list strong{font-size:12px;color:#1c4054}
+.ml-doctor-symptom-list span,.ml-doctor-observation-list span{font-size:11px;color:#5f7887;line-height:1.4}
+.ml-doctor-observation-list{display:grid;gap:7px}
+.ml-doctor-observation-list>div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:#f8fbfc;border:1px solid #e7eef2;border-radius:8px}
+.ml-doctor-observation-list strong{font-size:11px;color:#24495d}
+.ml-doctor-patient-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:13px;margin-top:12px;border-top:1px solid #e6edf1;font-size:12px;color:#5a7180}
+.ml-doctor-patient-footer button{border:0;border-radius:8px;background:#087e78;color:#fff;font-weight:700;padding:9px 12px;cursor:pointer}
+@media(max-width:720px){.ml-vital-grid,.ml-doctor-vitals-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.nurse-ml-selected-patient{grid-template-columns:1fr}.ml-doctor-patient-header,.ml-doctor-patient-footer{align-items:flex-start;flex-direction:column}.ml-doctor-observation-list>div{flex-direction:column}}

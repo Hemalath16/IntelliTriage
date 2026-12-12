@@ -1,0 +1,46 @@
+.doctor-patients-page{display:flex;flex-direction:column;gap:22px;color:#17364a;min-width:0}
+.doctor-patients-header{display:flex;align-items:center;justify-content:space-between;gap:18px;background:#fff;border:1px solid #dce8ee;border-radius:18px;padding:24px 26px;box-shadow:0 8px 24px rgba(10,45,65,.05)}
+.doctor-patients-eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#07877f}
+.doctor-patients-header h1{margin:7px 0 5px;font-size:27px;color:#073b55}
+.doctor-patients-header p{margin:0;color:#71869a;font-size:14px}
+.doctor-patients-refresh{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:1px solid #cbdde5;background:#fff;color:#07586a;border-radius:11px;padding:11px 15px;font-weight:700;cursor:pointer;white-space:nowrap}
+.doctor-patients-refresh:disabled{opacity:.6;cursor:not-allowed}
+.doctor-patients-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.doctor-patients-stats article{display:flex;align-items:center;gap:13px;padding:19px;background:#fff;border:1px solid #dce8ee;border-radius:15px;box-shadow:0 7px 20px rgba(10,45,65,.04)}
+.doctor-patients-stats article>svg{color:#008c83;background:#e7f6f3;border-radius:10px;padding:8px;box-sizing:content-box}
+.doctor-patients-stats article div{display:flex;flex-direction:column;gap:3px}
+.doctor-patients-stats article span{font-size:12px;color:#71869a;font-weight:600}
+.doctor-patients-stats article strong{font-size:24px;color:#073b55}
+.doctor-patients-alert{padding:13px 16px;border:1px solid #f0caca;background:#fff5f4;color:#a52d2d;border-radius:11px;font-size:14px}
+.doctor-patients-list-section{background:#fff;border:1px solid #dce8ee;border-radius:18px;padding:22px;box-shadow:0 8px 24px rgba(10,45,65,.05)}
+.doctor-patients-section-heading{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}
+.doctor-patients-section-heading span{font-size:10px;font-weight:800;letter-spacing:1.3px;color:#07877f}
+.doctor-patients-section-heading h2{margin:5px 0 0;color:#073b55;font-size:20px}
+.doctor-patients-section-heading>strong{display:grid;place-items:center;min-width:40px;height:40px;border-radius:12px;background:#e9f7f4;color:#007f77}
+.doctor-patients-state{min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#6e8395;padding:22px}
+.doctor-patients-state>svg{color:#07877f}
+.doctor-patients-state strong{color:#16445b;font-size:16px}
+.doctor-patients-state p{max-width:590px;margin:0;font-size:13px;line-height:1.6}
+.doctor-patients-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.doctor-patient-card{border:1px solid #dce8ee;border-radius:15px;padding:17px;min-width:0;background:#fcfeff}
+.doctor-patient-card-top{display:flex;align-items:center;gap:12px}
+.doctor-patient-avatar{width:42px;height:42px;display:grid;place-items:center;border-radius:13px;background:#e6f5f2;color:#00877f;flex:0 0 auto}
+.doctor-patient-identity{min-width:0}
+.doctor-patient-identity h3{font-size:16px;color:#123f55;margin:0 0 4px;overflow-wrap:anywhere}
+.doctor-patient-identity span{font-size:11px;color:#74899b}
+.doctor-patient-card-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin:15px 0 12px;padding-bottom:12px;border-bottom:1px solid #e6eef2;color:#73899a;font-size:11px}
+.doctor-patient-visit-list{display:flex;flex-direction:column;gap:9px}
+.doctor-patient-visit{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;background:#f5f9fb;border-radius:10px}
+.doctor-patient-visit>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.doctor-patient-visit strong{font-size:12px;color:#234b60;overflow-wrap:anywhere}
+.doctor-patient-visit>div span{font-size:10px;color:#7a8e9f}
+.doctor-patient-status{font-size:9px;font-weight:800;letter-spacing:.4px;border-radius:20px;padding:5px 8px;white-space:nowrap;background:#edf1f4;color:#536777}
+.doctor-patient-status.status-accepted{background:#e5f6ee;color:#16804f}
+.doctor-patient-status.status-requested{background:#fff4df;color:#a66a08}
+.doctor-patient-status.status-declined,.doctor-patient-status.status-cancelled{background:#fff0ef;color:#b13a35}
+.doctor-patient-open{width:100%;margin-top:14px;display:flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:10px;background:linear-gradient(110deg,#07516a,#078d83);color:#fff;padding:11px 14px;font-size:12px;font-weight:800;cursor:pointer}
+.doctor-patient-open:disabled{background:#d9e3e8;color:#708592;cursor:not-allowed}
+.doctor-patients-spin{animation:doctor-patients-rotate 1s linear infinite}
+@keyframes doctor-patients-rotate{to{transform:rotate(360deg)}}
+@media(max-width:850px){.doctor-patients-grid{grid-template-columns:1fr}}
+@media(max-width:620px){.doctor-patients-header{align-items:flex-start;flex-direction:column}.doctor-patients-refresh{width:100%}.doctor-patients-stats{grid-template-columns:1fr}.doctor-patients-list-section{padding:15px}.doctor-patient-card-meta{flex-direction:column}}
