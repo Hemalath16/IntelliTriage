@@ -23,6 +23,7 @@ import AdminRoute from "./pages/AdminRoute";
 import NurseClinicalReview from "./pages/NurseClinicalReview";
 import DoctorAvailability from "./pages/DoctorAvailability";
 import AdminDoctorAvailability from "./pages/AdminDoctorAvailability";
+import DoctorPatients from "./pages/dashboards/DoctorPatients";
 
 export default function App() {
   return (
@@ -53,6 +54,9 @@ export default function App() {
         <Route path="/doctor/availability" element={<DoctorAvailability />} />
         <Route path="/admin/doctor-availability" element={<AdminRoute><AdminDoctorAvailability /></AdminRoute>} />
         <Route path="/doctor/assignments/:assignmentId/review" element={<DoctorReview />} />
+        <Route path="/doctor-review/:assessmentId" element={<DoctorReview />} />
+        <Route path="/doctor/assignments/:assignmentId/review" element={<DoctorReview />} />
+        <Route path="/doctor/patients"element={<DoctorPatients />}/> 
       </Routes>
     </BrowserRouter>
   );

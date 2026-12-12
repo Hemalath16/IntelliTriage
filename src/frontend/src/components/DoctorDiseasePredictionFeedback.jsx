@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { apiRequest } from "../services/api";
-import "./MLPredictionIntegration.css";
+import "./DoctorDiseasePredictionFeedback.css";
 
 export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
   const token = sessionStorage.getItem("intellitriage_access_token") || "";
   const [data, setData] = useState(null);
-  const [feedbackStatus, setFeedbackStatus] = useState("");
+  const [decision, setDecision] = useState("");
   const [confirmedDiagnosis, setConfirmedDiagnosis] = useState("");
-  const [feedbackNotes, setFeedbackNotes] = useState("");
+  const [comments, setComments] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -19,10 +19,13 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
     setLoading(true);
     setError("");
     try {
-      const response = await apiRequest(`/api/ml-demo/assignments/${encodeURIComponent(assignmentId)}/prediction`, { accessToken: token });
+      const response = await apiRequest(
+        `/api/ml-demo/assignments/${encodeURIComponent(assignmentId)}/prediction`,
+        { accessToken: token }
+      );
       setData(response);
     } catch (err) {
-      setError(err.message || "Unable to load the prediction for this assignment.");
+      setError(err.message || "Unable to load the research prediction.");
     } finally {
       setLoading(false);
     }
@@ -34,32 +37,45 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
     event.preventDefault();
     const predictionId = data?.prediction?.id;
     if (!predictionId) return;
-    if (!feedbackStatus) {
-      setError("Select a feedback result.");
+
+    if (!decision) {
+      setError("Choose whether you agree or disagree with the prediction.");
       return;
     }
-    if (["PARTIALLY_CORRECT", "INCORRECT"].includes(feedbackStatus) && !confirmedDiagnosis.trim()) {
+    if (decision === "disagree" && !confirmedDiagnosis.trim()) {
       setError("Enter the diagnosis confirmed by your clinical review.");
       return;
     }
+    if (decision === "disagree" && !comments.trim()) {
+      setError("Add comments explaining why the prediction was incorrect.");
+      return;
+    }
+
     setSaving(true);
     setError("");
     setSuccess("");
     try {
-      await apiRequest(`/api/ml-demo/predictions/${encodeURIComponent(predictionId)}/feedback`, {
-        method: "POST",
-        accessToken: token,
-        body: {
-          assignment_id: assignmentId,
-          feedback_status: feedbackStatus,
-          confirmed_diagnosis: confirmedDiagnosis.trim() || null,
-          feedback_notes: feedbackNotes.trim() || null,
-        },
-      });
-      setSuccess("Disease prediction feedback saved. It will be reviewed before any future model retraining.");
-      setFeedbackStatus("");
+      await apiRequest(
+        `/api/ml-demo/predictions/${encodeURIComponent(predictionId)}/feedback`,
+        {
+          method: "POST",
+          accessToken: token,
+          body: {
+            assignment_id: assignmentId,
+            feedback_status: decision === "agree" ? "CORRECT" : "INCORRECT",
+            confirmed_diagnosis: decision === "disagree" ? confirmedDiagnosis.trim() : null,
+            feedback_notes: comments.trim() || null
+          }
+        }
+      );
+      setSuccess(
+        decision === "agree"
+          ? "Agreement saved for later clinician-reviewed model evaluation."
+          : "Correction saved for later clinician-reviewed model evaluation."
+      );
+      setDecision("");
       setConfirmedDiagnosis("");
-      setFeedbackNotes("");
+      setComments("");
       await load();
     } catch (err) {
       setError(err.message || "Unable to save prediction feedback.");
@@ -70,69 +86,84 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
 
   const prediction = data?.prediction;
   const history = data?.feedback_history || [];
+  const accepted = ["ACCEPTED", "COMPLETED"].includes(data?.assignment?.assignment_status);
 
   return (
-    <section className="ml-integration-card">
-      <div className="ml-integration-heading">
-        <span className="ml-integration-step"><Activity size={17} /></span>
+    <section className="doctor-prediction-feedback">
+      <div className="doctor-prediction-feedback-heading">
+        <span><Activity size={18}/></span>
         <div>
-          <h2>Disease prediction and doctor feedback</h2>
-          <p>Separate from existing triage urgency feedback.</p>
+          <h2>Research prediction feedback</h2>
+          <p>Record your clinical review separately from triage urgency feedback.</p>
         </div>
+        <button type="button" onClick={load} disabled={loading}><RefreshCw size={15}/>Refresh</button>
       </div>
 
-      <div className="ml-integration-warning"><AlertTriangle size={17} /> Research-only candidates do not replace the doctor's independent clinical assessment.</div>
-      {error && <div className="ml-integration-message error">{error}</div>}
-      {success && <div className="ml-integration-message success"><CheckCircle2 size={16} /> {success}</div>}
+      <div className="doctor-prediction-feedback-notice">
+        <AlertTriangle size={17}/>
+        <p>Feedback is stored as a labelled record for future review. It does not retrain or modify the live model automatically, and one correction cannot safely guarantee that a candidate will never appear again.</p>
+      </div>
 
-      {loading ? <p className="ml-doctor-empty"><Loader2 size={16} className="ml-spin" /> Loading prediction...</p>
-        : !prediction ? <p className="ml-doctor-empty">{data?.message || "No research prediction is available for this assigned visit."}</p>
+      {error && <div className="doctor-prediction-feedback-alert error">{error}</div>}
+      {success && <div className="doctor-prediction-feedback-alert success"><CheckCircle2 size={16}/>{success}</div>}
+
+      {loading ? <p className="doctor-prediction-feedback-empty">Loading prediction…</p>
+        : !prediction ? <p className="doctor-prediction-feedback-empty">{data?.message || "No saved research prediction exists for this assigned visit."}</p>
           : (
             <>
-              <p className="ml-model-meta">Model: <strong>{prediction.model_version}</strong> · Generated: {prediction.created_at ? new Date(prediction.created_at).toLocaleString("en-IN") : "—"}</p>
-              <div className="ml-candidate-list">
+              <div className="doctor-prediction-meta">
+                <span>Model: <strong>{prediction.model_version || "Not recorded"}</strong></span>
+                <span>Mode: <strong>{prediction.mode || "RESEARCH_ONLY"}</strong></span>
+                <span>Generated: <strong>{prediction.created_at ? new Date(prediction.created_at).toLocaleString("en-IN") : "Not recorded"}</strong></span>
+              </div>
+
+              <div className="doctor-prediction-candidates">
                 {(prediction.prediction_output || []).map((item, index) => (
-                  <article className="ml-candidate" key={`${item.condition}-${index}`}>
-                    <div><small>Candidate {index + 1}</small><strong>{item.condition}</strong></div>
+                  <article key={`${item.condition}-${index}`}>
+                    <small>Candidate {index + 1}</small>
+                    <strong>{item.condition}</strong>
                     <span>Model score: {Number(item.model_score).toFixed(3)}</span>
                   </article>
                 ))}
               </div>
 
-              {data.assignment?.assignment_status === "ACCEPTED" || data.assignment?.assignment_status === "COMPLETED" ? (
-                <form className="ml-feedback-form" onSubmit={submit}>
-                  <h3>Submit your prediction feedback</h3>
-                  <label>Assessment of prediction
-                    <select value={feedbackStatus} onChange={(event) => setFeedbackStatus(event.target.value)} required>
-                      <option value="">Select feedback</option>
-                      <option value="CORRECT">Correct</option>
-                      <option value="PARTIALLY_CORRECT">Partially correct</option>
-                      <option value="INCORRECT">Incorrect</option>
-                    </select>
-                  </label>
-                  {feedbackStatus && feedbackStatus !== "CORRECT" && (
-                    <label>Clinician-confirmed diagnosis
-                      <input value={confirmedDiagnosis} onChange={(event) => setConfirmedDiagnosis(event.target.value)} maxLength={250} required placeholder="Enter confirmed diagnosis" />
+              {accepted ? (
+                <form className="doctor-prediction-feedback-form" onSubmit={submit}>
+                  <h3>Do you agree with this research prediction?</h3>
+                  <div className="doctor-prediction-decision">
+                    <button type="button" className={decision === "agree" ? "selected agree" : ""} aria-pressed={decision === "agree"} onClick={() => setDecision("agree")}><ThumbsUp size={18}/>Agree</button>
+                    <button type="button" className={decision === "disagree" ? "selected disagree" : ""} aria-pressed={decision === "disagree"} onClick={() => setDecision("disagree")}><ThumbsDown size={18}/>Disagree</button>
+                  </div>
+
+                  {decision === "disagree" && (
+                    <>
+                      <label>Clinician-confirmed diagnosis
+                        <input value={confirmedDiagnosis} onChange={(event) => setConfirmedDiagnosis(event.target.value)} maxLength={250} required placeholder="Enter the documented confirmed diagnosis"/>
+                      </label>
+                      <label>Correction comments
+                        <textarea value={comments} onChange={(event) => setComments(event.target.value)} maxLength={2000} rows={4} required placeholder="Explain the clinical reason the candidate was incorrect. Record facts from the clinical review."/>
+                      </label>
+                    </>
+                  )}
+                  {decision === "agree" && (
+                    <label>Comments (optional)
+                      <textarea value={comments} onChange={(event) => setComments(event.target.value)} maxLength={2000} rows={3} placeholder="Optional supporting clinical comments"/>
                     </label>
                   )}
-                  <label>Clinical comments (optional)
-                    <textarea value={feedbackNotes} onChange={(event) => setFeedbackNotes(event.target.value)} rows={3} maxLength={2000} placeholder="Document supporting clinical context" />
-                  </label>
-                  <button type="submit" disabled={saving || !feedbackStatus}>{saving ? "Saving feedback..." : "Save doctor feedback"}</button>
+                  <button className="doctor-prediction-submit" type="submit" disabled={saving || !decision}>{saving ? "Saving feedback…" : "Save prediction feedback"}</button>
                 </form>
               ) : (
-                <p className="ml-doctor-empty">Accept the doctor assignment before submitting prediction feedback.</p>
+                <p className="doctor-prediction-feedback-empty">Accept the assignment before submitting prediction feedback.</p>
               )}
 
               {history.length > 0 && (
-                <div className="ml-feedback-history">
-                  <h3>Previous prediction feedback</h3>
+                <div className="doctor-prediction-history">
+                  <h3>Previously recorded prediction feedback</h3>
                   {history.map((item) => (
                     <article key={item.id}>
-                      <strong>{item.feedback_status}</strong>
-                      <span>{item.created_at ? new Date(item.created_at).toLocaleString("en-IN") : ""}</span>
+                      <div><strong>{item.feedback_status}</strong><span>{item.created_at ? new Date(item.created_at).toLocaleString("en-IN") : ""}</span></div>
                       {item.confirmed_diagnosis && <p>Confirmed diagnosis: {item.confirmed_diagnosis}</p>}
-                      {item.feedback_notes && <p>{item.feedback_notes}</p>}
+                      {item.feedback_notes && <p>Comments: {item.feedback_notes}</p>}
                     </article>
                   ))}
                 </div>

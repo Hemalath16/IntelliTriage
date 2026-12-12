@@ -1,115 +1,144 @@
-
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import DoctorMlPredictionHistory from "../../components/DoctorMlPredictionHistory";
-
 import {
-  Activity,
-  ArrowRight,
-  BrainCircuit,
-  CalendarClock,
-  CheckCircle,
-  ClipboardCheck,
-  ClipboardList,
-  RefreshCw,
-  ShieldCheck,
-  Users,
-  XCircle
+  Activity, AlertTriangle, ArrowRight, CalendarClock, CheckCircle2,
+  ClipboardCheck, Clock3, FileText, RefreshCw, ShieldCheck,
+  UserRound, Users, XCircle, BrainCircuit
 } from "lucide-react";
-
 import DashboardLayout from "./DashboardLayout";
 import { apiRequest } from "../../services/api";
 import "./DoctorDashboard.css";
 
-
 const MENU_ITEMS = [
   { name: "Overview", icon: Activity, path: "/dashboard" },
-  { name: "Patient Records", icon: Users, path: "/registered-patients" },
-  { name: "Assessment History", icon: ClipboardList, path: "/assessment-history" },
-  { name: "AI Triage Results", icon: BrainCircuit, path: "/ai-triage-results" },
-  { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" }
+  { name: "My Patients", icon: Users, path: "/doctor/patients" },
+  { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
 ];
 
+function patientName(patient = {}) {
+  return `${patient.first_name || ""} ${patient.last_name || ""}`.trim() || "Patient name unavailable";
+}
 
 function formatDate(value) {
   if (!value) return "Not recorded";
-
   const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Not recorded";
-  }
-
+  if (Number.isNaN(date.getTime())) return "Not recorded";
   return date.toLocaleString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit"
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit"
   });
 }
 
-
-function getPatientName(patient) {
-  return (
-    `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim()
-    || "Patient name unavailable"
-  );
+function display(value, fallback = "Not recorded") {
+  return value === null || value === undefined || value === "" ? fallback : String(value);
 }
-
 
 function statusClass(status) {
-  return String(status || "UNKNOWN").toLowerCase();
+  return String(status || "unknown").toLowerCase();
 }
 
+function isEmergency(record) {
+  const urgency = record?.triage_assessment?.urgency_level;
+  return String(urgency || "").trim().toLowerCase() === "emergency";
+}
 
-export default function DoctorDashboard({
-  staffName = "Doctor"
-}) {
+async function mapWithConcurrency(items, worker, concurrency = 6) {
+  const output = new Array(items.length);
+  let cursor = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor++;
+      output[index] = await worker(items[index]);
+    }
+  });
+  await Promise.all(runners);
+  return output;
+}
+
+export default function DoctorDashboard({ staffName = "Doctor" }) {
   const navigate = useNavigate();
+  const token = sessionStorage.getItem("intellitriage_access_token") || "";
 
   const [assignments, setAssignments] = useState([]);
+  const [clinicalRecords, setClinicalRecords] = useState({});
+  const [predictions, setPredictions] = useState({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-
-  const token = sessionStorage.getItem(
-    "intellitriage_access_token"
-  );
-
-
-  const loadAssignments = useCallback(async () => {
+  const loadDashboard = useCallback(async () => {
     if (!token) {
       navigate("/login", { replace: true });
       return;
     }
 
+    setLoading(true);
+    setError("");
+    setMessage("");
+
     try {
-      setLoading(true);
-      setError("");
+      const assignmentResponse = await apiRequest("/api/doctor/assignments/me", {
+        accessToken: token
+      });
+      const rows = Array.isArray(assignmentResponse?.assignments)
+        ? assignmentResponse.assignments
+        : [];
 
-      const response = await apiRequest(
-        "/api/doctor/assignments/me",
-        { accessToken: token }
-      );
+      // Normalize the assignment identifier/status once. This supports APIs
+      // returning either `id` or `assignment_id` without changing the API.
+      const normalizedRows = rows.map((assignment) => ({
+        ...assignment,
+        id: assignment.id || assignment.assignment_id || assignment.doctor_assignment_id,
+        assignment_status: String(
+          assignment.assignment_status || assignment.status || ""
+        ).toUpperCase(),
+      }));
 
-      setAssignments(
-        Array.isArray(response?.assignments)
-          ? response.assignments
-          : []
-      );
+      setAssignments(normalizedRows);
 
+      // Load the existing nurse/receptionist-entered visit information and
+      // the separate research prediction for each assignment. Each request
+      // is isolated so one unavailable record does not hide other patients.
+      const results = await mapWithConcurrency(normalizedRows, async (assignment) => {
+        const status = assignment.assignment_status;
+        const [clinicalResult, predictionResult] = await Promise.allSettled([
+          ["REQUESTED", "ACCEPTED"].includes(status)
+            ? apiRequest(
+                `/api/doctor/assignments/${encodeURIComponent(assignment.id)}/clinical-record`,
+                { accessToken: token }
+              )
+            : Promise.resolve(null),
+          apiRequest(
+            `/api/ml-demo/assignments/${encodeURIComponent(assignment.id)}/prediction`,
+            { accessToken: token }
+          )
+        ]);
+
+        return {
+          assignmentId: assignment.id,
+          clinical: clinicalResult.status === "fulfilled"
+            ? clinicalResult.value
+            : { _loadError: clinicalResult.reason?.message || "Clinical information could not be loaded." },
+          prediction: predictionResult.status === "fulfilled"
+            ? predictionResult.value
+            : { _loadError: predictionResult.reason?.message || "Prediction information could not be loaded." }
+        };
+      }, 6);
+
+      const nextClinical = {};
+      const nextPredictions = {};
+      results.forEach((item) => {
+        if (item.clinical) nextClinical[item.assignmentId] = item.clinical;
+        if (item.prediction) nextPredictions[item.assignmentId] = item.prediction;
+      });
+      setClinicalRecords(nextClinical);
+      setPredictions(nextPredictions);
     } catch (err) {
-      setError(
-        err.message || "Unable to load doctor assignments."
-      );
-
-      if (err.status === 401 || err.status === 403) {
+      setError(err.message || "Unable to load your assigned patients.");
+      if ([401, 403].includes(err.status)) {
         sessionStorage.removeItem("intellitriage_access_token");
         sessionStorage.removeItem("intellitriage_refresh_token");
         sessionStorage.removeItem("intellitriage_staff");
-
         navigate("/login", { replace: true });
       }
     } finally {
@@ -117,392 +146,404 @@ export default function DoctorDashboard({
     }
   }, [token, navigate]);
 
-
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      void loadAssignments();
+    const loadTimeout = window.setTimeout(() => {
+      void loadDashboard();
     }, 0);
 
-    return () => window.clearTimeout(timeoutId);
-  }, [loadAssignments]);
+    return () => window.clearTimeout(loadTimeout);
+  }, [loadDashboard]);
 
+  const pendingAssignments = useMemo(
+    () => assignments.filter((item) => item.assignment_status === "REQUESTED"),
+    [assignments]
+  );
+  const acceptedAssignments = useMemo(
+    () => assignments.filter((item) => item.assignment_status === "ACCEPTED"),
+    [assignments]
+  );
 
-  const respondToAssignment = async (
-    assignment,
-    decision
-  ) => {
-    if (!assignment?.id) {
-      setError("Assignment ID is missing.");
-      return;
-    }
+  const mappedPatients = useMemo(() => {
+    const map = new Map();
+    assignments.forEach((assignment) => {
+      const patientId = String(assignment.patient_id || assignment.patient?.id || "");
+      if (!patientId) return;
+      if (!map.has(patientId)) {
+        map.set(patientId, {
+          id: patientId,
+          patient: assignment.patient || {},
+          assignments: []
+        });
+      }
+      map.get(patientId).assignments.push(assignment);
+    });
+    return Array.from(map.values());
+  }, [assignments]);
 
+  const emergencyItems = useMemo(() => {
+    return assignments.filter((assignment) =>
+      isEmergency(clinicalRecords[assignment.id])
+    );
+  }, [assignments, clinicalRecords]);
+
+  const respondToAssignment = async (assignment, decision) => {
+    if (!assignment?.id || busyId) return;
+    const accepted = decision === "ACCEPTED";
     const confirmed = window.confirm(
-      decision === "ACCEPTED"
+      accepted
         ? "Accept this patient assignment?"
         : "Decline this patient assignment?"
     );
-
     if (!confirmed) return;
 
+    setBusyId(assignment.id);
+    setError("");
+    setMessage("");
     try {
-      setBusyId(assignment.id);
-      setError("");
-      setMessage("");
-
       const response = await apiRequest(
         `/api/doctor/assignments/${encodeURIComponent(assignment.id)}/respond`,
         {
           method: "PATCH",
           accessToken: token,
-          body: {
-            decision,
-            note: null
-          }
+          body: { decision, note: null }
         }
       );
-
-      setMessage(
-        response?.message || `Assignment ${decision.toLowerCase()}.`
-      );
-
-      await loadAssignments();
-
+      setMessage(response?.message || `Assignment ${decision.toLowerCase()}.`);
+      await loadDashboard();
     } catch (err) {
-      setError(
-        err.message || "Unable to update assignment."
-      );
+      setError(err.message || "Unable to update the assignment.");
     } finally {
       setBusyId("");
     }
   };
 
-
-  const openClinicalReview = (assignment) => {
+  const openReview = (assignment) => {
     if (!assignment?.id) {
-      setError("Assignment ID is missing.");
+      setError("This patient visit does not have a valid assignment ID.");
       return;
     }
-
-    navigate(
-      `/doctor/assignments/${encodeURIComponent(assignment.id)}/review`,
-      {
-        state: {
-          assignment
-        }
-      }
-    );
+    if (!["REQUESTED", "ACCEPTED"].includes(assignment.assignment_status)) {
+      setError("Only pending or accepted patient assignments can be opened for clinical review.");
+      return;
+    }
+    navigate(`/doctor/assignments/${encodeURIComponent(assignment.id)}/review`, {
+      state: { assignment }
+    });
   };
 
-
-  const pendingCount = assignments.filter(
-    item => item.assignment_status === "REQUESTED"
-  ).length;
-
-  const acceptedCount = assignments.filter(
-    item => item.assignment_status === "ACCEPTED"
-  ).length;
-
-  const completedCount = assignments.filter(
-    item => item.assignment_status === "COMPLETED"
-  ).length;
-
+  const patientDetails = (assignment) => {
+    const clinical = clinicalRecords[assignment.id] || {};
+    const pred = predictions[assignment.id] || {};
+    return {
+      patient: clinical.patient || assignment.patient || {},
+      visit: clinical.visit || {},
+      symptoms: clinical.symptoms || [],
+      vitals: clinical.vital_signs || null,
+      observations: clinical.clinical_observations || [],
+      medicalHistory: clinical.medical_history || clinical.medical_histories || [],
+      triage: clinical.triage_assessment || null,
+      prediction: pred.prediction || null,
+      predictionError: pred._loadError || clinical._loadError || ""
+    };
+  };
 
   return (
-    <DashboardLayout
-      role="Doctor"
-      staffName={staffName}
-      menuItems={MENU_ITEMS}
-    >
-
-      <div className="doctor-dashboard">
-
-        <header className="doctor-dashboard-hero">
+    <DashboardLayout role="Doctor" staffName={staffName} menuItems={MENU_ITEMS}>
+      <div className="doctor-workspace">
+        <header className="doctor-workspace-hero">
           <div>
-            <span className="doctor-eyebrow">
-              DOCTOR / CLINICAL WORKSPACE
-            </span>
-
-            <h1>Welcome back, Dr. {staffName}</h1>
-
-            <p>
-              Review assigned patients, respond to referrals
-              and record clinical feedback.
-            </p>
+            <span className="doctor-workspace-eyebrow">INTELLITRIAGE / DOCTOR WORKSPACE</span>
+            <h1>Clinical Overview</h1>
+            <p>Review patients mapped to your doctor account, respond to requests and document prediction feedback.</p>
           </div>
-
-          <button
-            type="button"
-            className="doctor-refresh-button"
-            onClick={loadAssignments}
-            disabled={loading}
-          >
-            <RefreshCw size={17} />
-            {loading ? "Refreshing..." : "Refresh"}
+          <button type="button" className="doctor-workspace-refresh" onClick={loadDashboard} disabled={loading}>
+            <RefreshCw size={16} className={loading ? "doctor-spin" : ""} />
+            {loading ? "Refreshing…" : "Refresh"}
           </button>
         </header>
 
+        {error && <div className="doctor-workspace-alert error"><XCircle size={18}/><span>{error}</span></div>}
+        {message && <div className="doctor-workspace-alert success"><CheckCircle2 size={18}/><span>{message}</span></div>}
 
-        {error && (
-          <div className="doctor-alert error" role="alert">
-            {error}
-          </div>
-        )}
-
-        {message && (
-          <div className="doctor-alert success" role="status">
-            {message}
-          </div>
-        )}
-
-
-        <section className="doctor-stat-grid">
-
-          <article className="doctor-stat-card">
-            <ClipboardList size={23} />
-            <span>Pending requests</span>
-            <strong>{loading ? "—" : pendingCount}</strong>
+        <section className="doctor-workspace-stats" aria-label="Doctor overview counts">
+          <article className="doctor-workspace-stat patients">
+            <span className="doctor-workspace-stat-icon"><Users size={21}/></span>
+            <span className="doctor-workspace-stat-label">Registered patients mapped to me</span>
+            <strong>{loading ? "—" : mappedPatients.length}</strong>
+            <small>Distinct patient records in your assignments</small>
           </article>
-
-          <article className="doctor-stat-card">
-            <ClipboardCheck size={23} />
-            <span>Accepted assignments</span>
-            <strong>{loading ? "—" : acceptedCount}</strong>
+          <article className="doctor-workspace-stat emergency">
+            <span className="doctor-workspace-stat-icon"><AlertTriangle size={21}/></span>
+            <span className="doctor-workspace-stat-label">Emergency cases</span>
+            <strong>{loading ? "—" : emergencyItems.length}</strong>
+            <small>Only from a saved triage urgency of Emergency</small>
           </article>
-
-          <article className="doctor-stat-card">
-            <CheckCircle size={23} />
-            <span>Completed assignments</span>
-            <strong>{loading ? "—" : completedCount}</strong>
+          <article className="doctor-workspace-stat pending">
+            <span className="doctor-workspace-stat-icon"><Clock3 size={21}/></span>
+            <span className="doctor-workspace-stat-label">Pending requests</span>
+            <strong>{loading ? "—" : pendingAssignments.length}</strong>
+            <small>Awaiting your response</small>
           </article>
-
+          <article className="doctor-workspace-stat accepted">
+            <span className="doctor-workspace-stat-icon"><CheckCircle2 size={21}/></span>
+            <span className="doctor-workspace-stat-label">Accepted requests</span>
+            <strong>{loading ? "—" : acceptedAssignments.length}</strong>
+            <small>Assigned patient visits in your care</small>
+          </article>
         </section>
 
-
-        <section className="doctor-section">
-
-          <div className="doctor-section-heading">
+        <section className="doctor-workspace-section doctor-emergency-section" id="doctor-emergency">
+          <div className="doctor-workspace-section-heading">
             <div>
-              <span>REFERRAL MANAGEMENT</span>
-              <h2>Patient assignment requests</h2>
-              <p>
-                Requests sent by nurses through the approved
-                speciality-routing workflow.
-              </p>
+              <span className="doctor-section-kicker">PRIORITY INFORMATION</span>
+              <h2><AlertTriangle size={20}/> Emergency cases</h2>
+              <p>Cases appear here only when a saved clinical assessment explicitly records Emergency urgency. Research prediction scores do not determine this count.</p>
             </div>
-
-            <button
-              type="button"
-              onClick={loadAssignments}
-              disabled={loading}
-            >
-              <RefreshCw size={16} />
-              Refresh list
-            </button>
+            <span className="doctor-section-count emergency-count">{loading ? "—" : emergencyItems.length}</span>
           </div>
+          {loading ? <div className="doctor-workspace-empty">Loading assigned clinical records…</div>
+            : emergencyItems.length === 0 ? (
+              <div className="doctor-workspace-empty">
+                <ShieldCheck size={25}/>
+                <strong>No saved Emergency urgency records</strong>
+                <p>When a mapped assignment has a stored Emergency triage assessment, its patient and visit information will appear here.</p>
+              </div>
+            ) : (
+              <div className="doctor-emergency-list">
+                {emergencyItems.map((assignment) => {
+                  const data = patientDetails(assignment);
+                  return (
+                    <article className="doctor-emergency-card" key={assignment.id}>
+                      <div className="doctor-emergency-card-top">
+                        <div>
+                          <strong>{patientName(data.patient)}</strong>
+                          <small>{display(data.patient.patient_code)} · {display(data.visit.chief_complaint)}</small>
+                        </div>
+                        <span>EMERGENCY</span>
+                      </div>
+                      <p>{display(data.triage?.explanation, "No saved explanation is available.")}</p>
+                      <button type="button" onClick={() => openReview(assignment)}>Open clinical review <ArrowRight size={15}/></button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+        </section>
 
-
-          {loading ? (
-            <div className="doctor-empty">
-              Loading assignment requests...
+        <section className="doctor-workspace-section" id="doctor-pending">
+          <div className="doctor-workspace-section-heading">
+            <div>
+              <span className="doctor-section-kicker">REFERRAL MANAGEMENT</span>
+              <h2>Pending assignment requests</h2>
+              <p>Requests routed to you using the approved speciality workflow.</p>
             </div>
-          ) : assignments.length === 0 ? (
-            <div className="doctor-empty">
-              <ClipboardList size={32} />
-              <strong>No assignment requests</strong>
-              <p>
-                New nurse referrals will appear here.
-              </p>
+            <span className="doctor-section-count">{loading ? "—" : pendingAssignments.length}</span>
+          </div>
+          {loading ? <div className="doctor-workspace-empty">Loading requests…</div>
+            : pendingAssignments.length === 0 ? (
+              <div className="doctor-workspace-empty"><ClipboardCheck size={24}/><strong>No pending requests</strong><p>New nurse referrals will appear here.</p></div>
+            ) : (
+              <div className="doctor-request-list">
+                {pendingAssignments.map((assignment) => {
+                  const data = patientDetails(assignment);
+                  const isBusy = busyId === assignment.id;
+                  return (
+                    <article className="doctor-request-card" key={assignment.id}>
+                      <div className="doctor-request-main">
+                        <div className="doctor-request-avatar"><UserRound size={21}/></div>
+                        <div className="doctor-request-info">
+                          <strong>{patientName(assignment.patient)}</strong>
+                          <small>{display(assignment.patient?.patient_code)} · {display(data.visit.chief_complaint, assignment.presentation_key || "Visit complaint not returned")}</small>
+                          <span>{display(assignment.department)} · {display(assignment.speciality)} · {formatDate(assignment.created_at)}</span>
+                        </div>
+                        <span className="doctor-status-pill requested">PENDING</span>
+                      </div>
+                      <div className="doctor-request-actions">
+                        <button type="button" className="doctor-action-view" onClick={() => openReview(assignment)}>
+                          <FileText size={15}/>View patient record
+                        </button>
+                        <button type="button" className="doctor-action-accept" disabled={Boolean(busyId)} onClick={() => respondToAssignment(assignment, "ACCEPTED")}>
+                          <CheckCircle2 size={15}/>{isBusy ? "Processing…" : "Accept request"}
+                        </button>
+                        <button type="button" className="doctor-action-decline" disabled={Boolean(busyId)} onClick={() => respondToAssignment(assignment, "DECLINED")}>
+                          <XCircle size={15}/>Decline
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+        </section>
+
+        <section className="doctor-workspace-section" id="doctor-accepted">
+          <div className="doctor-workspace-section-heading">
+            <div>
+              <span className="doctor-section-kicker">ACTIVE PATIENT CARE</span>
+              <h2>Accepted requests</h2>
+              <p>Open the clinical record to review all recorded information and research prediction feedback.</p>
             </div>
-          ) : (
-
-            <div className="doctor-assignment-list">
-
-              {assignments.map(assignment => {
-                const patient = assignment.patient || {};
-                const status = assignment.assignment_status;
-                const isBusy = busyId === assignment.id;
-
-                return (
-                  <article
-                    className="doctor-assignment-card"
-                    key={assignment.id}
-                  >
-
-                    <div className="doctor-assignment-top">
-                      <div>
-                        <span className="doctor-patient-code">
-                          {patient.patient_code || "Patient code unavailable"}
-                        </span>
-
-                        <h3>{getPatientName(patient)}</h3>
+            <span className="doctor-section-count">{loading ? "—" : acceptedAssignments.length}</span>
+          </div>
+          {loading ? <div className="doctor-workspace-empty">Loading accepted requests…</div>
+            : acceptedAssignments.length === 0 ? (
+              <div className="doctor-workspace-empty"><Users size={24}/><strong>No accepted assignments</strong><p>Accept a pending referral to add the patient to your active care list.</p></div>
+            ) : (
+              <div className="doctor-accepted-list">
+                {acceptedAssignments.map((assignment) => {
+                  const data = patientDetails(assignment);
+                  const pred = data.prediction;
+                  return (
+                    <article className="doctor-accepted-card" key={assignment.id}>
+                      <div className="doctor-accepted-header">
+                        <div>
+                          <small>{display(data.patient.patient_code)}</small>
+                          <h3>{patientName(data.patient)}</h3>
+                          <p>{display(data.visit.chief_complaint, assignment.presentation_key || "Chief complaint not returned")}</p>
+                        </div>
+                        <span className="doctor-status-pill accepted">ACCEPTED</span>
                       </div>
-
-                      <span
-                        className={`doctor-assignment-status ${statusClass(status)}`}
-                      >
-                        {status || "UNKNOWN"}
-                      </span>
-                    </div>
-
-
-                    <div className="doctor-assignment-details">
-
-                      <div>
-                        <span>Department</span>
-                        <strong>
-                          {assignment.department || "Not specified"}
-                        </strong>
+                      <div className="doctor-accepted-meta">
+                        <div><span>Department</span><strong>{display(assignment.department)}</strong></div>
+                        <div><span>Speciality</span><strong>{display(assignment.speciality)}</strong></div>
+                        <div><span>Visit date</span><strong>{formatDate(data.visit.created_at || assignment.created_at)}</strong></div>
+                        <div><span>Prediction status</span><strong>{pred ? "Available" : "Not saved"}</strong></div>
                       </div>
-
-                      <div>
-                        <span>Speciality</span>
-                        <strong>
-                          {assignment.speciality || "Not specified"}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span>Presentation</span>
-                        <strong>
-                          {assignment.presentation_key || "Not specified"}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span>Requested on</span>
-                        <strong>
-                          {formatDate(assignment.created_at)}
-                        </strong>
-                      </div>
-
-                    </div>
-
-
-                    <div className="doctor-assignment-reason">
-                      <strong>Routing reason</strong>
-                      <p>
-                        {assignment.routing_reason || "No routing reason recorded."}
-                      </p>
-                    </div>
-
-
-                    <div className="doctor-assignment-actions">
-
-                      {status === "REQUESTED" && (
-                        <>
-                          <button
-                            type="button"
-                            className="doctor-accept-button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              respondToAssignment(
-                                assignment,
-                                "ACCEPTED"
-                              )
-                            }
-                          >
-                            <CheckCircle size={16} />
-                            {isBusy ? "Processing..." : "Accept"}
-                          </button>
-
-                          <button
-                            type="button"
-                            className="doctor-decline-button"
-                            disabled={isBusy}
-                            onClick={() =>
-                              respondToAssignment(
-                                assignment,
-                                "DECLINED"
-                              )
-                            }
-                          >
-                            <XCircle size={16} />
-                            Decline
-                          </button>
-                        </>
+                      {pred?.prediction_output?.length > 0 && (
+                        <div className="doctor-accepted-prediction">
+                          <span><BrainCircuit size={16}/> RESEARCH-ONLY PREDICTION</span>
+                          <div>{pred.prediction_output.slice(0, 3).map((item, index) => <p key={`${item.condition}-${index}`}><strong>{index + 1}. {item.condition}</strong><small>Model score: {Number(item.model_score).toFixed(3)}</small></p>)}</div>
+                        </div>
                       )}
+                      {data.predictionError && <p className="doctor-inline-warning">{data.predictionError}</p>}
+                      <button type="button" className="doctor-open-review" onClick={() => openReview(assignment)}>
+                        Open complete patient record and feedback <ArrowRight size={16}/>
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+        </section>
 
-
-                      {status === "ACCEPTED" && (
+        <section className="doctor-workspace-section" id="doctor-patients">
+          <div className="doctor-workspace-section-heading">
+            <div>
+              <span className="doctor-section-kicker">MAPPED TO THIS DOCTOR</span>
+              <h2>Registered patients</h2>
+              <p>Only patients linked to assignments for your authenticated doctor account are shown here.</p>
+            </div>
+            <span className="doctor-section-count">{loading ? "—" : mappedPatients.length}</span>
+          </div>
+          {loading ? <div className="doctor-workspace-empty">Loading mapped patients…</div>
+            : mappedPatients.length === 0 ? (
+              <div className="doctor-workspace-empty"><Users size={24}/><strong>No mapped patients yet</strong><p>Patients appear after a nurse sends an assignment to your doctor account.</p></div>
+            ) : (
+              <div className="doctor-patient-list">
+                {mappedPatients.map((group) => (
+                  <article className="doctor-patient-card" key={group.id}>
+                    <div className="doctor-patient-heading">
+                      <span className="doctor-patient-avatar"><UserRound size={20}/></span>
+                      <div className="doctor-patient-heading-info">
                         <button
                           type="button"
-                          className="doctor-review-button"
-                          onClick={() =>
-                            openClinicalReview(assignment)
-                          }
+                          className="doctor-patient-name-open"
+                          title="Open this patient's clinical record"
+                          disabled={!group.assignments.some((item) => ["REQUESTED", "ACCEPTED"].includes(item.assignment_status))}
+                          onClick={() => {
+                            const visitToOpen = group.assignments.find((item) => item.assignment_status === "ACCEPTED")
+                              || group.assignments.find((item) => item.assignment_status === "REQUESTED");
+                            if (visitToOpen) openReview(visitToOpen);
+                          }}
                         >
-                          <ClipboardCheck size={16} />
-                          Open clinical review
-                          <ArrowRight size={16} />
+                          {patientName(group.patient)}
                         </button>
-                      )}
-
-
-                      {status === "COMPLETED" && (
-                        <span className="doctor-completed-note">
-                          Assignment completed
-                        </span>
-                      )}
-
-
-                      {status === "DECLINED" && (
-                        <span className="doctor-declined-note">
-                          Assignment declined
-                        </span>
-                      )}
-
+                        <small>{display(group.patient.patient_code)} · {group.assignments.length} linked visit(s)</small>
+                      </div>
+                      <button
+                        type="button"
+                        className="doctor-patient-open-button"
+                        disabled={!group.assignments.some((item) => ["REQUESTED", "ACCEPTED"].includes(item.assignment_status))}
+                        onClick={() => {
+                          const visitToOpen = group.assignments.find((item) => item.assignment_status === "ACCEPTED")
+                            || group.assignments.find((item) => item.assignment_status === "REQUESTED");
+                          if (visitToOpen) openReview(visitToOpen);
+                        }}
+                      >
+                        Open patient <ArrowRight size={14}/>
+                      </button>
                     </div>
-
+                    <div className="doctor-patient-visits">
+                      {group.assignments.map((assignment) => {
+                        const data = patientDetails(assignment);
+                        const pred = data.prediction;
+                        return (
+                          <details className="doctor-patient-visit" key={assignment.id}>
+                            <summary>
+                              <span><strong>{display(data.visit.chief_complaint, assignment.presentation_key || "Assigned visit")}</strong><small>{formatDate(data.visit.created_at || assignment.created_at)} · {assignment.assignment_status}</small></span>
+                              <span className={`doctor-status-pill ${statusClass(assignment.assignment_status)}`}>{assignment.assignment_status}</span>
+                            </summary>
+                            {data.predictionError && <p className="doctor-inline-warning">{data.predictionError}</p>}
+                            {data.clinicalRecordsError && <p className="doctor-inline-warning">{data.clinicalRecordsError}</p>}
+                            <div className="doctor-patient-input-grid">
+                              <div><h4>Reception / patient details</h4>
+                                <p><b>Patient code:</b> {display(data.patient.patient_code)}</p>
+                                <p><b>Date of birth:</b> {display(data.patient.date_of_birth)}</p>
+                                <p><b>Gender:</b> {display(data.patient.gender)}</p>
+                                <p><b>Phone:</b> {display(data.patient.phone || data.patient.phone_number)}</p>
+                                <p><b>Address:</b> {display(data.patient.address || data.patient.address_line)}</p>
+                                <p><b>Chief complaint:</b> {display(data.visit.chief_complaint)}</p>
+                              </div>
+                              <div><h4>Symptoms recorded by nurse</h4>
+                                {data.symptoms.length ? data.symptoms.map((item, i) => <p key={`${item.symptom_name}-${i}`}><b>{display(item.symptom_name)}</b> — {display(item.description, "No description")} · Duration: {display(item.duration)} · Severity: {display(item.severity)}</p>) : <p>No symptom records returned.</p>}
+                              </div>
+                              <div><h4>Latest vital signs</h4>
+                                {data.vitals ? <div className="doctor-vital-grid">
+                                  <p>Temperature: <b>{display(data.vitals.temperature)} °C</b></p>
+                                  <p>Heart rate: <b>{display(data.vitals.heart_rate)} bpm</b></p>
+                                  <p>Respiratory rate: <b>{display(data.vitals.respiratory_rate)}</b></p>
+                                  <p>Blood pressure: <b>{display(data.vitals.systolic_bp)}/{display(data.vitals.diastolic_bp)}</b></p>
+                                  <p>Oxygen saturation: <b>{display(data.vitals.oxygen_saturation)}%</b></p>
+                                  <p>AVPU: <b>{display(data.vitals.avpu)}</b></p>
+                                </div> : <p>No vital-sign record returned.</p>}
+                              </div>
+                              <div><h4>Structured observations</h4>
+                                {data.observations.length ? data.observations.map((item, i) => <p key={item.observation_id || i}><b>{display(item.observation_name || item.observation_code)}</b>: {display(item.status)} {display(item.numeric_value ?? item.text_value ?? item.boolean_value, "")} {display(item.unit, "")} {item.notes ? `— ${item.notes}` : ""}</p>) : <p>No structured observations returned.</p>}
+                              </div>
+                              <div><h4>Medical history</h4>
+                                {data.medicalHistory.length ? data.medicalHistory.map((item, i) => <p key={item.id || i}><b>{display(item.condition_name)}</b> — {display(item.description, "No description")} · {display(item.status)}</p>) : <p>No medical-history records returned by the current API.</p>}
+                              </div>
+                              <div><h4>Research-only prediction</h4>
+                                {pred?.prediction_output?.length ? pred.prediction_output.map((item, i) => <p key={`${item.condition}-${i}`}><b>{i + 1}. {display(item.condition)}</b> — model score {Number(item.model_score).toFixed(3)}</p>) : <p>No saved prediction for this visit.</p>}
+                                {pred && <small>Model: {display(pred.model_version)} · {display(pred.mode)} · {formatDate(pred.created_at)}</small>}
+                              </div>
+                            </div>
+                            <div className="doctor-patient-visit-actions">
+                              {["REQUESTED", "ACCEPTED"].includes(assignment.assignment_status) &&
+                                <button type="button" onClick={() => openReview(assignment)}>Open Doctor Review <ArrowRight size={15}/></button>}
+                            </div>
+                            <p className="doctor-feedback-hint">Prediction feedback is recorded in Doctor Review. It is retained for later clinician-reviewed evaluation; it does not update the live model immediately.</p>
+                          </details>
+                        );
+                      })}
+                    </div>
                   </article>
-                );
-              })}
-
-            </div>
-          )}
-
-        </section>
-        <DoctorMlPredictionHistory />
-
-
-        <section className="doctor-section doctor-availability-panel">
-
-          <div>
-            <ShieldCheck size={23} />
-
-            <div>
-              <h2>Doctor availability</h2>
-              <p>
-                Keep your current availability and weekly
-                schedule updated for nurse-facing recommendations.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate("/doctor/availability")}
-          >
-            Manage availability
-            <ArrowRight size={16} />
-          </button>
-
+                ))}
+              </div>
+            )}
         </section>
 
-
-        <section className="doctor-safety-note">
-          <ShieldCheck size={21} />
-
-          <p>
-            IntelliTriage supports clinical decision-making
-            and does not replace professional medical judgement.
-            Doctors remain responsible for their clinical decisions.
-            Draft evaluator findings must not be treated as a
-            validated diagnosis or final urgency classification.
-          </p>
+        <section className="doctor-workspace-availability">
+          <div className="doctor-workspace-availability-icon"><CalendarClock size={23}/></div>
+          <div><h2>Availability setting</h2><p>Manage your current availability and weekly duty schedule on the existing availability page.</p></div>
+          <button type="button" onClick={() => navigate("/doctor/availability")}>Manage availability <ArrowRight size={16}/></button>
         </section>
 
+        <aside className="doctor-workspace-safety">
+          <ShieldCheck size={19}/>
+          <p>IntelliTriage is a clinical decision-support project. Research-only prediction scores are not calibrated probabilities or diagnoses. Emergency counts use explicit saved triage urgency, not model predictions. Doctors remain responsible for independent clinical assessment.</p>
+        </aside>
       </div>
-
     </DashboardLayout>
   );
 }
