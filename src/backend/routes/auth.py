@@ -36,17 +36,20 @@ def get_current_user():
         response = (
             admin_client.table("staff_profiles")
             .select(
-                "user_id, staff_code, full_name, email, role, approval_status"
+                "user_id, staff_code, full_name, email, role, "
+                "approval_status, specialization"
             )
-            .eq("user_id", user.id)
+            .eq("user_id", str(user.id))
             .maybe_single()
             .execute()
         )
 
         profile = response.data
 
-        if not profile or profile["approval_status"] != "approved":
-            return jsonify({"error": "Approved staff profile not found"}), 403
+        if not profile or profile.get("approval_status") != "approved":
+            return jsonify({
+                "error": "Approved staff profile not found"
+            }), 403
 
         return jsonify({
             "message": "Authenticated user retrieved successfully",
@@ -55,7 +58,9 @@ def get_current_user():
 
     except Exception as error:
         print("AUTH USER DEBUG:", repr(error))
-        return jsonify({"error": "Unable to retrieve user details"}), 500
+        return jsonify({
+            "error": "Unable to retrieve user details"
+        }), 500
 
 
 @auth_bp.route("/api/auth/logout", methods=["POST"])

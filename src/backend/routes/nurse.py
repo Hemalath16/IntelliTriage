@@ -373,6 +373,83 @@ def get_visits():
 
 
 # ==================================================
+# POST: VERIFY AND CONTINUE A LEGACY PATIENT VISIT
+# ==================================================
+
+@nurse_bp.route(
+    "/api/nurse/visits/<visit_id>/claim",
+    methods=["POST"]
+)
+def claim_legacy_visit(visit_id):
+    """
+    Verify that the selected patient owns this existing visit and permit
+    the nurse/doctor to continue recording clinical information.
+
+    Legacy visit records predate workflow tracking. This endpoint does not
+    alter the visits row or invent workflow columns; symptoms, vitals and
+    clinical observations continue to be saved through their existing APIs.
+    The operation is safe to repeat.
+    """
+
+    user, client, error_response = get_user_client(
+        ["nurse", "doctor"]
+    )
+
+    if error_response:
+        return error_response
+
+    normalized_visit_id = validate_uuid(visit_id)
+
+    if not normalized_visit_id:
+        return jsonify({
+            "error": "Invalid visit ID"
+        }), 400
+
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "Patient ID is required to continue this visit"
+        }), 400
+
+    requested_patient_id = validate_uuid(data.get("patient_id"))
+
+    if not requested_patient_id:
+        return jsonify({
+            "error": "A valid patient ID is required to continue this visit"
+        }), 400
+
+    try:
+        visit = get_visit(client, normalized_visit_id)
+
+        if not visit:
+            return jsonify({
+                "error": "Visit not found"
+            }), 404
+
+        if str(visit.get("patient_id")) != requested_patient_id:
+            return jsonify({
+                "error": "This visit does not belong to the selected patient"
+            }), 409
+
+        return jsonify({
+            "message": "Existing visit verified. You can continue the clinical assessment.",
+            "visit_id": normalized_visit_id,
+            "patient_id": requested_patient_id,
+            "workflow_status": "LEGACY",
+            "continuation_allowed": True
+        }), 200
+
+    except Exception as error:
+        print("LEGACY VISIT CLAIM ERROR:", repr(error))
+
+        return jsonify({
+            "error": "Unable to verify the existing patient visit"
+        }), 500
+
+
+
+# ==================================================
 # POST: RECORD VITAL SIGNS
 # ==================================================
 

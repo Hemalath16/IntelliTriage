@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   Activity, AlertTriangle, ArrowRight, CalendarClock, CheckCircle2,
   ClipboardCheck, Clock3, FileText, RefreshCw, ShieldCheck,
-  UserRound, Users, XCircle, BrainCircuit
+  UserRound, Users, XCircle, BrainCircuit, Stethoscope
 } from "lucide-react";
 import DashboardLayout from "./DashboardLayout";
 import { apiRequest } from "../../services/api";
@@ -13,6 +13,7 @@ const MENU_ITEMS = [
   { name: "Overview", icon: Activity, path: "/dashboard" },
   { name: "My Patients", icon: Users, path: "/doctor/patients" },
   { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
+  { name: "Clinical Routing", icon: Stethoscope, path: "/doctor/clinical-mappings" },
 ];
 
 function patientName(patient = {}) {

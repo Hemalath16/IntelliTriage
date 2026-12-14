@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity, CalendarClock, CheckCircle2, Clock3, RefreshCw,
-  ShieldCheck, UserCheck, XCircle
+  ShieldCheck, UserCheck, XCircle, Stethoscope
 } from "lucide-react";
 import DashboardLayout from "./dashboards/DashboardLayout";
 import { apiRequest } from "../services/api";
@@ -11,8 +11,9 @@ import "./DoctorAvailability.css";
 // Keep the same navigation entries and order as the Doctor Dashboard.
 const MENU = [
   { name: "Overview", icon: Activity, path: "/dashboard" },
-  { name: "My Patients", icon: UserCheck, path: "/dashboard" },
+  { name: "My Patients", icon: UserCheck, path: "/doctor/patients" },
   { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
+  { name: "Clinical Routing", icon: Stethoscope, path: "/doctor/clinical-mappings" },
 ];
 
 const STATUS_OPTIONS = [

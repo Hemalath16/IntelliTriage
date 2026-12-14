@@ -29,6 +29,7 @@ from routes.nurse_dashboard import nurse_dashboard_bp
 from routes.doctor_availability import doctor_availability_bp
 from routes.doctor_routing import doctor_routing_bp
 from routes.doctor_clinical_review import doctor_clinical_review_bp
+from routes.clinical_mapping_approval import clinical_mapping_approval_bp
 
 # ==================================================
 # DISEASE PREDICTION MODULES
@@ -36,6 +37,7 @@ from routes.doctor_clinical_review import doctor_clinical_review_bp
 
 from routes.disease_prediction import disease_prediction_bp
 from routes.ml_demo_prediction import ml_demo_prediction_bp
+from routes.prediction_feedback import prediction_feedback_bp
 
 
 # ==================================================
@@ -97,10 +99,12 @@ app.register_blueprint(nurse_dashboard_bp)
 app.register_blueprint(doctor_availability_bp)
 app.register_blueprint(doctor_routing_bp)
 app.register_blueprint(doctor_clinical_review_bp)
+app.register_blueprint(clinical_mapping_approval_bp)
 
 # Disease prediction
 app.register_blueprint(disease_prediction_bp)
 app.register_blueprint(ml_demo_prediction_bp)
+app.register_blueprint(prediction_feedback_bp)
 
 
 # ==================================================

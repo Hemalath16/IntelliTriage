@@ -15,7 +15,10 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
   const [success, setSuccess] = useState("");
 
   const load = useCallback(async () => {
-    if (!assignmentId || !token) return;
+    if (!assignmentId || !token) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
@@ -42,7 +45,7 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
       setError("Choose whether you agree or disagree with the prediction.");
       return;
     }
-    if (decision === "disagree" && !confirmedDiagnosis.trim()) {
+    if (!confirmedDiagnosis.trim()) {
       setError("Enter the diagnosis confirmed by your clinical review.");
       return;
     }
@@ -55,24 +58,20 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
     setError("");
     setSuccess("");
     try {
-      await apiRequest(
-        `/api/ml-demo/predictions/${encodeURIComponent(predictionId)}/feedback`,
+      const response = await apiRequest(
+        `/api/ml-demo/predictions/${encodeURIComponent(predictionId)}/feedback-reviewed`,
         {
           method: "POST",
           accessToken: token,
           body: {
             assignment_id: assignmentId,
             feedback_status: decision === "agree" ? "CORRECT" : "INCORRECT",
-            confirmed_diagnosis: decision === "disagree" ? confirmedDiagnosis.trim() : null,
-            feedback_notes: comments.trim() || null
-          }
+            confirmed_diagnosis: confirmedDiagnosis.trim(),
+            feedback_notes: comments.trim() || null,
+          },
         }
       );
-      setSuccess(
-        decision === "agree"
-          ? "Agreement saved for later clinician-reviewed model evaluation."
-          : "Correction saved for later clinician-reviewed model evaluation."
-      );
+      setSuccess(response?.message || "Doctor-confirmed feedback saved for offline model review.");
       setDecision("");
       setConfirmedDiagnosis("");
       setComments("");
@@ -94,18 +93,18 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
         <span><Activity size={18}/></span>
         <div>
           <h2>Research prediction feedback</h2>
-          <p>Record your clinical review separately from triage urgency feedback.</p>
+          <p>Record your agreement and the diagnosis confirmed by your clinical review.</p>
         </div>
         <button type="button" onClick={load} disabled={loading}><RefreshCw size={15}/>Refresh</button>
       </div>
 
       <div className="doctor-prediction-feedback-notice">
         <AlertTriangle size={17}/>
-        <p>Feedback is stored as a labelled record for future review. It does not retrain or modify the live model automatically, and one correction cannot safely guarantee that a candidate will never appear again.</p>
+        <p>Feedback is stored for offline, clinician-reviewed model evaluation. It does not automatically retrain or modify the live model.</p>
       </div>
 
-      {error && <div className="doctor-prediction-feedback-alert error">{error}</div>}
-      {success && <div className="doctor-prediction-feedback-alert success"><CheckCircle2 size={16}/>{success}</div>}
+      {error && <div className="doctor-prediction-feedback-alert error" role="alert">{error}</div>}
+      {success && <div className="doctor-prediction-feedback-alert success" role="status"><CheckCircle2 size={16}/>{success}</div>}
 
       {loading ? <p className="doctor-prediction-feedback-empty">Loading prediction…</p>
         : !prediction ? <p className="doctor-prediction-feedback-empty">{data?.message || "No saved research prediction exists for this assigned visit."}</p>
@@ -135,22 +134,24 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
                     <button type="button" className={decision === "disagree" ? "selected disagree" : ""} aria-pressed={decision === "disagree"} onClick={() => setDecision("disagree")}><ThumbsDown size={18}/>Disagree</button>
                   </div>
 
-                  {decision === "disagree" && (
+                  {decision && (
                     <>
                       <label>Clinician-confirmed diagnosis
-                        <input value={confirmedDiagnosis} onChange={(event) => setConfirmedDiagnosis(event.target.value)} maxLength={250} required placeholder="Enter the documented confirmed diagnosis"/>
+                        <input value={confirmedDiagnosis} onChange={(event) => setConfirmedDiagnosis(event.target.value)} maxLength={250} required placeholder="Enter the diagnosis confirmed by your clinical review"/>
                       </label>
-                      <label>Correction comments
-                        <textarea value={comments} onChange={(event) => setComments(event.target.value)} maxLength={2000} rows={4} required placeholder="Explain the clinical reason the candidate was incorrect. Record facts from the clinical review."/>
-                      </label>
+                      {decision === "disagree" && (
+                        <label>Correction comments
+                          <textarea value={comments} onChange={(event) => setComments(event.target.value)} maxLength={2000} rows={4} required placeholder="Explain the clinical reason the prediction was incorrect."/>
+                        </label>
+                      )}
+                      {decision === "agree" && (
+                        <label>Comments (optional)
+                          <textarea value={comments} onChange={(event) => setComments(event.target.value)} maxLength={2000} rows={3} placeholder="Optional supporting clinical comments"/>
+                        </label>
+                      )}
                     </>
                   )}
-                  {decision === "agree" && (
-                    <label>Comments (optional)
-                      <textarea value={comments} onChange={(event) => setComments(event.target.value)} maxLength={2000} rows={3} placeholder="Optional supporting clinical comments"/>
-                    </label>
-                  )}
-                  <button className="doctor-prediction-submit" type="submit" disabled={saving || !decision}>{saving ? "Saving feedback…" : "Save prediction feedback"}</button>
+                  <button className="doctor-prediction-submit" type="submit" disabled={saving || !decision || !confirmedDiagnosis.trim()}>{saving ? "Saving feedback…" : "Save prediction feedback"}</button>
                 </form>
               ) : (
                 <p className="doctor-prediction-feedback-empty">Accept the assignment before submitting prediction feedback.</p>
