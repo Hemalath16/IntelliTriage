@@ -1,3 +1,4 @@
+
 from flask import Blueprint, jsonify
 from uuid import UUID
 
@@ -39,9 +40,7 @@ def _doctor_context():
 
         if role != "doctor":
             return None, None, (
-                jsonify({
-                    "error": "Only doctors can access this clinical review"
-                }),
+                jsonify({"error": "Only doctors can access this clinical review"}),
                 403
             )
 
@@ -60,9 +59,7 @@ def _doctor_context():
             or profile.get("role") != "doctor"
         ):
             return None, None, (
-                jsonify({
-                    "error": "An approved doctor profile is required"
-                }),
+                jsonify({"error": "An approved doctor profile is required"}),
                 403
             )
 
@@ -72,9 +69,7 @@ def _doctor_context():
         print("DOCTOR CLINICAL AUTH ERROR:", repr(exc))
 
         return None, None, (
-            jsonify({
-                "error": "Unable to verify doctor permissions"
-            }),
+            jsonify({"error": "Unable to verify doctor permissions"}),
             500
         )
 
@@ -95,7 +90,7 @@ def get_assigned_clinical_record(assignment_id):
         return jsonify({"error": "Invalid assignment ID"}), 400
 
     try:
-        # Only the assigned doctor can access this assignment.
+        # Only the doctor assigned to this referral can access it.
         assignment_result = (
             client.table("doctor_assignments")
             .select("*")
@@ -112,7 +107,6 @@ def get_assigned_clinical_record(assignment_id):
                 "error": "Assignment not found or not assigned to this doctor"
             }), 404
 
-        # Keep REQUESTED and ACCEPTED available for clinical review.
         if assignment.get("assignment_status") not in {
             "REQUESTED",
             "ACCEPTED"
@@ -122,12 +116,11 @@ def get_assigned_clinical_record(assignment_id):
                 "assignment_status": assignment.get("assignment_status")
             }), 409
 
-        patient_id = str(assignment.get("patient_id"))
-        visit_id = str(assignment.get("visit_id"))
+        patient_id = assignment.get("patient_id")
+        visit_id = assignment.get("visit_id")
         assessment_id = assignment.get("assessment_id")
 
-        # Patient contact and registration fields are confirmed in
-        # the existing patients.py registration endpoint.
+        # Patient information
         patient_result = (
             client.table("patients")
             .select(
@@ -142,17 +135,12 @@ def get_assigned_clinical_record(assignment_id):
         patient = patient_result.data
 
         if not patient:
-            return jsonify({
-                "error": "Assigned patient was not found"
-            }), 404
+            return jsonify({"error": "Assigned patient was not found"}), 404
 
-        # Ensure the visit belongs to the assigned patient.
+        # Verify the visit belongs to the assigned patient.
         visit_result = (
             client.table("visits")
-            .select(
-                "id, patient_id, chief_complaint, visit_type, "
-                "pregnancy_status, pregnancy_evidence_source, created_at"
-            )
+            .select("id, patient_id, chief_complaint, visit_type, pregnancy_status, pregnancy_evidence_source, created_at")
             .eq("id", visit_id)
             .eq("patient_id", patient_id)
             .maybe_single()
@@ -178,7 +166,7 @@ def get_assigned_clinical_record(assignment_id):
 
         symptoms = symptoms_result.data or []
 
-        # Latest saved vital-sign record.
+        # Latest vital-sign record.
         vitals_result = (
             client.table("vital_signs")
             .select("*")
@@ -196,7 +184,7 @@ def get_assigned_clinical_record(assignment_id):
             else None
         )
 
-        # Observations belong to this exact assessment session.
+        # Observations must belong to this exact assessment session.
         observations = []
 
         if assessment_id:
@@ -209,21 +197,22 @@ def get_assigned_clinical_record(assignment_id):
                     "unit, notes, recorded_at, recorded_by"
                 )
                 .eq("visit_id", visit_id)
-                .eq("assessment_id", str(assessment_id))
+                .eq("assessment_id", assessment_id)
                 .order("recorded_at", desc=True)
                 .execute()
             )
 
             observations = observation_result.data or []
 
-        # Retrieve the saved triage assessment, if available.
+        # A saved AI assessment is optional because the current
+        # evaluator can remain in draft/shadow mode.
         triage_assessment = None
 
         if assessment_id:
             saved_assessment_result = (
                 client.table("triage_assessments")
                 .select("*")
-                .eq("id", str(assessment_id))
+                .eq("id", assessment_id)
                 .eq("patient_id", patient_id)
                 .eq("visit_id", visit_id)
                 .maybe_single()
@@ -232,9 +221,8 @@ def get_assigned_clinical_record(assignment_id):
 
             triage_assessment = saved_assessment_result.data
 
-        # Medical history is patient-scoped.
-        # These columns are supported by the existing clinical_records.py
-        # medical-history insert and retrieval routes.
+        # Patient medical history is scoped to the assigned patient only.
+        # These columns are used by the existing clinical_records.py API.
         medical_history_result = (
             client.table("medical_history")
             .select(
@@ -245,11 +233,9 @@ def get_assigned_clinical_record(assignment_id):
             .order("created_at", desc=True)
             .execute()
         )
-
         medical_history = medical_history_result.data or []
 
-        # This is triage urgency feedback history.
-        # Disease prediction feedback remains in its separate table.
+        # Feedback history is read from the existing triage urgency table.
         feedback_history = []
 
         if assessment_id:
@@ -260,7 +246,7 @@ def get_assigned_clinical_record(assignment_id):
                     "doctor_feedback, corrected_urgency, "
                     "correction_reason, reviewed_at"
                 )
-                .eq("assessment_id", str(assessment_id))
+                .eq("assessment_id", assessment_id)
                 .order("reviewed_at", desc=True)
                 .execute()
             )
@@ -282,10 +268,7 @@ def get_assigned_clinical_record(assignment_id):
             "message": (
                 "Saved clinical assessment retrieved"
                 if triage_assessment
-                else (
-                    "Clinical observations retrieved. "
-                    "No saved AI assessment is available for this session."
-                )
+                else "Clinical observations retrieved. No saved AI assessment is available for this session."
             )
         }), 200
 

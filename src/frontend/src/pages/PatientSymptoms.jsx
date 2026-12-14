@@ -47,7 +47,7 @@ export default function PatientSymptoms() {
         symptom_name: form.symptom_name.trim(),
         description: form.description.trim() || null,
         duration: form.duration.trim() || null,
-        severity: form.severity || null,
+        severity: form.severity ? form.severity.trim().toLowerCase() : null,
         onset_date: form.onset_date || null,
       };
       await apiRequest("/api/clinical/symptoms", { method: "POST", accessToken, body });
@@ -72,7 +72,7 @@ export default function PatientSymptoms() {
         <form onSubmit={saveSymptom} className="patient-symptoms-form">
           <label>Symptom name<input name="symptom_name" value={form.symptom_name} onChange={update} maxLength={160} placeholder="e.g. headache, fever, cough" required/></label>
           <label>Description / details<textarea name="description" value={form.description} onChange={update} rows={3} maxLength={1000} placeholder="Record the patient's description without adding an interpretation."/></label>
-          <div className="patient-symptoms-form-grid"><label>Duration<input name="duration" value={form.duration} onChange={update} maxLength={100} placeholder="e.g. 2 days"/></label><label>Severity as reported<select name="severity" value={form.severity} onChange={update}><option value="">Not recorded</option><option value="Mild">Mild</option><option value="Moderate">Moderate</option><option value="Severe">Severe</option></select></label><label>Onset date<input type="date" name="onset_date" value={form.onset_date} onChange={update}/></label></div>
+          <div className="patient-symptoms-form-grid"><label>Duration<input name="duration" value={form.duration} onChange={update} maxLength={100} placeholder="e.g. 2 days"/></label><label>Severity as reported<select name="severity" value={form.severity} onChange={update}><option value="">Not recorded</option><option value="mild">Mild</option><option value="moderate">Moderate</option><option value="severe">Severe</option><option value="unknown">Unknown</option></select></label><label>Onset date<input type="date" name="onset_date" value={form.onset_date} onChange={update}/></label></div>
           <button type="submit" className="patient-symptoms-primary" disabled={saving}>{saving ? <RefreshCw size={16}/> : <Plus size={16}/>} {saving ? "Saving symptom…" : "Save symptom"}</button>
         </form>
       </section>

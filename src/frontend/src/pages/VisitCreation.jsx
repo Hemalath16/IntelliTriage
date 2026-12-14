@@ -177,6 +177,9 @@ export default function VisitCreation() {
         await apiRequest(`/api/nurse/visits/${encodeURIComponent(visit.id)}/claim`, {
           method: "POST",
           accessToken: getToken(),
+          body: {
+            patient_id: selectedPatient.id,
+          },
         });
       }
       openSymptoms(visit, "continue");

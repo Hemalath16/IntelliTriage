@@ -1,6 +1,7 @@
 
 from flask import Blueprint, request, jsonify
 from uuid import UUID
+import re
 
 from services.auth_service import verify_user
 from config.supabase_client import get_authenticated_client
@@ -79,6 +80,28 @@ def valid_uuid(value):
         return False
 
 
+def normalize_symptom_name(value):
+    """Trim and collapse whitespace without changing display capitalization."""
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def is_symptom_duplicate_error(error):
+    """Identify only the database uniqueness rule for patient symptom/day."""
+    constraint_name = "uq_patient_symptom_daily_keys"
+
+    error_parts = [str(error)]
+    for attribute in ("message", "details", "hint", "code", "constraint"):
+        value = getattr(error, attribute, None)
+        if value is not None:
+            error_parts.append(str(value))
+
+    error_text = " ".join(error_parts).lower()
+    return (
+        constraint_name in error_text
+        or "intellitriage_duplicate_symptom" in error_text
+    )
+
+
 # 1. Record patient symptoms
 @clinical_records_bp.route(
     "/api/clinical/symptoms",
@@ -97,9 +120,9 @@ def record_symptoms():
         return jsonify({"error": "Request data is required"}), 400
 
     visit_id = data.get("visit_id")
-    symptom_name = data.get("symptom_name")
+    raw_symptom_name = data.get("symptom_name")
 
-    if not visit_id or not symptom_name:
+    if not visit_id or not raw_symptom_name:
         return jsonify({
             "error": "Visit ID and symptom name are required"
         }), 400
@@ -107,20 +130,59 @@ def record_symptoms():
     if not valid_uuid(visit_id):
         return jsonify({"error": "Invalid visit ID"}), 400
 
-    if not isinstance(symptom_name, str) or not symptom_name.strip():
+    if not isinstance(raw_symptom_name, str):
         return jsonify({"error": "Invalid symptom name"}), 400
 
-    symptom_data = {
-        "visit_id": visit_id,
-        "symptom_name": symptom_name.strip(),
-        "description": data.get("description"),
-        "duration": data.get("duration"),
-        "severity": data.get("severity"),
-        "onset_date": data.get("onset_date"),
-        "recorded_by": user.id
-    }
+    symptom_name = normalize_symptom_name(raw_symptom_name)
+
+    if not symptom_name:
+        return jsonify({"error": "Invalid symptom name"}), 400
+
+    # The database CHECK constraint accepts only lowercase values:
+    # mild, moderate, severe, or unknown. Preserve this existing fix.
+    raw_severity = data.get("severity")
+    severity = None
+
+    if raw_severity is not None and str(raw_severity).strip():
+        severity = str(raw_severity).strip().lower()
+        allowed_severities = {"mild", "moderate", "severe", "unknown"}
+
+        if severity not in allowed_severities:
+            return jsonify({
+                "error": (
+                    "Invalid severity. Allowed values are: "
+                    "mild, moderate, severe, unknown."
+                )
+            }), 400
 
     try:
+        # Verify the existing visit before inserting. Patient identity is
+        # derived again inside the database trigger, so the client cannot
+        # associate a symptom with a different patient.
+        visit_result = (
+            client.table("visits")
+            .select("id, patient_id")
+            .eq("id", visit_id)
+            .limit(1)
+            .execute()
+        )
+
+        if not visit_result.data:
+            return jsonify({"error": "Visit not found"}), 404
+
+        symptom_data = {
+            "visit_id": visit_id,
+            "symptom_name": symptom_name,
+            "description": data.get("description"),
+            "duration": data.get("duration"),
+            "severity": severity,
+            "onset_date": data.get("onset_date"),
+            "recorded_by": user.id
+        }
+
+        # Do not accept created_at, recorded_date or patient_id from the
+        # frontend. PostgreSQL assigns the actual recording timestamp and
+        # derives patient/date/normalized name through the trigger.
         result = (
             client.table("patient_symptoms")
             .insert(symptom_data)
@@ -133,6 +195,15 @@ def record_symptoms():
         }), 201
 
     except Exception as error:
+        if is_symptom_duplicate_error(error):
+            return jsonify({
+                "error": (
+                    "This symptom has already been recorded for this patient "
+                    "on the same calendar date (Asia/Kolkata)."
+                ),
+                "code": "DUPLICATE_SYMPTOM"
+            }), 409
+
         print("SYMPTOM INSERT ERROR:", repr(error))
 
         return jsonify({

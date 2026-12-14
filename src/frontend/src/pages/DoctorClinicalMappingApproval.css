@@ -1,0 +1,52 @@
+.doctor-mapping-page{display:flex;flex-direction:column;gap:18px;width:100%;max-width:1450px;margin:0 auto;padding-bottom:28px;color:#18384d}
+.doctor-mapping-page *{box-sizing:border-box}
+.doctor-mapping-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 29px;border-radius:16px;color:#fff;background:linear-gradient(115deg,#022d48,#07566a,#047d78);box-shadow:0 8px 22px rgba(2,45,72,.10)}
+.doctor-mapping-hero>div:first-child>span{display:block;margin-bottom:8px;color:#a8eee0;font-size:10px;font-weight:800;letter-spacing:1.4px}
+.doctor-mapping-hero h1{margin:0 0 8px;color:#fff;font-size:26px;font-weight:800}
+.doctor-mapping-hero p{max-width:760px;margin:0;color:#d7eeeb;font-size:13px;line-height:1.6}
+.doctor-mapping-hero-actions{display:flex;gap:8px;flex-wrap:wrap}
+.doctor-mapping-hero-actions button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 12px;border:1px solid rgba(255,255,255,.4);border-radius:8px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.doctor-mapping-hero-actions button:hover{background:#fff;color:#047d78}
+.doctor-mapping-hero-actions button:disabled{opacity:.6;cursor:not-allowed}
+.doctor-mapping-alert{display:flex;align-items:flex-start;gap:9px;padding:12px 14px;border:1px solid;border-radius:9px;font-size:13px;line-height:1.5}
+.doctor-mapping-alert svg{flex:0 0 18px;margin-top:1px}
+.doctor-mapping-alert.error{border-color:#efcaca;background:#fff1f1;color:#a33d43}
+.doctor-mapping-alert.success{border-color:#b8dfd0;background:#eaf7f2;color:#176b54}
+.doctor-mapping-panel{padding:21px;border:1px solid #e3ebee;border-radius:14px;background:#fff;box-shadow:0 4px 15px rgba(2,45,72,.035)}
+.doctor-mapping-panel-heading{display:flex;align-items:flex-start;gap:12px;margin-bottom:17px}
+.doctor-mapping-panel-heading>span{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:11px;background:#e3f5f0;color:#047d78}
+.doctor-mapping-panel-heading h2{margin:0 0 5px;color:#022d48;font-size:18px;font-weight:800}
+.doctor-mapping-panel-heading p{margin:0;color:#778d98;font-size:12px;line-height:1.55}
+.doctor-mapping-profile-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.doctor-mapping-profile-grid>div{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #e4ecef;border-radius:9px;background:#f9fcfd;min-width:0}
+.doctor-mapping-profile-grid small{color:#758b96;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.doctor-mapping-profile-grid strong{color:#24495d;font-size:13px;overflow-wrap:anywhere}
+.doctor-mapping-warning{margin:12px 0 0;padding:11px 13px;border:1px solid #f0dfb8;border-radius:8px;background:#fffaf0;color:#80601c;font-size:12px;line-height:1.5}
+.doctor-mapping-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.doctor-mapping-form>label{display:flex;min-width:0;flex-direction:column;gap:7px;color:#345568;font-size:12px;font-weight:750}
+.doctor-mapping-form input:not([type=checkbox]),.doctor-mapping-form textarea{width:100%;min-width:0;padding:10px 12px;border:1px solid #dbe6ea;border-radius:8px;background:#fbfdfe;color:#294b5e;font-family:inherit;font-size:13px}
+.doctor-mapping-form input:not([type=checkbox]){min-height:42px}
+.doctor-mapping-form textarea{resize:vertical;line-height:1.5}
+.doctor-mapping-form input:focus,.doctor-mapping-form textarea:focus{outline:0;border-color:#07877e;box-shadow:0 0 0 3px rgba(4,125,120,.08)}
+.doctor-mapping-form input[readonly]{background:#f1f5f6;color:#526d7a}
+.doctor-mapping-form label small{color:#80939c;font-size:10px;font-weight:500;line-height:1.4}
+.doctor-mapping-wide{grid-column:1/-1}
+.doctor-mapping-confirm{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:10px!important;padding:12px 13px;border:1px solid #dce8e6;border-radius:9px;background:#f7fbfa;color:#385b60!important;font-size:12px!important;line-height:1.5}
+.doctor-mapping-confirm input{flex:0 0 16px;width:16px;height:16px;margin:1px 0 0;accent-color:#087e78}
+.doctor-mapping-confirm span{font-weight:600}
+.doctor-mapping-notice{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border:1px solid #f0dfb8;border-radius:9px;background:#fffaf0;color:#80601c}
+.doctor-mapping-notice svg{flex:0 0 17px;margin-top:1px}
+.doctor-mapping-notice p{margin:0;font-size:11px;line-height:1.6}
+.doctor-mapping-submit{min-height:43px;padding:10px 15px;border:0;border-radius:9px;background:linear-gradient(110deg,#022d48,#047d78);color:#fff;font-family:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.doctor-mapping-submit:disabled{opacity:.5;cursor:not-allowed}
+.doctor-mapping-empty{padding:20px;border:1px dashed #d9e5e9;border-radius:9px;color:#7b909a;font-size:12px;text-align:center}
+.doctor-mapping-route-list{display:flex;flex-direction:column;gap:8px}
+.doctor-mapping-route-list article{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:12px 13px;border:1px solid #e3ecef;border-radius:9px;background:#fbfdfe}
+.doctor-mapping-route-list article>div{display:flex;min-width:0;flex-direction:column;gap:4px}
+.doctor-mapping-route-list strong{color:#24495d;font-size:12px;overflow-wrap:anywhere}
+.doctor-mapping-route-list span{color:#536f7d;font-size:12px}
+.doctor-mapping-route-list small{color:#80939c;font-size:10px;overflow-wrap:anywhere}
+.doctor-mapping-route-list time{flex:0 0 auto;color:#82949d;font-size:10px}
+.doctor-mapping-muted{color:#718894;font-size:12px}
+@media(max-width:850px){.doctor-mapping-hero{align-items:flex-start;flex-direction:column}.doctor-mapping-hero-actions{width:100%}.doctor-mapping-hero-actions button{flex:1;justify-content:center}.doctor-mapping-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.doctor-mapping-panel{padding:16px}.doctor-mapping-hero{padding:21px}.doctor-mapping-hero h1{font-size:22px}.doctor-mapping-form{grid-template-columns:1fr}.doctor-mapping-wide{grid-column:auto}.doctor-mapping-profile-grid{grid-template-columns:1fr}.doctor-mapping-route-list article{flex-direction:column}}
