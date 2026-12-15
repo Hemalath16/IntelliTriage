@@ -111,7 +111,10 @@ export default function DoctorPatients() {
   }, [token, navigate]);
 
   useEffect(() => {
-    void loadAssignments();
+    const timerId = window.setTimeout(() => {
+      void loadAssignments();
+    }, 0);
+    return () => window.clearTimeout(timerId);
   }, [loadAssignments]);
 
   const patientGroups = useMemo(() => {

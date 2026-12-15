@@ -108,7 +108,10 @@ export default function DoctorClinicalMappingApproval() {
   }, [token, navigate]);
 
   useEffect(() => {
-    void loadData();
+    const timerId = window.setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => window.clearTimeout(timerId);
   }, [loadData]);
 
   const submitApproval = async (event) => {

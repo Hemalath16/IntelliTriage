@@ -50,7 +50,7 @@ function VitalCard({ label, value, unit }) {
   return <article className="ml-vital-card"><span>{label}</span><strong>{display(value)}{value !== null && value !== undefined && value !== "" && unit ? ` ${unit}` : ""}</strong></article>;
 }
 
-export default function NurseMlPredictionPanel({ patient, visit, patientId, visitId, assessmentId }) {
+export default function NurseMlPredictionPanel({ patientId, visitId, assessmentId }) {
   const token = sessionStorage.getItem("intellitriage_access_token") || "";
   const [symptoms, setSymptoms] = useState([]);
   const [observations, setObservations] = useState([]);
@@ -99,7 +99,10 @@ export default function NurseMlPredictionPanel({ patient, visit, patientId, visi
   }, [visitId, assessmentId, token]);
 
   useEffect(() => {
-    void loadContext();
+    const timerId = window.setTimeout(() => {
+      void loadContext();
+    }, 0);
+    return () => window.clearTimeout(timerId);
   }, [loadContext]);
 
   const runPrediction = async () => {

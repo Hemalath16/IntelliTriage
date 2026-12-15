@@ -42,7 +42,12 @@ export default function AdminDoctorAvailability() {
     finally { setLoading(false); }
   }, [token]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [load]);
 
   const updateDraft = (id, field, value) => setDrafts(old => ({ ...old, [id]: { ...old[id], [field]: value } }));
 

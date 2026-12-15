@@ -69,7 +69,12 @@ export default function DoctorAvailability() {
     } finally { setLoading(false); }
   }, [token, navigate]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [load]);
 
   const needsReturn = ["BUSY", "ON_BREAK", "LATE", "UNAVAILABLE"].includes(availability.availability_status);
 

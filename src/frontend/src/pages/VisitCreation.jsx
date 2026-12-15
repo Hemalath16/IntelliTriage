@@ -123,7 +123,12 @@ export default function VisitCreation() {
     setLoading(false);
   }, [navigate]);
 
-  useEffect(() => { void loadRecords(); }, [loadRecords]);
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void loadRecords();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [loadRecords]);
 
   const filteredPatients = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -140,8 +145,6 @@ export default function VisitCreation() {
   [visits, selectedPatientId]);
 
   const activeVisits = patientVisits.filter((visit) => ["IN_PROGRESS", "LEGACY"].includes(statusOf(visit)));
-  const historicalVisits = patientVisits.filter((visit) => ["COMPLETED", "CANCELLED"].includes(statusOf(visit)));
-
   const todayKey = dateKeyInIndia(new Date());
   const duplicateToday = useMemo(() => {
     const key = normalisePurpose(purpose);

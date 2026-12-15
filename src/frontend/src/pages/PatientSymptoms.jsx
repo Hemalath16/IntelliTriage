@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Activity, ArrowLeft, ArrowRight, CheckCircle2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Activity, ArrowLeft, ArrowRight, CheckCircle2, Plus, RefreshCw } from "lucide-react";
 import { apiRequest } from "../services/api";
 import "./PatientSymptoms.css";
 
@@ -33,7 +33,12 @@ export default function PatientSymptoms() {
     } finally { setLoading(false); }
   }, [accessToken, navigate, patient?.id, visitId]);
 
-  useEffect(() => { void loadSymptoms(); }, [loadSymptoms]);
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void loadSymptoms();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [loadSymptoms]);
 
   const update = (event) => { const { name, value } = event.target; setForm((old) => ({ ...old, [name]: value })); setError(""); setMessage(""); };
 

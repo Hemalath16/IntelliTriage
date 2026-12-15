@@ -86,7 +86,12 @@ export default function StaffManagement() {
     } finally { setLoading(false); }
   }, [token, navigate]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [load]);
 
   const stats = useMemo(() => ({
     total: staff.length,
@@ -114,7 +119,10 @@ export default function StaffManagement() {
     return rows;
   }, [staff, tab, role, status, search, sort]);
 
-  useEffect(() => { setPage(1); }, [tab, role, status, search, sort]);
+  useEffect(() => {
+    const timerId = window.setTimeout(() => setPage(1), 0);
+    return () => window.clearTimeout(timerId);
+  }, [tab, role, status, search, sort]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 

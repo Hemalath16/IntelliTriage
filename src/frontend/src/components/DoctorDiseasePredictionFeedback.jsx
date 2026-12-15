@@ -34,7 +34,12 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
     }
   }, [assignmentId, token]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [load]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -42,15 +47,15 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
     if (!predictionId) return;
 
     if (!decision) {
-      setError("Choose whether you agree or disagree with the prediction.");
+      setError("Choose whether you agree, partially agree, or disagree with the prediction.");
       return;
     }
     if (!confirmedDiagnosis.trim()) {
       setError("Enter the diagnosis confirmed by your clinical review.");
       return;
     }
-    if (decision === "disagree" && !comments.trim()) {
-      setError("Add comments explaining why the prediction was incorrect.");
+    if (decision !== "agree" && !comments.trim()) {
+      setError("Add comments explaining the partial or incorrect assessment.");
       return;
     }
 
@@ -59,13 +64,13 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
     setSuccess("");
     try {
       const response = await apiRequest(
-        `/api/ml-demo/predictions/${encodeURIComponent(predictionId)}/feedback-reviewed`,
+        `/api/ml-demo/predictions/${encodeURIComponent(predictionId)}/feedback`,
         {
           method: "POST",
           accessToken: token,
           body: {
             assignment_id: assignmentId,
-            feedback_status: decision === "agree" ? "CORRECT" : "INCORRECT",
+            feedback_status: decision === "agree" ? "CORRECT" : decision === "partial" ? "PARTIALLY_CORRECT" : "INCORRECT",
             confirmed_diagnosis: confirmedDiagnosis.trim(),
             feedback_notes: comments.trim() || null,
           },
@@ -132,6 +137,8 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
                   <div className="doctor-prediction-decision">
                     <button type="button" className={decision === "agree" ? "selected agree" : ""} aria-pressed={decision === "agree"} onClick={() => setDecision("agree")}><ThumbsUp size={18}/>Agree</button>
                     <button type="button" className={decision === "disagree" ? "selected disagree" : ""} aria-pressed={decision === "disagree"} onClick={() => setDecision("disagree")}><ThumbsDown size={18}/>Disagree</button>
+                    <button type="button" className={decision === "partial" ? "selected partial" : ""} aria-pressed={decision === "partial"} onClick={() => setDecision("partial")}><Activity size={18}/>Partially correct</button>
+                    <button type="button" className={decision === "partial" ? "selected partial" : ""} aria-pressed={decision === "partial"} onClick={() => setDecision("partial")}><Activity size={18}/>Partially correct</button>
                   </div>
 
                   {decision && (
@@ -139,7 +146,7 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
                       <label>Clinician-confirmed diagnosis
                         <input value={confirmedDiagnosis} onChange={(event) => setConfirmedDiagnosis(event.target.value)} maxLength={250} required placeholder="Enter the diagnosis confirmed by your clinical review"/>
                       </label>
-                      {decision === "disagree" && (
+                      {decision !== "agree" && (
                         <label>Correction comments
                           <textarea value={comments} onChange={(event) => setComments(event.target.value)} maxLength={2000} rows={4} required placeholder="Explain the clinical reason the prediction was incorrect."/>
                         </label>

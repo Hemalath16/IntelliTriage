@@ -1,0 +1,42 @@
+ .doctor-prediction-feedback{padding:21px;border:1px solid #dfeaec;border-radius:15px;background:#fff;box-shadow:0 4px 16px rgba(2,45,72,.035);color:#18384d}
+.doctor-prediction-feedback-heading{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.doctor-prediction-feedback-heading>span{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;background:#e4f5f0;color:#047d78}
+.doctor-prediction-feedback-heading>div{flex:1}
+.doctor-prediction-feedback-heading h2{margin:0 0 4px;color:#022d48;font-size:17px}
+.doctor-prediction-feedback-heading p{margin:0;color:#81949e;font-size:11px}
+.doctor-prediction-feedback-heading>button{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #d5e5e5;border-radius:8px;background:#fff;color:#08776f;font-size:10px;font-weight:800;cursor:pointer}
+.doctor-prediction-feedback-notice{display:flex;gap:9px;padding:12px;border:1px solid #f0dfba;border-radius:9px;background:#fff9ed;color:#86601e}
+.doctor-prediction-feedback-notice svg{flex-shrink:0}
+.doctor-prediction-feedback-notice p{margin:0;font-size:10px;line-height:1.65}
+.doctor-prediction-feedback-alert{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border:1px solid;border-radius:8px;font-size:11px}
+.doctor-prediction-feedback-alert.error{border-color:#efcaca;background:#fff1f1;color:#a33d43}
+.doctor-prediction-feedback-alert.success{border-color:#b8dfd0;background:#eaf7f2;color:#176b54}
+.doctor-prediction-feedback-empty{padding:18px;text-align:center;color:#81949e;font-size:11px;line-height:1.6}
+.doctor-prediction-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0;color:#718994;font-size:10px}
+.doctor-prediction-meta strong{color:#31566a}
+.doctor-prediction-candidates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.doctor-prediction-candidates article{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #e7e1f1;border-radius:9px;background:#fbf9ff}
+.doctor-prediction-candidates small{color:#86749e;font-size:9px;font-weight:800;text-transform:uppercase}
+.doctor-prediction-candidates strong{color:#4c3b69;font-size:12px}
+.doctor-prediction-candidates span{color:#827493;font-size:10px}
+.doctor-prediction-feedback-form{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+.doctor-prediction-feedback-form h3{margin:0;color:#173d55;font-size:14px}
+.doctor-prediction-decision{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.doctor-prediction-decision button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;border:1px solid #d9e5e7;border-radius:9px;background:#fff;color:#476473;font-size:12px;font-weight:800;cursor:pointer}
+.doctor-prediction-decision button.selected.agree{border-color:#16805b;background:#eaf7f0;color:#176b54}
+.doctor-prediction-decision button.selected.disagree{border-color:#bd5555;background:#fff0f0;color:#a33d43}
+.doctor-prediction-feedback-form label{display:flex;flex-direction:column;gap:7px;color:#345568;font-size:11px;font-weight:800}
+.doctor-prediction-feedback-form input,.doctor-prediction-feedback-form textarea{width:100%;padding:10px 12px;border:1px solid #d9e5e8;border-radius:8px;background:#fcfefe;color:#28495c;font:inherit;font-size:11px}
+.doctor-prediction-feedback-form textarea{resize:vertical}
+.doctor-prediction-submit{align-self:flex-start;min-height:39px;padding:9px 14px;border:0;border-radius:8px;background:linear-gradient(110deg,#022d48,#047d78);color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+.doctor-prediction-submit:disabled{opacity:.55;cursor:not-allowed}
+.doctor-prediction-history{display:flex;flex-direction:column;gap:9px;margin-top:18px;padding-top:16px;border-top:1px solid #e9eff0}
+.doctor-prediction-history h3{margin:0;color:#244d62;font-size:12px}
+.doctor-prediction-history article{padding:10px;border:1px solid #e7edef;border-radius:8px;background:#fbfdfd}
+.doctor-prediction-history article>div{display:flex;justify-content:space-between;gap:10px}
+.doctor-prediction-history strong{color:#08776f;font-size:10px}
+.doctor-prediction-history span,.doctor-prediction-history p{color:#718994;font-size:10px}
+.doctor-prediction-history p{margin:6px 0 0;line-height:1.5}
+@media(max-width:650px){.doctor-prediction-candidates{grid-template-columns:1fr}.doctor-prediction-feedback-heading{align-items:flex-start;flex-wrap:wrap}.doctor-prediction-feedback-heading>button{margin-left:52px}.doctor-prediction-decision{grid-template-columns:1fr}}
+
+.doctor-prediction-decision button.selected.partial{border-color:#4d78a4;background:#edf4fb;color:#315f88}

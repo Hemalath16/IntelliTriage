@@ -32,7 +32,12 @@ export default function DoctorMlPredictionHistory() {
     }
   }, [navigate]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [load]);
 
   return (
     <section className="ml-integration-card ml-history-card">

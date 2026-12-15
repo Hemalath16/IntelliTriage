@@ -8,7 +8,10 @@ export default function DashboardLayout({role,staffName="Staff Member",menuItems
  const [sidebarOpen,setSidebarOpen]=useState(false);const navigate=useNavigate();const location=useLocation();
  const token=sessionStorage.getItem("intellitriage_access_token");
  const activeItem=menuItems.find(item=>item.path===location.pathname);const activePage=activeItem?activeItem.name:"Overview";
- useEffect(()=>{setSidebarOpen(false);},[location.pathname]);
+ useEffect(() => {
+   const timerId = window.setTimeout(() => setSidebarOpen(false), 0);
+   return () => window.clearTimeout(timerId);
+  }, [location.pathname]);
  const logout=async()=>{
   try{if(token)await apiRequest("/api/auth/logout",{method:"POST",accessToken:token,body:{refresh_token:sessionStorage.getItem("intellitriage_refresh_token")}});}
   catch(err){console.error("Logout request failed:",err);}

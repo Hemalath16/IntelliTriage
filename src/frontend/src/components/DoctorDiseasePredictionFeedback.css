@@ -38,3 +38,5 @@
 .doctor-prediction-history span,.doctor-prediction-history p{color:#718994;font-size:10px}
 .doctor-prediction-history p{margin:6px 0 0;line-height:1.5}
 @media(max-width:650px){.doctor-prediction-candidates{grid-template-columns:1fr}.doctor-prediction-feedback-heading{align-items:flex-start;flex-wrap:wrap}.doctor-prediction-feedback-heading>button{margin-left:52px}.doctor-prediction-decision{grid-template-columns:1fr}}
+
+.doctor-prediction-decision button.selected.partial{border-color:#4d78a4;background:#edf4fb;color:#315f88}

@@ -3,16 +3,13 @@ import { Navigate } from "react-router-dom";
 import { apiRequest } from "../services/api";
 
 export default function AdminRoute({ children }) {
-  const [state, setState] = useState("checking");
+  const [state, setState] = useState(() => sessionStorage.getItem("intellitriage_access_token") ? "checking" : "unauthenticated");
 
   useEffect(() => {
     let active = true;
     const token = sessionStorage.getItem("intellitriage_access_token");
 
-    if (!token) {
-      setState("unauthenticated");
-      return () => { active = false; };
-    }
+    if (!token) { return () => { active = false; }; }
 
     apiRequest("/api/auth/me", { accessToken: token })
       .then((result) => {
