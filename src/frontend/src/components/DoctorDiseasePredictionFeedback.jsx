@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { apiRequest } from "../services/api";
 import "./DoctorDiseasePredictionFeedback.css";
@@ -111,7 +111,7 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
       {error && <div className="doctor-prediction-feedback-alert error" role="alert">{error}</div>}
       {success && <div className="doctor-prediction-feedback-alert success" role="status"><CheckCircle2 size={16}/>{success}</div>}
 
-      {loading ? <p className="doctor-prediction-feedback-empty">Loading prediction…</p>
+      {loading ? <p className="doctor-prediction-feedback-empty">Loading predictionâ€¦</p>
         : !prediction ? <p className="doctor-prediction-feedback-empty">{data?.message || "No saved research prediction exists for this assigned visit."}</p>
           : (
             <>
@@ -138,7 +138,6 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
                     <button type="button" className={decision === "agree" ? "selected agree" : ""} aria-pressed={decision === "agree"} onClick={() => setDecision("agree")}><ThumbsUp size={18}/>Agree</button>
                     <button type="button" className={decision === "disagree" ? "selected disagree" : ""} aria-pressed={decision === "disagree"} onClick={() => setDecision("disagree")}><ThumbsDown size={18}/>Disagree</button>
                     <button type="button" className={decision === "partial" ? "selected partial" : ""} aria-pressed={decision === "partial"} onClick={() => setDecision("partial")}><Activity size={18}/>Partially correct</button>
-                    <button type="button" className={decision === "partial" ? "selected partial" : ""} aria-pressed={decision === "partial"} onClick={() => setDecision("partial")}><Activity size={18}/>Partially correct</button>
                   </div>
 
                   {decision && (
@@ -158,7 +157,7 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
                       )}
                     </>
                   )}
-                  <button className="doctor-prediction-submit" type="submit" disabled={saving || !decision || !confirmedDiagnosis.trim()}>{saving ? "Saving feedback…" : "Save prediction feedback"}</button>
+                  <button className="doctor-prediction-submit" type="submit" disabled={saving || !decision || !confirmedDiagnosis.trim()}>{saving ? "Saving feedbackâ€¦" : "Save prediction feedback"}</button>
                 </form>
               ) : (
                 <p className="doctor-prediction-feedback-empty">Accept the assignment before submitting prediction feedback.</p>
@@ -181,3 +180,4 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
     </section>
   );
 }
+

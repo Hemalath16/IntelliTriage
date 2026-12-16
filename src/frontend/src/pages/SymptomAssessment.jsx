@@ -10,10 +10,8 @@ import {
   FileText,
   Plus,
   RefreshCw,
-  ShieldAlert,
   ShieldCheck,
   Trash2,
-  UserRound,
   Users,
 } from "lucide-react";
 
@@ -117,15 +115,6 @@ function getPatientName(patient) {
   return `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim() || "Patient name unavailable";
 }
 
-function asDisplayText(value) {
-  if (value === null || value === undefined || value === "") return "Not recorded";
-  if (typeof value === "string") return value;
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
 
 export default function SymptomAssessment() {
   const navigate = useNavigate();
@@ -306,12 +295,6 @@ export default function SymptomAssessment() {
       setBusy(false);
     }
   };
-
-  const candidateMatches = triageResult?.clinical_rule_review?.candidate_matches || [];
-  const unresolvedCriteria = triageResult?.clinical_rule_review?.unresolved_criteria || [];
-  const evaluatorIsDraftOnly =
-    triageResult?.clinical_rule_review?.mode === "draft_shadow_only" ||
-    triageResult?.clinical_rule_review?.classification_enabled === false;
 
   return (
     <DashboardLayout role="Nurse" staffName="Nurse" menuItems={MENU}>
@@ -505,105 +488,16 @@ export default function SymptomAssessment() {
           </div>
         </section>
 
-        {evaluationCompleted && triageResult && (
-          <section className="nurse-review-panel">
-            <div className="nurse-review-panel-heading">
-              <span className="nurse-step">03</span>
-              <div>
-                <h2>Clinical evaluator findings — draft review</h2>
-                <p>{triageResult.explanation?.summary || "The evaluator response is available for review."}</p>
-              </div>
-            </div>
-
-            <div className="nurse-review-safety">
-              <ShieldAlert size={19} />
-              <p>
-                Evaluation status: <strong>{triageResult.evaluation_status || "Returned"}</strong>.
-                {evaluatorIsDraftOnly
-                  ? " This response is explicitly marked draft/shadow only; clinical classification is disabled."
-                  : " This evaluator response requires qualified clinical review and must not be treated as an independently confirmed diagnosis."}
-                {triageResult.urgency_level
-                  ? ` Evaluator urgency field: ${triageResult.urgency_level}.`
-                  : " No urgency level was returned."}
-              </p>
-            </div>
-
-            {Array.isArray(triageResult.possible_conditions) && triageResult.possible_conditions.length > 0 && (
-              <div className="nurse-observation-list">
-                <strong>Evaluator possible conditions</strong>
-                {triageResult.possible_conditions.map((item, index) => (
-                  <article key={`condition-${index}`}>
-                    <div><strong>{typeof item === "string" ? item : asDisplayText(item)}</strong></div>
-                  </article>
-                ))}
-              </div>
-            )}
-
-            {Array.isArray(triageResult.red_flags) && triageResult.red_flags.length > 0 && (
-              <div className="nurse-review-inline-warning">
-                Evaluator red-flag output: {triageResult.red_flags.map((item) => typeof item === "string" ? item : asDisplayText(item)).join("; ")}
-              </div>
-            )}
-
-            {Array.isArray(triageResult.missing_information) && triageResult.missing_information.length > 0 && (
-              <div className="nurse-review-inline-warning">
-                Missing information: {triageResult.missing_information.map((item) => typeof item === "string" ? item : asDisplayText(item)).join("; ")}
-              </div>
-            )}
-
-            {triageResult.explanation?.clinical_rule_explanation && (
-              <p className="nurse-review-description">{triageResult.explanation.clinical_rule_explanation}</p>
-            )}
-
-            {candidateMatches.length > 0 && (
-              <div className="nurse-observation-list">
-                <strong>Draft clinical rule candidate matches ({candidateMatches.length})</strong>
-                {candidateMatches.map((item, index) => (
-                  <article key={`${item.rule_id || item.observation_name || "candidate"}-${index}`}>
-                    <div>
-                      <strong>{item.observation_name || item.rule_id || `Candidate ${index + 1}`}</strong>
-                      <small>{item.criterion_group || item.status || "Draft candidate"}</small>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-
-            {unresolvedCriteria.length > 0 && (
-              <div className="nurse-review-inline-warning">
-                Unresolved criteria: {unresolvedCriteria.map((item) => typeof item === "string" ? item : asDisplayText(item)).join("; ")}
-              </div>
-            )}
-
-            <details className="nurse-review-evaluator-details">
-              <summary>View complete draft evaluator response</summary>
-              <pre className="nurse-review-data">{asDisplayText(triageResult)}</pre>
-            </details>
-          </section>
-        )}
-
         {evaluationCompleted && selectedPatient && visitId && (
-          <section className="nurse-review-panel">
-            <div className="nurse-review-panel-heading">
-              <span className="nurse-step">04</span>
-              <div>
-                <h2>ML disease prediction and doctor mapping</h2>
-                <p>The current research-only model uses the saved symptom names. The approved speciality registry determines doctor recommendations.</p>
-              </div>
-            </div>
-            <div className="nurse-review-safety">
-              <ShieldCheck size={19} />
-              <p>Clinical evaluator findings and ML disease candidates are separate outputs. Model scores are ranking scores, not calibrated probabilities or confirmed diagnoses. A clinician must review all results.</p>
-            </div>
-            <NurseMlPredictionPanel
+          <NurseMlPredictionPanel
               key={`${patientId}-${visitId}-${assessmentId}`}
               patient={selectedPatient}
               visit={selectedVisit}
               patientId={patientId}
               visitId={visitId}
               assessmentId={assessmentId}
+              triageResult={triageResult}
             />
-          </section>
         )}
       </div>
     </DashboardLayout>

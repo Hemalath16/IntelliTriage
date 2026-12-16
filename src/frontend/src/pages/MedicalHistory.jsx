@@ -1,8 +1,8 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   ClipboardList,
   FileText,
@@ -37,6 +37,8 @@ export default function MedicalHistory() {
 
   const token = sessionStorage.getItem("intellitriage_access_token");
   const routePatient = location.state?.patient || null;
+  const visit = location.state?.visit || null;
+  const visitId = location.state?.visit_id || visit?.id || "";
 
   const [patients, setPatients] = useState([]);
   const [selectedPatientId, setSelectedPatientId] = useState(
@@ -58,7 +60,7 @@ export default function MedicalHistory() {
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
 
-  // Identify the currently selected patient.
+  // Keep the patient passed from the visit workflow whenever it is available.
   const patient = useMemo(
     () =>
       routePatient ||
@@ -69,10 +71,8 @@ export default function MedicalHistory() {
     [routePatient, patients, selectedPatientId]
   );
 
-  // Get the ID from the selected patient.
   const patientId = patient?.id || "";
 
-  // Load registered patients.
   const loadPatients = useCallback(async () => {
     if (!token || routePatient) return;
 
@@ -83,7 +83,7 @@ export default function MedicalHistory() {
         accessToken: token,
       });
 
-      setPatients(result.patients || []);
+      setPatients(Array.isArray(result?.patients) ? result.patients : []);
     } catch (err) {
       setError(err.message || "Unable to load patient records.");
     } finally {
@@ -91,7 +91,6 @@ export default function MedicalHistory() {
     }
   }, [token, routePatient]);
 
-  // Load medical history for the selected patient.
   const loadHistory = useCallback(async () => {
     if (!token || !patientId) {
       setHistory([]);
@@ -103,13 +102,13 @@ export default function MedicalHistory() {
 
     try {
       const result = await apiRequest(
-        `/api/clinical/patients/${patientId}/medical-history`,
-        {
-          accessToken: token,
-        }
+        `/api/clinical/patients/${encodeURIComponent(patientId)}/medical-history`,
+        { accessToken: token }
       );
 
-      setHistory(result.medical_history || []);
+      setHistory(
+        Array.isArray(result?.medical_history) ? result.medical_history : []
+      );
     } catch (err) {
       setError(err.message || "Unable to load medical history.");
     } finally {
@@ -117,7 +116,6 @@ export default function MedicalHistory() {
     }
   }, [token, patientId]);
 
-  // Fetch patients when required.
   useEffect(() => {
     const timerId = window.setTimeout(() => {
       void loadPatients();
@@ -126,7 +124,6 @@ export default function MedicalHistory() {
     return () => window.clearTimeout(timerId);
   }, [loadPatients]);
 
-  // Fetch history whenever the selected patient changes.
   useEffect(() => {
     const timerId = window.setTimeout(() => {
       void loadHistory();
@@ -135,7 +132,6 @@ export default function MedicalHistory() {
     return () => window.clearTimeout(timerId);
   }, [loadHistory]);
 
-  // Handle form changes.
   const update = (event) => {
     const { name, value } = event.target;
 
@@ -148,7 +144,23 @@ export default function MedicalHistory() {
     setMessage("");
   };
 
-  // Save documented medical history.
+  const continueToClinicalAssessment = () => {
+    if (!patient?.id || !visitId) {
+      setError(
+        "The selected patient visit is missing. Open Medical History from the active visit workflow to continue."
+      );
+      return;
+    }
+
+    navigate("/symptom-assessment", {
+      state: {
+        patient,
+        visit_id: visitId,
+        visit,
+      },
+    });
+  };
+
   const submit = async (event) => {
     event.preventDefault();
 
@@ -178,6 +190,16 @@ export default function MedicalHistory() {
       return;
     }
 
+    const continueAfterSave =
+      event.nativeEvent?.submitter?.value === "save-and-continue";
+
+    if (continueAfterSave && !visitId) {
+      setError(
+        "A visit ID is required to continue to clinical assessment. Open this page from the active patient visit."
+      );
+      return;
+    }
+
     setBusy(true);
     setError("");
     setMessage("");
@@ -195,10 +217,6 @@ export default function MedicalHistory() {
         },
       });
 
-      setMessage(
-        "Documented medical history was saved successfully."
-      );
-
       setForm({
         condition_name: "",
         description: "",
@@ -206,6 +224,18 @@ export default function MedicalHistory() {
         status: "",
       });
 
+      if (continueAfterSave) {
+        navigate("/symptom-assessment", {
+          state: {
+            patient,
+            visit_id: visitId,
+            visit,
+          },
+        });
+        return;
+      }
+
+      setMessage("Documented medical history was saved successfully.");
       await loadHistory();
     } catch (err) {
       setError(err.message || "Unable to save medical history.");
@@ -214,17 +244,12 @@ export default function MedicalHistory() {
     }
   };
 
-  // Filter history using the search input.
   const filteredHistory = history.filter((item) => {
     const q = search.trim().toLowerCase();
 
     return (
       !q ||
-      [
-        item.condition_name,
-        item.description,
-        item.status,
-      ]
+      [item.condition_name, item.description, item.status]
         .join(" ")
         .toLowerCase()
         .includes(q)
@@ -238,10 +263,16 @@ export default function MedicalHistory() {
           <button
             className="medical-history-back"
             type="button"
-            onClick={() => navigate("/dashboard")}
+            onClick={() =>
+              visitId
+                ? navigate("/visit-medical-history", {
+                    state: { patient, visit_id: visitId, visit },
+                  })
+                : navigate("/dashboard")
+            }
           >
             <ArrowLeft size={17} />
-            Back to Dashboard
+            {visitId ? "Back to Visit Workflow" : "Back to Dashboard"}
           </button>
 
           <div className="medical-history-heading">
@@ -252,9 +283,7 @@ export default function MedicalHistory() {
             <div>
               <span>CLINICAL RECORDS</span>
               <h1>Medical History</h1>
-              <p>
-                Record and review documented patient medical history.
-              </p>
+              <p>Record and review documented patient medical history.</p>
             </div>
           </div>
         </header>
@@ -265,8 +294,9 @@ export default function MedicalHistory() {
             <div>
               <strong>Patient Medical History</strong>
               <p>
-                Enter documented information from available records.
-                This page does not infer or predict diseases.
+                Enter information documented in available records. Saved
+                history will be displayed in the clinical assessment context;
+                it is not automatically converted into an ML feature.
               </p>
             </div>
           </section>
@@ -298,8 +328,8 @@ export default function MedicalHistory() {
 
                 {patients.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.patient_code || "No code"} —{" "}
-                    {item.first_name} {item.last_name}
+                    {item.patient_code || "No code"} — {item.first_name}{" "}
+                    {item.last_name}
                   </option>
                 ))}
               </select>
@@ -314,16 +344,15 @@ export default function MedicalHistory() {
 
               <div>
                 <small>SELECTED PATIENT</small>
-
                 <strong>
                   {`${patient.first_name || ""} ${
                     patient.last_name || ""
                   }`.trim()}
                 </strong>
-
                 <span>
                   {patient.patient_code || "Patient code unavailable"}
                 </span>
+                {visitId && <span>Visit ID: {visitId}</span>}
               </div>
             </section>
           )}
@@ -368,10 +397,7 @@ export default function MedicalHistory() {
               placeholder="Enter the documented condition"
             />
 
-            <label
-              className="medical-history-label"
-              htmlFor="description"
-            >
+            <label className="medical-history-label" htmlFor="description">
               Description
             </label>
 
@@ -404,10 +430,7 @@ export default function MedicalHistory() {
               </div>
 
               <div>
-                <label
-                  className="medical-history-label"
-                  htmlFor="status"
-                >
+                <label className="medical-history-label" htmlFor="status">
                   Recorded status
                 </label>
 
@@ -426,13 +449,48 @@ export default function MedicalHistory() {
               <button
                 className="medical-history-submit"
                 type="submit"
+                name="intent"
+                value="save"
                 disabled={busy || !patient?.id}
               >
                 <Save size={17} />
                 {busy ? "Saving…" : "Save medical history"}
               </button>
+
+              {visitId && (
+                <button
+                  className="medical-history-submit medical-history-continue-submit"
+                  type="submit"
+                  name="intent"
+                  value="save-and-continue"
+                  disabled={busy || !patient?.id}
+                >
+                  <ArrowRight size={17} />
+                  {busy ? "Saving…" : "Save & Continue to Clinical Assessment"}
+                </button>
+              )}
             </div>
           </form>
+
+          {visitId && (
+            <section className="medical-history-next-step">
+              <div>
+                <strong>Ready to continue?</strong>
+                <p>
+                  After reviewing or saving the documented history, continue
+                  with the same patient visit to clinical evaluation and ML
+                  prediction.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={continueToClinicalAssessment}
+                disabled={busy}
+              >
+                Continue without adding another record <ArrowRight size={17} />
+              </button>
+            </section>
+          )}
 
           <section className="medical-history-review">
             <div className="medical-history-history-heading">
@@ -446,7 +504,6 @@ export default function MedicalHistory() {
 
               <label className="medical-history-search">
                 <Search size={16} />
-
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -456,9 +513,7 @@ export default function MedicalHistory() {
             </div>
 
             {loading ? (
-              <p className="medical-history-empty">
-                Loading records…
-              </p>
+              <p className="medical-history-empty">Loading records…</p>
             ) : !patient ? (
               <p className="medical-history-empty">
                 Select a patient to view their history.
@@ -468,17 +523,12 @@ export default function MedicalHistory() {
                 {filteredHistory.map((item) => (
                   <article key={item.id}>
                     <span>
-                      {formatDate(
-                        item.diagnosed_date || item.created_at
-                      )}
+                      {formatDate(item.diagnosed_date || item.created_at)}
                     </span>
-
                     <strong>{item.condition_name}</strong>
-
                     <p>
                       {item.description || "No description recorded."}
                     </p>
-
                     <small>
                       {item.status || "Status not recorded"}
                     </small>
@@ -497,8 +547,9 @@ export default function MedicalHistory() {
           <div className="medical-history-warning">
             <ShieldAlert size={17} />
             <span>
-              Only enter documented medical history. Do not use this
-              form to diagnose or predict a condition.
+              Only enter documented medical history. Do not use this form to
+              diagnose or predict a condition. ML input requires a separately
+              validated mapping of structured history data.
             </span>
           </div>
         </main>

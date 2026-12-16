@@ -48,10 +48,13 @@ export default function VisitMedicalHistory() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, navigate, patient?.id, visitId]);
+  }, [accessToken, navigate, patient, visitId]);
 
   useEffect(() => {
-    void load();
+    const timerId = window.setTimeout(() => {
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timerId);
   }, [load]);
 
   if (!patient || !visitId) {
