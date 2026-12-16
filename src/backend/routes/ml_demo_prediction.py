@@ -302,11 +302,14 @@ def list_nurse_ml_predictions():
             visits = {str(row["id"]): row for row in visit_rows}
 
         result_ids = [str(row["id"]) for row in rows]
-        feedback_by_prediction = {}
+        feedback_history_by_prediction = {}
         if result_ids:
             feedback_rows = (
                 admin.table("disease_prediction_feedback")
-                .select("prediction_result_id, feedback_status, confirmed_diagnosis, created_at")
+                .select(
+                    "prediction_result_id, feedback_status, confirmed_diagnosis, "
+                    "feedback_notes, assignment_id, doctor_user_id, created_at"
+                )
                 .in_("prediction_result_id", result_ids)
                 .order("created_at", desc=True)
                 .execute()
@@ -314,12 +317,17 @@ def list_nurse_ml_predictions():
                 or []
             )
             for item in feedback_rows:
-                feedback_by_prediction.setdefault(str(item["prediction_result_id"]), item)
+                prediction_key = str(item["prediction_result_id"])
+                feedback_history_by_prediction.setdefault(prediction_key, []).append(item)
 
         for row in rows:
             row["patient"] = patients.get(str(row.get("patient_id")), {})
             row["visit"] = visits.get(str(row.get("visit_id")), {})
-            row["doctor_feedback"] = feedback_by_prediction.get(str(row["id"]))
+            history = feedback_history_by_prediction.get(str(row["id"]), [])
+            row["doctor_feedback_history"] = history
+            # Backward-compatible latest-feedback field for existing nurse UI.
+            row["doctor_feedback"] = history[0] if history else None
+
         return jsonify({"predictions": rows, "count": len(rows)}), 200
     except Exception as exc:
         print("LIST NURSE ML PREDICTIONS ERROR:", repr(exc))
@@ -350,8 +358,8 @@ def get_assigned_doctor_prediction(assignment_id: str):
         if not assignment_rows:
             return jsonify({"error": "Assignment not found for this doctor"}), 404
         assignment = assignment_rows[0]
-        if assignment.get("assignment_status") not in {"REQUESTED", "ACCEPTED", "COMPLETED"}:
-            return jsonify({"error": "Assignment is not available for clinical review"}), 409
+        if assignment.get("assignment_status") not in {"ACCEPTED", "COMPLETED"}:
+            return jsonify({"error": "Accept the assignment before viewing its prediction"}), 409
 
         prediction_rows = (
             admin.table("disease_prediction_demo_results")
@@ -419,12 +427,18 @@ def submit_disease_prediction_feedback(prediction_id: str):
         return jsonify({"error": "Valid assignment_id is required"}), 400
     if feedback_status not in {"CORRECT", "PARTIALLY_CORRECT", "INCORRECT"}:
         return jsonify({"error": "feedback_status must be CORRECT, PARTIALLY_CORRECT or INCORRECT"}), 400
-    if confirmed_diagnosis is not None and not isinstance(confirmed_diagnosis, str):
-        return jsonify({"error": "confirmed_diagnosis must be text"}), 400
+    if not isinstance(confirmed_diagnosis, str) or not confirmed_diagnosis.strip():
+        return jsonify({"error": "A clinician-confirmed diagnosis is required for every feedback record"}), 400
+    confirmed_diagnosis = confirmed_diagnosis.strip()
+    if len(confirmed_diagnosis) > 250:
+        return jsonify({"error": "Confirmed diagnosis must not exceed 250 characters"}), 400
     if feedback_notes is not None and not isinstance(feedback_notes, str):
         return jsonify({"error": "feedback_notes must be text"}), 400
-    if feedback_status in {"PARTIALLY_CORRECT", "INCORRECT"} and not str(confirmed_diagnosis or "").strip():
-        return jsonify({"error": "Enter the clinician-confirmed diagnosis for partial or incorrect feedback"}), 400
+    feedback_notes = feedback_notes.strip() if feedback_notes else None
+    if feedback_status in {"PARTIALLY_CORRECT", "INCORRECT"} and not feedback_notes:
+        return jsonify({"error": "Correction comments are required for partial or incorrect feedback"}), 400
+    if feedback_notes and len(feedback_notes) > 2000:
+        return jsonify({"error": "Feedback comments must not exceed 2000 characters"}), 400
 
     try:
         assignment_rows = (
@@ -498,7 +512,7 @@ def list_doctor_ml_predictions():
             admin.table("doctor_assignments")
             .select("id, patient_id, visit_id, speciality, department, assignment_status, created_at")
             .eq("doctor_user_id", str(user.id))
-            .in_("assignment_status", ["REQUESTED", "ACCEPTED", "COMPLETED"])
+            .in_("assignment_status", ["ACCEPTED", "COMPLETED"])
             .order("created_at", desc=True)
             .limit(100)
             .execute()

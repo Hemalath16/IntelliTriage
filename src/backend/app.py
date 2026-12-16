@@ -6,6 +6,7 @@ from flask_cors import CORS
 # ==================================================
 
 from routes.health import health_bp
+from routes.demo_routing import demo_routing_bp
 from routes.patients import patients_bp
 from routes.nurse import nurse_bp
 from routes.clinical_records import clinical_records_bp
@@ -21,6 +22,7 @@ from routes.nlp import nlp_bp
 
 from routes.admin import admin_bp
 from routes.nurse_dashboard import nurse_dashboard_bp
+from routes.ml_disease_catalogue import ml_disease_catalogue_bp
 
 # ==================================================
 # DOCTOR MODULES
@@ -82,6 +84,7 @@ CORS(
 # ==================================================
 
 app.register_blueprint(health_bp)
+app.register_blueprint(demo_routing_bp)
 app.register_blueprint(patients_bp)
 app.register_blueprint(nurse_bp)
 app.register_blueprint(clinical_records_bp)
@@ -94,6 +97,7 @@ app.register_blueprint(nlp_bp)
 # Admin and nurse
 app.register_blueprint(admin_bp)
 app.register_blueprint(nurse_dashboard_bp)
+app.register_blueprint(ml_disease_catalogue_bp)
 
 # Doctor workflow
 app.register_blueprint(doctor_availability_bp)
