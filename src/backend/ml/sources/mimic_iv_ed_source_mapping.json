@@ -1,0 +1,103 @@
+{
+  "dataset": "MIMIC-IV-ED",
+  "version_reference": "2.2",
+  "official_page": "https://physionet.org/content/mimic-iv-ed/2.2/",
+  "access_note": "Credentialed PhysioNet access, required human-subjects training, and a signed dataset Data Use Agreement are required. Each intended user must have appropriate access; do not share restricted files.",
+  "candidate_source_mapping": [
+    {
+      "source_table": "edstays",
+      "source_column": "subject_id",
+      "target_column": "patient_group_id",
+      "transformation": "Create a stable pseudonymous grouping key; keep any secret/salt outside the repository and do not export direct identifiers."
+    },
+    {
+      "source_table": "edstays",
+      "source_column": "stay_id",
+      "target_column": "source_encounter_id",
+      "transformation": "Preserve as dataset-local encounter key."
+    },
+    {
+      "source_table": "edstays",
+      "source_column": "intime",
+      "target_column": "index_time",
+      "transformation": "Closest available approximation to triage time; the triage table itself has no timestamp. Document this approximation."
+    },
+    {
+      "source_table": "triage",
+      "source_column": "temperature",
+      "target_column": "temperature_c",
+      "transformation": "Confirm the source unit from the downloaded data dictionary/metadata, convert to degrees Celsius, and document the conversion; do not assume a unit."
+    },
+    {
+      "source_table": "triage",
+      "source_column": "heartrate",
+      "target_column": "heart_rate_bpm",
+      "transformation": "Numeric value in beats/min."
+    },
+    {
+      "source_table": "triage",
+      "source_column": "resprate",
+      "target_column": "respiratory_rate_per_min",
+      "transformation": "Numeric value in breaths/min."
+    },
+    {
+      "source_table": "triage",
+      "source_column": "o2sat",
+      "target_column": "oxygen_saturation_percent",
+      "transformation": "Numeric percentage."
+    },
+    {
+      "source_table": "triage",
+      "source_column": "sbp",
+      "target_column": "systolic_bp_mmhg",
+      "transformation": "Numeric value in mmHg."
+    },
+    {
+      "source_table": "triage",
+      "source_column": "dbp",
+      "target_column": "diastolic_bp_mmhg",
+      "transformation": "Numeric value in mmHg."
+    },
+    {
+      "source_table": "triage",
+      "source_column": "pain",
+      "target_column": "pain_score_0_10",
+      "transformation": "Parse only values validated to be on the 0-10 scale; retain nonnumeric entries as missing and count them in the audit."
+    },
+    {
+      "source_table": "triage",
+      "source_column": "chiefcomplaint",
+      "target_column": "chief_complaint_text",
+      "transformation": "Treat as text requiring PHI/de-identification review and reviewed symptom phrase mapping before model use."
+    },
+    {
+      "source_table": "diagnosis",
+      "source_columns": [
+        "icd_code",
+        "icd_version",
+        "icd_title"
+      ],
+      "target_columns": [
+        "source_diagnosis_code",
+        "source_diagnosis_code_system",
+        "source_diagnosis_display"
+      ],
+      "transformation": "Join by stay_id. Label is a coded diagnosis determined after ED discharge for billing; set label_source=coded_discharge_proxy and label_status=needs_review until reviewed and mapped."
+    }
+  ],
+  "do_not_use_as_model_inputs": [
+    "diagnosis table fields or canonical disease label",
+    "triage.acuity (separate urgency field; not a disease predictor input)",
+    "edstays.disposition (known after the index assessment)",
+    "medications, medication administration, and other post-index events",
+    "vitalsign rows recorded after index_time",
+    "any discharge, treatment, or outcome information recorded after index_time"
+  ],
+  "history_note": "Prior diagnoses may be derived only from records demonstrably available before the current index_time. Do not use the current encounter's discharge diagnosis as medical history.",
+  "known_limitations": [
+    "MIMIC-IV-ED represents one US academic medical centre and is not a substitute for local validation in Indian care settings.",
+    "Triage has no timestamp; edstays.intime is an approximation.",
+    "Diagnosis rows are coded after ED discharge for billing and are proxy labels, not automatically clinician-confirmed ground truth.",
+    "Not every visit has every vital sign or a structured symptom list."
+  ]
+}

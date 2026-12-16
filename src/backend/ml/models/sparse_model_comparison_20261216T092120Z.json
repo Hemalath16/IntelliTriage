@@ -1,0 +1,1569 @@
+{
+  "report_type": "intellitriage_sparse_symptom_model_comparison_v1",
+  "created_at_utc": "2026-12-16T09:21:20.711262+00:00",
+  "mode": "RESEARCH_ONLY",
+  "dataset": {
+    "dataset_file": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\symbipredict_2022.csv",
+    "schema_file": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\disease_feature_schema.json",
+    "dataset_rows": 4961,
+    "symptom_feature_count_used": 126,
+    "context_history_feature_count_excluded": 5,
+    "excluded_context_history_features": [
+      "ExtraMaritalContacts",
+      "FamilyHistory",
+      "ReceivingBloodTransfusion",
+      "ReceivingUnsterileInjections",
+      "HistoryOfAlcoholConsumption"
+    ],
+    "unique_symptom_profiles": 300,
+    "duplicate_rows_collapsed_for_validation": 4661,
+    "ambiguous_symptom_profiles": 0,
+    "disease_class_count": 41,
+    "rows_per_class_min": 121,
+    "rows_per_class_max": 121,
+    "unique_profiles_per_class_min": 4,
+    "unique_profiles_per_class_max": 10,
+    "class_distribution_rows": {
+      "AIDS": 121,
+      "Acne": 121,
+      "Alcoholic Hepatitis": 121,
+      "Allergy": 121,
+      "Arthritis": 121,
+      "Bronchial Asthma": 121,
+      "Cervical Spondylosis": 121,
+      "Chickenpox": 121,
+      "Chronic Cholestasis": 121,
+      "Common Cold": 121,
+      "Dengue": 121,
+      "Diabetes": 121,
+      "Dimorphic Hemmorhoids (piles)": 121,
+      "Drug Reaction": 121,
+      "Fungal Infection": 121,
+      "GERD": 121,
+      "Gastroenteritis": 121,
+      "Heart Attack": 121,
+      "Hepatitis A": 121,
+      "Hepatitis B": 121,
+      "Hepatitis C": 121,
+      "Hepatitis D": 121,
+      "Hepatitis E": 121,
+      "Hypertension": 121,
+      "Hyperthyroidism": 121,
+      "Hypoglycemia": 121,
+      "Hypothyroidism": 121,
+      "Impetigo": 121,
+      "Jaundice": 121,
+      "Malaria": 121,
+      "Migraine": 121,
+      "Osteoarthritis": 121,
+      "Paralysis (brain hemorrhage)": 121,
+      "Peptic Ulcer Disease": 121,
+      "Pneumonia": 121,
+      "Psoriasis": 121,
+      "Tuberculosis": 121,
+      "Typhoid": 121,
+      "Urinary Tract Infection": 121,
+      "Varicose Veins": 121,
+      "Vertigo": 121
+    },
+    "class_distribution_unique_profiles": {
+      "AIDS": 4,
+      "Acne": 5,
+      "Alcoholic Hepatitis": 7,
+      "Allergy": 5,
+      "Arthritis": 6,
+      "Bronchial Asthma": 6,
+      "Cervical Spondylosis": 6,
+      "Chickenpox": 10,
+      "Chronic Cholestasis": 8,
+      "Common Cold": 9,
+      "Dengue": 10,
+      "Diabetes": 9,
+      "Dimorphic Hemmorhoids (piles)": 6,
+      "Drug Reaction": 6,
+      "Fungal Infection": 5,
+      "GERD": 7,
+      "Gastroenteritis": 5,
+      "Heart Attack": 5,
+      "Hepatitis A": 9,
+      "Hepatitis B": 9,
+      "Hepatitis C": 6,
+      "Hepatitis D": 10,
+      "Hepatitis E": 9,
+      "Hypertension": 6,
+      "Hyperthyroidism": 9,
+      "Hypoglycemia": 9,
+      "Hypothyroidism": 8,
+      "Impetigo": 6,
+      "Jaundice": 9,
+      "Malaria": 8,
+      "Migraine": 10,
+      "Osteoarthritis": 7,
+      "Paralysis (brain hemorrhage)": 5,
+      "Peptic Ulcer Disease": 7,
+      "Pneumonia": 9,
+      "Psoriasis": 7,
+      "Tuberculosis": 9,
+      "Typhoid": 9,
+      "Urinary Tract Infection": 5,
+      "Varicose Veins": 8,
+      "Vertigo": 7
+    }
+  },
+  "benchmark": {
+    "cross_validation": {
+      "method": "RepeatedStratifiedKFold over unique symptom-only profiles",
+      "folds_per_repeat": 4,
+      "repeats": 5,
+      "random_state": 42,
+      "primary_selection_metric": "macro_f1",
+      "secondary_selection_metrics": [
+        "top3_accuracy",
+        "balanced_accuracy"
+      ],
+      "sample_weight": "Original row frequency of each unique profile is used during fitting; held-out metrics are computed once per unique profile."
+    },
+    "candidate_results": {
+      "current_logistic_regression_baseline": {
+        "accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "balanced_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "macro_precision": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "macro_recall": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "macro_f1": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "top1_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "top3_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "per_class_mean": {
+          "AIDS": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Acne": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Alcoholic Hepatitis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Allergy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Arthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Bronchial Asthma": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Cervical Spondylosis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chickenpox": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chronic Cholestasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Common Cold": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dengue": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Diabetes": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dimorphic Hemmorhoids (piles)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Drug Reaction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Fungal Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GERD": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Gastroenteritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Heart Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis A": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis B": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis C": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis D": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis E": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypertension": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hyperthyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypoglycemia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypothyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Impetigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Jaundice": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Malaria": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Migraine": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Osteoarthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Paralysis (brain hemorrhage)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Peptic Ulcer Disease": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Pneumonia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Psoriasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Tuberculosis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Typhoid": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Urinary Tract Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Varicose Veins": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Vertigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        }
+      },
+      "logistic_regression_row_weighted": {
+        "accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "balanced_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "macro_precision": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "macro_recall": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "macro_f1": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "top1_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "top3_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "per_class_mean": {
+          "AIDS": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Acne": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Alcoholic Hepatitis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Allergy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Arthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Bronchial Asthma": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Cervical Spondylosis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chickenpox": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chronic Cholestasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Common Cold": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dengue": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Diabetes": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dimorphic Hemmorhoids (piles)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Drug Reaction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Fungal Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GERD": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Gastroenteritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Heart Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis A": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis B": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis C": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis D": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis E": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypertension": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hyperthyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypoglycemia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypothyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Impetigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Jaundice": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Malaria": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Migraine": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Osteoarthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Paralysis (brain hemorrhage)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Peptic Ulcer Disease": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Pneumonia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Psoriasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Tuberculosis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Typhoid": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Urinary Tract Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Varicose Veins": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Vertigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        }
+      },
+      "multinomial_naive_bayes": {
+        "accuracy": {
+          "mean": 0.998,
+          "std": 0.001825741858350535
+        },
+        "balanced_accuracy": {
+          "mean": 0.9978861788617888,
+          "std": 0.002040634211058705
+        },
+        "macro_precision": {
+          "mean": 0.9986252771618623,
+          "std": 0.0012582049631140986
+        },
+        "macro_recall": {
+          "mean": 0.9978861788617888,
+          "std": 0.002040634211058705
+        },
+        "macro_f1": {
+          "mean": 0.9981350271465803,
+          "std": 0.0017344015742099446
+        },
+        "top1_accuracy": {
+          "mean": 0.998,
+          "std": 0.001825741858350535
+        },
+        "top3_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "per_class_mean": {
+          "AIDS": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Acne": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Alcoholic Hepatitis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Allergy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Arthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Bronchial Asthma": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Cervical Spondylosis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chickenpox": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chronic Cholestasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Common Cold": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dengue": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Diabetes": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dimorphic Hemmorhoids (piles)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Drug Reaction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Fungal Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GERD": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Gastroenteritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Heart Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis A": {
+            "precision": 0.9800000000000001,
+            "recall": 1.0,
+            "f1": 0.9894736842105264
+          },
+          "Hepatitis B": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis C": {
+            "precision": 1.0,
+            "recall": 0.9333333333333333,
+            "f1": 0.9636363636363636
+          },
+          "Hepatitis D": {
+            "precision": 0.9636363636363636,
+            "recall": 0.9800000000000001,
+            "f1": 0.9704260651629072
+          },
+          "Hepatitis E": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypertension": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hyperthyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypoglycemia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypothyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Impetigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Jaundice": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Malaria": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Migraine": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Osteoarthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Paralysis (brain hemorrhage)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Peptic Ulcer Disease": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Pneumonia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Psoriasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Tuberculosis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Typhoid": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Urinary Tract Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Varicose Veins": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Vertigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        }
+      },
+      "complement_naive_bayes": {
+        "accuracy": {
+          "mean": 0.9646666666666667,
+          "std": 0.0038005847503304554
+        },
+        "balanced_accuracy": {
+          "mean": 0.9670731707317074,
+          "std": 0.004892846795614054
+        },
+        "macro_precision": {
+          "mean": 0.9704974429364673,
+          "std": 0.005442549810648001
+        },
+        "macro_recall": {
+          "mean": 0.9670731707317074,
+          "std": 0.004892846795614054
+        },
+        "macro_f1": {
+          "mean": 0.9661810934415328,
+          "std": 0.0046172289196863186
+        },
+        "top1_accuracy": {
+          "mean": 0.9646666666666667,
+          "std": 0.0038005847503304554
+        },
+        "top3_accuracy": {
+          "mean": 0.9866666666666667,
+          "std": 0.003333333333333355
+        },
+        "per_class_mean": {
+          "AIDS": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Acne": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Alcoholic Hepatitis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Allergy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Arthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Bronchial Asthma": {
+            "precision": 1.0,
+            "recall": 0.9333333333333333,
+            "f1": 0.9636363636363636
+          },
+          "Cervical Spondylosis": {
+            "precision": 1.0,
+            "recall": 0.9,
+            "f1": 0.9454545454545453
+          },
+          "Chickenpox": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chronic Cholestasis": {
+            "precision": 0.8628571428571428,
+            "recall": 0.55,
+            "f1": 0.6666666666666666
+          },
+          "Common Cold": {
+            "precision": 0.9800000000000001,
+            "recall": 1.0,
+            "f1": 0.9894736842105264
+          },
+          "Dengue": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Diabetes": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dimorphic Hemmorhoids (piles)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Drug Reaction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Fungal Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GERD": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Gastroenteritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Heart Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis A": {
+            "precision": 0.8984615384615384,
+            "recall": 1.0,
+            "f1": 0.9425837320574162
+          },
+          "Hepatitis B": {
+            "precision": 0.9800000000000001,
+            "recall": 1.0,
+            "f1": 0.9894736842105264
+          },
+          "Hepatitis C": {
+            "precision": 0.4901875901875902,
+            "recall": 0.6666666666666667,
+            "f1": 0.5612238741650507
+          },
+          "Hepatitis D": {
+            "precision": 0.8088888888888889,
+            "recall": 0.6,
+            "f1": 0.6770175438596491
+          },
+          "Hepatitis E": {
+            "precision": 0.9800000000000001,
+            "recall": 1.0,
+            "f1": 0.9894736842105264
+          },
+          "Hypertension": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hyperthyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypoglycemia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypothyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Impetigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Jaundice": {
+            "precision": 0.9800000000000001,
+            "recall": 1.0,
+            "f1": 0.9894736842105264
+          },
+          "Malaria": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Migraine": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Osteoarthritis": {
+            "precision": 0.925,
+            "recall": 1.0,
+            "f1": 0.96
+          },
+          "Paralysis (brain hemorrhage)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Peptic Ulcer Disease": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Pneumonia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Psoriasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Tuberculosis": {
+            "precision": 0.9800000000000001,
+            "recall": 1.0,
+            "f1": 0.9894736842105264
+          },
+          "Typhoid": {
+            "precision": 0.9800000000000001,
+            "recall": 1.0,
+            "f1": 0.9894736842105264
+          },
+          "Urinary Tract Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Varicose Veins": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Vertigo": {
+            "precision": 0.925,
+            "recall": 1.0,
+            "f1": 0.96
+          }
+        }
+      },
+      "linear_svc": {
+        "accuracy": {
+          "mean": 0.9973333333333333,
+          "std": 0.0027888667551135967
+        },
+        "balanced_accuracy": {
+          "mean": 0.9969512195121952,
+          "std": 0.003048780487804862
+        },
+        "macro_precision": {
+          "mean": 0.9972125435540071,
+          "std": 0.00291519173008385
+        },
+        "macro_recall": {
+          "mean": 0.9969512195121952,
+          "std": 0.003048780487804862
+        },
+        "macro_f1": {
+          "mean": 0.9968434817215306,
+          "std": 0.00321671066668525
+        },
+        "top1_accuracy": {
+          "mean": 0.9973333333333333,
+          "std": 0.0027888667551135967
+        },
+        "top3_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "per_class_mean": {
+          "AIDS": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Acne": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Alcoholic Hepatitis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Allergy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Arthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Bronchial Asthma": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Cervical Spondylosis": {
+            "precision": 0.9142857142857143,
+            "recall": 1.0,
+            "f1": 0.9538461538461538
+          },
+          "Chickenpox": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chronic Cholestasis": {
+            "precision": 1.0,
+            "recall": 0.975,
+            "f1": 0.9866666666666667
+          },
+          "Common Cold": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dengue": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Diabetes": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dimorphic Hemmorhoids (piles)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Drug Reaction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Fungal Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "GERD": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Gastroenteritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Heart Attack": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis A": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis B": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis C": {
+            "precision": 0.9714285714285713,
+            "recall": 1.0,
+            "f1": 0.9846153846153847
+          },
+          "Hepatitis D": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis E": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypertension": {
+            "precision": 1.0,
+            "recall": 0.9,
+            "f1": 0.9454545454545455
+          },
+          "Hyperthyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypoglycemia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypothyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Impetigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Jaundice": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Malaria": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Migraine": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Osteoarthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Paralysis (brain hemorrhage)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Peptic Ulcer Disease": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Pneumonia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Psoriasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Tuberculosis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Typhoid": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Urinary Tract Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Varicose Veins": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Vertigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        }
+      },
+      "random_forest": {
+        "accuracy": {
+          "mean": 0.9873333333333333,
+          "std": 0.008944271909999139
+        },
+        "balanced_accuracy": {
+          "mean": 0.9854839334107627,
+          "std": 0.00994609115122075
+        },
+        "macro_precision": {
+          "mean": 0.9868308520747545,
+          "std": 0.008912138565469161
+        },
+        "macro_recall": {
+          "mean": 0.9854839334107627,
+          "std": 0.00994609115122075
+        },
+        "macro_f1": {
+          "mean": 0.9849708517212103,
+          "std": 0.01031456482185373
+        },
+        "top1_accuracy": {
+          "mean": 0.9873333333333333,
+          "std": 0.008944271909999139
+        },
+        "top3_accuracy": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "per_class_mean": {
+          "AIDS": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Acne": {
+            "precision": 1.0,
+            "recall": 0.8400000000000001,
+            "f1": 0.9111111111111111
+          },
+          "Alcoholic Hepatitis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Allergy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Arthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Bronchial Asthma": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Cervical Spondylosis": {
+            "precision": 0.9428571428571428,
+            "recall": 1.0,
+            "f1": 0.9692307692307693
+          },
+          "Chickenpox": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Chronic Cholestasis": {
+            "precision": 0.9464285714285715,
+            "recall": 0.875,
+            "f1": 0.9083333333333334
+          },
+          "Common Cold": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dengue": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Diabetes": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Dimorphic Hemmorhoids (piles)": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Drug Reaction": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Fungal Infection": {
+            "precision": 0.8428571428571429,
+            "recall": 1.0,
+            "f1": 0.9121212121212121
+          },
+          "GERD": {
+            "precision": 1.0,
+            "recall": 0.9714285714285715,
+            "f1": 0.9846153846153847
+          },
+          "Gastroenteritis": {
+            "precision": 0.9666666666666668,
+            "recall": 1.0,
+            "f1": 0.9818181818181818
+          },
+          "Heart Attack": {
+            "precision": 0.9333333333333333,
+            "recall": 1.0,
+            "f1": 0.9636363636363636
+          },
+          "Hepatitis A": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis B": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis C": {
+            "precision": 0.8642857142857142,
+            "recall": 1.0,
+            "f1": 0.9252747252747252
+          },
+          "Hepatitis D": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hepatitis E": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypertension": {
+            "precision": 1.0,
+            "recall": 0.9333333333333333,
+            "f1": 0.9636363636363636
+          },
+          "Hyperthyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Hypoglycemia": {
+            "precision": 1.0,
+            "recall": 0.9555555555555555,
+            "f1": 0.9764705882352942
+          },
+          "Hypothyroidism": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Impetigo": {
+            "precision": 1.0,
+            "recall": 0.9666666666666668,
+            "f1": 0.9818181818181818
+          },
+          "Jaundice": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Malaria": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Migraine": {
+            "precision": 0.9636363636363636,
+            "recall": 1.0,
+            "f1": 0.980952380952381
+          },
+          "Osteoarthritis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Paralysis (brain hemorrhage)": {
+            "precision": 1.0,
+            "recall": 0.9199999999999999,
+            "f1": 0.9555555555555555
+          },
+          "Peptic Ulcer Disease": {
+            "precision": 1.0,
+            "recall": 0.9428571428571428,
+            "f1": 0.9692307692307693
+          },
+          "Pneumonia": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Psoriasis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Tuberculosis": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Typhoid": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Urinary Tract Infection": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Varicose Veins": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          },
+          "Vertigo": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0
+          }
+        }
+      }
+    },
+    "candidate_ranking": [
+      "current_logistic_regression_baseline",
+      "logistic_regression_row_weighted",
+      "multinomial_naive_bayes",
+      "linear_svc",
+      "random_forest",
+      "complement_naive_bayes"
+    ],
+    "candidate_leader_not_approved_for_deployment": "current_logistic_regression_baseline"
+  },
+  "limitations": [
+    "The dataset contains 41 labels and is not a comprehensive catalogue of all diseases.",
+    "Only symptom-name features supported by the existing application schema are used.",
+    "Five non-symptom history/context fields in the source schema are excluded by the current application input design.",
+    "Repeated identical symptom-only profiles are collapsed before splitting; original row frequency is retained as a training weight.",
+    "This is internal dataset validation only. It does not establish real-world clinical accuracy or safety.",
+    "The benchmark does not include independent hospital data or external prospective validation.",
+    "No model artifact is saved, no live model is overwritten, and no clinical approval status is changed."
+  ]
+}

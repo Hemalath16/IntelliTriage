@@ -1,0 +1,69 @@
+{
+  "created_at_utc": "2026-12-16T10:07:47+00:00",
+  "dataset": "MIMIC-IV-ED",
+  "dataset_version": "2.2",
+  "source_files": {
+    "edstays": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-ed-demo-2.2\\mimic-iv-ed-demo-2.2\\ed\\edstays.csv.gz",
+    "triage": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-ed-demo-2.2\\mimic-iv-ed-demo-2.2\\ed\\triage.csv.gz",
+    "diagnosis": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\import_staging\\mimic_iv_ed_v2_diagnosis_labels_staging.csv",
+    "hosp_directory": null
+  },
+  "output_files": {
+    "encounter_features_staging": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\import_staging\\mimic_iv_ed_v2_encounter_features_staging.csv",
+    "diagnosis_labels_staging": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\import_staging\\mimic_iv_ed_v2_diagnosis_labels_staging.csv"
+  },
+  "counts": {
+    "edstays_in_source": 222,
+    "edstays_imported": 100,
+    "triage_rows_in_source": 222,
+    "stays_with_triage": 100,
+    "stays_without_triage": 0,
+    "diagnosis_rows_in_source": 545,
+    "diagnosis_rows_imported": 259,
+    "diagnosis_rows_without_matching_imported_stay": 286,
+    "diagnosis_subject_id_mismatches_excluded": 0,
+    "stays_with_at_least_one_diagnosis": 99,
+    "temperature_values_needing_unit_review": 91,
+    "pain_values_not_parsed_as_0_to_10": 8,
+    "age_values_derived": 0,
+    "encounters_with_prior_history_codes": 0
+  },
+  "field_coverage": {
+    "age_years": 0,
+    "recorded_sex": 100,
+    "chief_complaint_text": 100,
+    "temperature_source_value": 91,
+    "heart_rate_bpm": 91,
+    "respiratory_rate_per_min": 92,
+    "oxygen_saturation_percent": 91,
+    "systolic_bp_mmhg": 92,
+    "diastolic_bp_mmhg": 92,
+    "pain_score_0_10": 82,
+    "medical_history_codes_json": 0
+  },
+  "source_limitations": [
+    "Triage table has no observation timestamp; edstays.intime is used as an approximate index_time.",
+    "Triage temperature is generally Fahrenheit, but the official documentation warns some values may be incorrectly recorded as Celsius. Raw values are preserved and temperature_c is intentionally left blank for review.",
+    "Chief complaint is free text; no binary symptoms are inferred. The 126 inherited symptom columns remain unmapped until a phrase mapping is clinically reviewed.",
+    "Discharge diagnosis codes are assigned after ED discharge for billing. All are coded_discharge_proxy and needs_review; no canonical disease mapping or training approval is performed.",
+    "Triage acuity and discharge disposition are excluded from disease-model inputs to prevent target leakage and keep urgency separate.",
+    "MIMIC-IV-ED is from a US academic medical centre and does not replace validation using appropriately approved local Indian clinical data."
+  ],
+  "optional_enrichment": {
+    "age_source_available": false,
+    "age_method": null,
+    "age_rows_used": 0,
+    "prior_history_enabled": false,
+    "prior_history_source_available": false
+  },
+  "training_ready": false,
+  "training_ready_reason": [
+    "Symptom phrase mapping has not been clinically reviewed.",
+    "Temperature units require source-level review before conversion to degrees Celsius.",
+    "Diagnosis codes have not been mapped to canonical disease labels or clinically adjudicated.",
+    "Coded discharge proxy labels must be evaluated separately from clinician-confirmed labels.",
+    "The staging outputs are not the final V2 training CSV."
+  ],
+  "partial_import": true,
+  "restricted_data_warning": "Keep MIMIC-derived files inside an access-controlled local research workspace. Do not commit raw or derived restricted data to GitHub or share it outside the dataset Data Use Agreement."
+}
