@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, RefreshCw, ThumbsDown, ThumbsUp } from "lucide-react";
 import { apiRequest } from "../services/api";
 import "./DoctorDiseasePredictionFeedback.css";
@@ -122,13 +122,59 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
               </div>
 
               <div className="doctor-prediction-candidates">
-                {(prediction.prediction_output || []).map((item, index) => (
-                  <article key={`${item.condition}-${index}`}>
-                    <small>Candidate {index + 1}</small>
-                    <strong>{item.condition}</strong>
-                    <span>Model score: {Number(item.model_score).toFixed(3)}</span>
-                  </article>
-                ))}
+                {(prediction.prediction_output || []).map((item, index) => {
+                  const supportingFeatures = Array.isArray(item.supporting_features)
+                    ? item.supporting_features.filter((feature) => typeof feature === "string" && feature.trim())
+                    : [];
+                  const opposingFeatures = Array.isArray(item.opposing_features)
+                    ? item.opposing_features.filter((feature) => typeof feature === "string" && feature.trim())
+                    : [];
+
+                  return (
+                    <article key={`${item.condition}-${index}`}>
+                      <small>Candidate {index + 1}</small>
+                      <strong>{item.condition}</strong>
+                      <span>Model score: {Number(item.model_score).toFixed(3)}</span>
+
+                      {(supportingFeatures.length > 0 || opposingFeatures.length > 0) ? (
+                        <div className="doctor-prediction-feature-groups">
+                          {supportingFeatures.length > 0 && (
+                            <div className="doctor-prediction-feature-group supporting">
+                              <strong>Supporting model features</strong>
+                              <ul>
+                                {supportingFeatures.map((feature, featureIndex) => (
+                                  <li key={`${feature}-${featureIndex}`}>{feature}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {opposingFeatures.length > 0 && (
+                            <div className="doctor-prediction-feature-group opposing">
+                              <strong>Features lowering the model score</strong>
+                              <ul>
+                                {opposingFeatures.map((feature, featureIndex) => (
+                                  <li key={`${feature}-${featureIndex}`}>{feature}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="doctor-prediction-no-features">
+                          Feature contributions are unavailable for this saved prediction.
+                          Newly generated predictions can include this model explanation.
+                        </p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="doctor-prediction-explanation-note">
+                These features show how active TF-IDF terms contributed to the model's
+                internal score for each candidate. They are not clinical reasoning,
+                causal evidence, a diagnosis, or a substitute for independent clinical review.
               </div>
 
               {accepted ? (

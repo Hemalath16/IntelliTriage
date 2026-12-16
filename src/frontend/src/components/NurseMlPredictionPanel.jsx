@@ -52,9 +52,37 @@ function observationValue(item) {
   return display(item.status);
 }
 
-function explainCandidate(condition, symptomNames) {
-  const symptomText = symptomNames.length ? symptomNames.join(", ") : "the symptoms recorded for this visit";
-  return `The recorded symptoms (${symptomText}) are the symptom pattern associated with this research-model candidate. The model ranked ${condition} as a possible match for clinician review.`;
+function explainCandidate(candidate) {
+  const supportingFeatures = Array.isArray(candidate?.supporting_features)
+    ? candidate.supporting_features.filter((item) => typeof item === "string" && item.trim())
+    : [];
+  const opposingFeatures = Array.isArray(candidate?.opposing_features)
+    ? candidate.opposing_features.filter((item) => typeof item === "string" && item.trim())
+    : [];
+
+  const explanationParts = [];
+
+  if (supportingFeatures.length) {
+    explanationParts.push(
+      `The largest positive model-feature contributions are: ${supportingFeatures.join(", ")}.`
+    );
+  } else {
+    explanationParts.push(
+      "No positive model-feature contributions were returned for this candidate."
+    );
+  }
+
+  if (opposingFeatures.length) {
+    explanationParts.push(
+      `Features that lowered this candidate's internal model score include: ${opposingFeatures.join(", ")}.`
+    );
+  }
+
+  explanationParts.push(
+    "These are learned TF-IDF model contributions, not clinical reasoning or a diagnosis."
+  );
+
+  return explanationParts.join(" ");
 }
 
 /**
@@ -293,26 +321,38 @@ export default function NurseMlPredictionPanel({
 
       setMappingLoading(true);
       try {
-        const routing = await apiRequest("/api/nurse/doctor-recommendations/batch", {
+        const demoRouting = await apiRequest("/api/nurse/demo-routing/recommendations/batch", {
           method: "POST",
           accessToken: token,
           body: {
             candidates: candidates
-              .map((candidate) => ({
-                presentation_key: String(candidate.condition || "")
-                  .trim()
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "_")
-                  .replace(/^_+|_+$/g, ""),
-                display_name: candidate.condition,
-              }))
+              .map((candidate) => {
+                const displayName = String(candidate.condition || "").trim();
+                return {
+                  presentation_key: displayName
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "_")
+                    .replace(/^_+|_+$/g, ""),
+                  display_name: displayName,
+                };
+              })
               .filter((candidate) => candidate.presentation_key),
           },
         });
 
-        setRecommendations(splitBySpecialityAndDepartment(routing?.recommendation_groups || []));
+        // Keep the existing nurse UI response contract so clinical and demo
+        // routing remain separate while using the same display component.
+        if (!Array.isArray(demoRouting?.recommendation_groups)) {
+          throw new Error(
+            "Academic Demo recommendations response is missing recommendation_groups. The backend must return the agreed grouped recommendation format."
+          );
+        }
+
+        setRecommendations(
+          splitBySpecialityAndDepartment(demoRouting.recommendation_groups)
+        );
       } catch (error) {
-        setMappingError(error.message || "Doctor mapping could not be loaded.");
+        setMappingError(error.message || "Academic Demo doctor recommendations could not be loaded.");
       } finally {
         setMappingLoading(false);
       }
@@ -333,15 +373,20 @@ export default function NurseMlPredictionPanel({
       setMappingError("Select an available mapped doctor.");
       return;
     }
-    if (!firstCandidateKey || !candidateKeys.length) {
-      setMappingError("No mapped disease candidate is available for this department.");
+    if (
+      !firstCandidateKey ||
+      !candidateKeys.length ||
+      !String(group.speciality || "").trim() ||
+      !String(group.department || "").trim()
+    ) {
+      setMappingError("A mapped disease candidate, speciality and department are required for this demo assignment.");
       return;
     }
 
     setAssigningKey(groupKey);
     setMappingError("");
     try {
-      const response = await apiRequest("/api/nurse/doctor-assignments", {
+      const response = await apiRequest("/api/nurse/demo-routing/assignments", {
         method: "POST",
         accessToken: token,
         body: {
@@ -349,7 +394,8 @@ export default function NurseMlPredictionPanel({
           visit_id: visitId,
           assessment_id: assessmentId || null,
           doctor_user_id: doctorUserId,
-          presentation_key: firstCandidateKey,
+          speciality: group.speciality,
+          department: group.department,
           presentation_keys: candidateKeys,
         },
       });
@@ -357,18 +403,13 @@ export default function NurseMlPredictionPanel({
       const status = String(response?.assignment?.assignment_status || "REQUESTED").toUpperCase();
       setAssignmentStatuses((current) => ({ ...current, [groupKey]: status }));
     } catch (error) {
-      setMappingError(error.message || "Doctor assignment request could not be submitted.");
+      setMappingError(error.message || "Academic Demo assignment request could not be submitted.");
     } finally {
       setAssigningKey("");
     }
   };
 
-  const symptomNames = useMemo(() => {
-    const modelSymptoms = Array.isArray(prediction?.recognized_symptoms) && prediction.recognized_symptoms.length
-      ? prediction.recognized_symptoms
-      : symptoms.map((item) => item.symptom_name).filter(Boolean);
-    return [...new Set(modelSymptoms)];
-  }, [prediction, symptoms]);
+
 
   const triageColour = triageColourFromSavedRecord(savedTriage);
   const vitalItems = useMemo(() => [
@@ -495,7 +536,7 @@ export default function NurseMlPredictionPanel({
                   <article key={`${item.condition}-${index}`}>
                     <span className="nurse-prediction-candidate-rank">Candidate {index + 1}</span>
                     <h3>{display(item.condition)}</h3>
-                    <p>{explainCandidate(display(item.condition), symptomNames)}</p>
+                    <p>{explainCandidate(item)}</p>
                   </article>
                 ))}
               </div>
@@ -541,6 +582,9 @@ export default function NurseMlPredictionPanel({
 
       <section className="nurse-prediction-section">
         <SectionTitle number="5" icon={UserRound} title="Doctor Mapped Result" />
+        <p className="nurse-prediction-muted">
+          Academic demonstration only. These doctor mappings are for workflow testing and are not clinically validated recommendations.
+        </p>
         {mappingError && <p className="nurse-prediction-inline-error">{mappingError}</p>}
         {!prediction ? (
           <p className="nurse-prediction-muted">Generate the disease prediction to display mapped doctors.</p>
@@ -605,7 +649,7 @@ export default function NurseMlPredictionPanel({
                   ) : (
                     <p className="nurse-prediction-muted">
                       {group.department
-                        ? "No available mapped doctor was returned for this group."
+                        ? "No available Academic Demo doctor was returned for this group."
                         : "The mapping response did not identify one department for these candidates. Separate department mapping is required."}
                     </p>
                   )}
