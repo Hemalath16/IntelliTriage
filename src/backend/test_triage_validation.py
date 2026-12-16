@@ -60,13 +60,14 @@ try:
 
     # Test 3: Invalid patient and visit UUIDs
     response = requests.post(
-        f"{BASE_URL}/api/triage/evaluate-from-records",
-        headers=headers,
-        json={
-            "patient_id": "invalid-id",
-            "visit_id": "invalid-id"
-        }
-    )
+    f"{BASE_URL}/api/triage/evaluate-from-records",
+    headers=headers,
+    json={
+        "patient_id": "invalid-id",
+        "visit_id": "invalid-id",
+        "assessment_id": "invalid-id"
+    }
+)
 
     print("\nTest 3 - Invalid UUID")
     print("HTTP Status:", response.status_code)
