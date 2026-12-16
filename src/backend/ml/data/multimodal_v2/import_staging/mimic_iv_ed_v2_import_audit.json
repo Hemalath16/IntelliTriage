@@ -1,12 +1,12 @@
 {
-  "created_at_utc": "2026-12-16T10:07:47+00:00",
+  "created_at_utc": "2026-12-16T15:21:12+00:00",
   "dataset": "MIMIC-IV-ED",
   "dataset_version": "2.2",
   "source_files": {
     "edstays": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-ed-demo-2.2\\mimic-iv-ed-demo-2.2\\ed\\edstays.csv.gz",
     "triage": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-ed-demo-2.2\\mimic-iv-ed-demo-2.2\\ed\\triage.csv.gz",
     "diagnosis": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\import_staging\\mimic_iv_ed_v2_diagnosis_labels_staging.csv",
-    "hosp_directory": null
+    "hosp_directory": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-demo-2.2\\mimic-iv-clinical-database-demo-2.2\\hosp"
   },
   "output_files": {
     "encounter_features_staging": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\import_staging\\mimic_iv_ed_v2_encounter_features_staging.csv",
@@ -14,32 +14,32 @@
   },
   "counts": {
     "edstays_in_source": 222,
-    "edstays_imported": 100,
+    "edstays_imported": 222,
     "triage_rows_in_source": 222,
-    "stays_with_triage": 100,
+    "stays_with_triage": 222,
     "stays_without_triage": 0,
     "diagnosis_rows_in_source": 545,
-    "diagnosis_rows_imported": 259,
-    "diagnosis_rows_without_matching_imported_stay": 286,
+    "diagnosis_rows_imported": 545,
+    "diagnosis_rows_without_matching_imported_stay": 0,
     "diagnosis_subject_id_mismatches_excluded": 0,
-    "stays_with_at_least_one_diagnosis": 99,
-    "temperature_values_needing_unit_review": 91,
-    "pain_values_not_parsed_as_0_to_10": 8,
-    "age_values_derived": 0,
-    "encounters_with_prior_history_codes": 0
+    "stays_with_at_least_one_diagnosis": 221,
+    "temperature_values_needing_unit_review": 196,
+    "pain_values_not_parsed_as_0_to_10": 19,
+    "age_values_derived": 222,
+    "encounters_with_prior_history_codes": 173
   },
   "field_coverage": {
-    "age_years": 0,
-    "recorded_sex": 100,
-    "chief_complaint_text": 100,
-    "temperature_source_value": 91,
-    "heart_rate_bpm": 91,
-    "respiratory_rate_per_min": 92,
-    "oxygen_saturation_percent": 91,
-    "systolic_bp_mmhg": 92,
-    "diastolic_bp_mmhg": 92,
-    "pain_score_0_10": 82,
-    "medical_history_codes_json": 0
+    "age_years": 222,
+    "recorded_sex": 222,
+    "chief_complaint_text": 222,
+    "temperature_source_value": 196,
+    "heart_rate_bpm": 198,
+    "respiratory_rate_per_min": 199,
+    "oxygen_saturation_percent": 198,
+    "systolic_bp_mmhg": 199,
+    "diastolic_bp_mmhg": 199,
+    "pain_score_0_10": 182,
+    "medical_history_codes_json": 173
   },
   "source_limitations": [
     "Triage table has no observation timestamp; edstays.intime is used as an approximate index_time.",
@@ -50,11 +50,17 @@
     "MIMIC-IV-ED is from a US academic medical centre and does not replace validation using appropriately approved local Indian clinical data."
   ],
   "optional_enrichment": {
-    "age_source_available": false,
-    "age_method": null,
-    "age_rows_used": 0,
-    "prior_history_enabled": false,
-    "prior_history_source_available": false
+    "age_source_available": true,
+    "age_method": "anchor_age + (year(edstays.intime) - anchor_year), with MIMIC-IV ages over 89 top-coded to 91; approximate source-derived age",
+    "age_rows_used": 100,
+    "age_source_file": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-demo-2.2\\mimic-iv-clinical-database-demo-2.2\\hosp\\patients.csv.gz",
+    "prior_history_enabled": true,
+    "prior_history_source_available": true,
+    "prior_history_code_rows_loaded": 4506,
+    "prior_history_admissions_file": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-demo-2.2\\mimic-iv-clinical-database-demo-2.2\\hosp\\admissions.csv.gz",
+    "prior_history_diagnoses_file": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-demo-2.2\\mimic-iv-clinical-database-demo-2.2\\hosp\\diagnoses_icd.csv.gz",
+    "prior_history_temporal_rule": "Only prior hospital diagnosis codes with dischtime strictly before ED index_time are included.",
+    "prior_history_limitation": "Coded prior inpatient diagnoses are proxies for medical history, not a complete problem list or clinician-reconciled history."
   },
   "training_ready": false,
   "training_ready_reason": [
@@ -64,6 +70,6 @@
     "Coded discharge proxy labels must be evaluated separately from clinician-confirmed labels.",
     "The staging outputs are not the final V2 training CSV."
   ],
-  "partial_import": true,
+  "partial_import": false,
   "restricted_data_warning": "Keep MIMIC-derived files inside an access-controlled local research workspace. Do not commit raw or derived restricted data to GitHub or share it outside the dataset Data Use Agreement."
 }
