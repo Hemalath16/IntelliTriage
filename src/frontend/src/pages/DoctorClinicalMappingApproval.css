@@ -50,3 +50,32 @@
 .doctor-mapping-muted{color:#718894;font-size:12px}
 @media(max-width:850px){.doctor-mapping-hero{align-items:flex-start;flex-direction:column}.doctor-mapping-hero-actions{width:100%}.doctor-mapping-hero-actions button{flex:1;justify-content:center}.doctor-mapping-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.doctor-mapping-panel{padding:16px}.doctor-mapping-hero{padding:21px}.doctor-mapping-hero h1{font-size:22px}.doctor-mapping-form{grid-template-columns:1fr}.doctor-mapping-wide{grid-column:auto}.doctor-mapping-profile-grid{grid-template-columns:1fr}.doctor-mapping-route-list article{flex-direction:column}}
+/* Academic Demo Mapping - separate from clinically approved routing */
+.doctor-demo-panel{border-color:#eadfc7;background:#fffefa}
+.doctor-demo-panel>.doctor-mapping-panel-heading{align-items:flex-start}
+.doctor-demo-panel .doctor-mapping-panel-heading>span{background:#fff1d6;color:#93620b}
+.doctor-demo-refresh{display:inline-flex;align-items:center;gap:6px;min-height:34px;margin-left:auto;padding:7px 10px;border:1px solid #e5d6b9;border-radius:8px;background:#fffaf0;color:#765513;font:inherit;font-size:11px;font-weight:750;cursor:pointer;white-space:nowrap}
+.doctor-demo-refresh:disabled{opacity:.55;cursor:not-allowed}
+.doctor-demo-notice{display:grid;gap:5px;margin:0 0 16px;padding:12px 14px;border:1px solid #e8d3a6;border-left:4px solid #bd8a2a;border-radius:9px;background:#fff9eb;color:#755719}
+.doctor-demo-notice strong{font-size:11px;letter-spacing:.07em}
+.doctor-demo-notice span{font-size:12px;line-height:1.55}
+.doctor-demo-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.doctor-demo-form>label{display:flex;min-width:0;flex-direction:column;gap:7px;color:#345568;font-size:12px;font-weight:750}
+.doctor-demo-form input{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #e4dac5;border-radius:8px;background:#fffdf8;color:#294b5e;font-family:inherit;font-size:13px}
+.doctor-demo-form input:focus{outline:0;border-color:#b88935;box-shadow:0 0 0 3px rgba(184,137,53,.10)}
+.doctor-demo-form input[readonly]{background:#f6f3ec;color:#675a43}
+.doctor-demo-form label small{color:#8b806d;font-size:10px;font-weight:500;line-height:1.45}
+.doctor-demo-wide{grid-column:1/-1}
+.doctor-demo-existing{margin-top:19px;padding-top:17px;border-top:1px solid #eee5d4}
+.doctor-demo-existing-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.doctor-demo-existing-heading h3{margin:0 0 4px;color:#3b4650;font-size:14px;font-weight:800}
+.doctor-demo-existing-heading p{margin:0;color:#8a8c88;font-size:11px}
+.doctor-demo-existing-heading>span{padding:5px 8px;border:1px solid #ead8b5;border-radius:20px;background:#fff7e6;color:#8b641c;font-size:9px;font-weight:850;letter-spacing:.05em;white-space:nowrap}
+.doctor-demo-list{display:flex;flex-direction:column;gap:8px}
+.doctor-demo-list article{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:12px 13px;border:1px solid #eee5d5;border-radius:9px;background:#fffdfa}
+.doctor-demo-list article>div{display:flex;min-width:0;flex-direction:column;gap:5px}
+.doctor-demo-list strong{color:#3d4d59;font-size:12px;overflow-wrap:anywhere}
+.doctor-demo-list span{color:#685d4a;font-size:11px}
+.doctor-demo-list small{color:#8a806f;font-size:10px;overflow-wrap:anywhere}
+.doctor-demo-list time{flex:0 0 auto;color:#8b887f;font-size:10px}
+@media(max-width:560px){.doctor-demo-panel>.doctor-mapping-panel-heading{flex-wrap:wrap}.doctor-demo-refresh{margin-left:0}.doctor-demo-form{grid-template-columns:1fr}.doctor-demo-wide{grid-column:auto}.doctor-demo-list article{flex-direction:column}}

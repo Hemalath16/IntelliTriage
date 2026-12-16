@@ -59,6 +59,80 @@ def get_sparse_model_metadata() -> dict[str, Any]:
     }
 
 
+def _top_class_feature_contributions(
+    artifact: dict[str, Any],
+    vector: Any,
+    class_label: str,
+    limit: int = 3,
+) -> tuple[list[str], list[str]]:
+    """Return the strongest active TF-IDF feature contributions for one class.
+
+    Logistic Regression's class decision score is a linear combination of
+    active TF-IDF features plus an intercept. This function exposes the
+    largest positive and negative terms for that class.
+
+    These are model-score contributions, not clinical explanations,
+    causal findings, or calibrated probabilities. If an artifact does not
+    expose the expected multiclass coefficient shape, return empty lists
+    rather than changing or blocking the prediction.
+    """
+    model = artifact.get("model")
+    vectorizer = artifact.get("vectorizer")
+    coefficients = getattr(model, "coef_", None)
+    classes = list(getattr(model, "classes_", []))
+
+    if coefficients is None or not classes:
+        return [], []
+
+    try:
+        class_index = next(
+            index
+            for index, candidate in enumerate(classes)
+            if str(candidate) == str(class_label)
+        )
+    except StopIteration:
+        return [], []
+
+    # The current supported artifact is a multiclass Logistic Regression
+    # model with one coefficient row per disease class.
+    if len(coefficients) != len(classes):
+        return [], []
+
+    get_feature_names = getattr(vectorizer, "get_feature_names_out", None)
+    if not callable(get_feature_names):
+        return [], []
+
+    try:
+        feature_names = get_feature_names()
+        sparse_row = vector.tocsr()
+        coefficient_row = coefficients[class_index]
+    except (AttributeError, IndexError, TypeError, ValueError):
+        return [], []
+
+    positive = []
+    negative = []
+
+    for feature_index, tfidf_value in zip(sparse_row.indices, sparse_row.data):
+        index = int(feature_index)
+        if index < 0 or index >= len(feature_names):
+            continue
+
+        contribution = float(coefficient_row[index]) * float(tfidf_value)
+        if contribution > 0:
+            positive.append((str(feature_names[index]), contribution))
+        elif contribution < 0:
+            negative.append((str(feature_names[index]), contribution))
+
+    positive.sort(key=lambda item: item[1], reverse=True)
+    negative.sort(key=lambda item: item[1])
+
+    safe_limit = max(1, min(int(limit), 10))
+    return (
+        [feature for feature, _ in positive[:safe_limit]],
+        [feature for feature, _ in negative[:safe_limit]],
+    )
+
+
 def predict_from_symptoms(chief_complaint: str | None, symptom_names: list[str]) -> dict[str, Any]:
     """Predict from reported symptom names only; unreported symptoms stay unknown.
 
@@ -103,6 +177,22 @@ def predict_from_symptoms(chief_complaint: str | None, symptom_names: list[str])
     classes = artifact["model"].classes_
     ranked = sorted(zip(classes, probabilities), key=lambda item: float(item[1]), reverse=True)[:3]
 
+    # Keep the existing candidate order and model scores. Explanations are
+    # added from the active TF-IDF features and the trained class coefficients.
+    prediction_output = []
+    for label, score in ranked:
+        supporting_features, opposing_features = _top_class_feature_contributions(
+            artifact,
+            vector,
+            str(label),
+        )
+        prediction_output.append({
+            "condition": str(label),
+            "model_score": round(float(score), 6),
+            "supporting_features": supporting_features,
+            "opposing_features": opposing_features,
+        })
+
     return {
         "model_version": artifact["model_version"],
         "feature_schema_version": artifact["feature_schema_version"],
@@ -111,10 +201,13 @@ def predict_from_symptoms(chief_complaint: str | None, symptom_names: list[str])
         "recognized_symptoms": observed_terms,
         "unmapped_symptoms": unmatched_terms,
         "input_symptom_count": len(observed_terms),
-        "prediction_output": [
-            {"condition": str(label), "model_score": round(float(score), 6)}
-            for label, score in ranked
-        ],
+        "prediction_output": prediction_output,
+        "explanation_method": "active_tfidf_logistic_regression_class_score_contributions",
+        "explanation_notice": (
+            "Supporting and opposing features are learned contributions to each "
+            "candidate's internal linear class score. They are not clinical "
+            "reasoning, causal evidence, diagnoses, or calibrated probabilities."
+        ),
         "notice": (
             "Research demonstration only. These are disease candidates, not diagnoses. "
             "Scores are not calibrated probabilities and must not determine triage urgency, treatment, or disposition."

@@ -62,9 +62,23 @@ export default function DoctorClinicalMappingApproval() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
+  // Academic demo mappings are deliberately isolated from clinically approved routes.
+  const [demoMappings, setDemoMappings] = useState([]);
+  const [demoDisplayName, setDemoDisplayName] = useState("");
+  const [demoDepartment, setDemoDepartment] = useState("");
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [demoSaving, setDemoSaving] = useState(false);
+  const [demoError, setDemoError] = useState("");
+  const [demoMessage, setDemoMessage] = useState("");
+
   const presentationKey = useMemo(
     () => slugifyPresentation(presentationLabel),
     [presentationLabel]
+  );
+
+  const demoPresentationKey = useMemo(
+    () => slugifyPresentation(demoDisplayName),
+    [demoDisplayName]
   );
 
   const loadData = useCallback(async (refresh = false) => {
@@ -113,6 +127,94 @@ export default function DoctorClinicalMappingApproval() {
     }, 0);
     return () => window.clearTimeout(timerId);
   }, [loadData]);
+  const loadAcademicDemoMappings = useCallback(async () => {
+    if (!token) return;
+
+    setDemoLoading(true);
+    setDemoError("");
+
+    try {
+      const response = await apiRequest("/api/doctor/demo-routing/mappings", {
+        accessToken: token,
+      });
+
+      // Accept the common collection keys while keeping the endpoint contract unchanged.
+      const rows = Array.isArray(response)
+        ? response
+        : Array.isArray(response?.mappings)
+          ? response.mappings
+          : Array.isArray(response?.demo_mappings)
+            ? response.demo_mappings
+            : Array.isArray(response?.academic_mappings)
+              ? response.academic_mappings
+              : Array.isArray(response?.items)
+                ? response.items
+                : [];
+
+      setDemoMappings(rows);
+    } catch (err) {
+      setDemoMappings([]);
+      if (err.status === 404) {
+        setDemoError("The Academic Demo Mapping API is not available yet. Ask the backend developer to publish the Part 2 endpoint.");
+      } else {
+        setDemoError(err.message || "Unable to load academic demo mappings.");
+      }
+    } finally {
+      setDemoLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    const timerId = window.setTimeout(() => {
+      void loadAcademicDemoMappings();
+    }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [loadAcademicDemoMappings]);
+
+  const submitAcademicDemoMapping = async (event) => {
+    event.preventDefault();
+    setDemoError("");
+    setDemoMessage("");
+
+    const displayName = demoDisplayName.trim();
+    const normalizedKey = demoPresentationKey;
+    const normalizedDemoDepartment = demoDepartment.trim();
+
+    if (!mySpeciality) {
+      setDemoError("Your logged-in doctor profile does not contain a specialization.");
+      return;
+    }
+    if (!displayName || !normalizedKey) {
+      setDemoError("Enter a valid academic presentation name.");
+      return;
+    }
+    if (!normalizedDemoDepartment) {
+      setDemoError("Enter the department for this academic demonstration mapping.");
+      return;
+    }
+
+    setDemoSaving(true);
+    try {
+      const response = await apiRequest("/api/doctor/demo-routing/mappings", {
+        method: "POST",
+        accessToken: token,
+        body: {
+          presentation_key: normalizedKey,
+          display_name: displayName,
+          department: normalizedDemoDepartment,
+        },
+      });
+
+      setDemoMessage(response?.message || "Academic demonstration mapping saved.");
+      setDemoDisplayName("");
+      setDemoDepartment("");
+      await loadAcademicDemoMappings();
+    } catch (err) {
+      setDemoError(err.message || "Unable to save the academic demo mapping.");
+    } finally {
+      setDemoSaving(false);
+    }
+  };
 
   const submitApproval = async (event) => {
     event.preventDefault();
@@ -222,6 +324,122 @@ export default function DoctorClinicalMappingApproval() {
           )}
         </section>
 
+        <section className="doctor-mapping-panel doctor-demo-panel">
+          <div className="doctor-mapping-panel-heading">
+            <span><Stethoscope size={21} /></span>
+            <div>
+              <h2>Academic Demo Mapping</h2>
+              <p>
+                Create a mapping for the academic nurse-to-doctor demonstration workflow.
+                This section is separate from the clinically approved routing form below.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="doctor-demo-refresh"
+              onClick={() => void loadAcademicDemoMappings()}
+              disabled={demoLoading}
+            >
+              <RefreshCw size={14} /> {demoLoading ? "Refreshing…" : "Refresh"}
+            </button>
+          </div>
+
+          <div className="doctor-demo-notice" role="note">
+            <strong>ACADEMIC DEMONSTRATION ONLY</strong>
+            <span>
+              These mappings are for testing and demonstration. They are not clinically
+              validated and must not be used to guide real patient care or clinical routing.
+            </span>
+          </div>
+
+          {demoError && <div className="doctor-mapping-alert error" role="alert"><AlertCircle size={17} />{demoError}</div>}
+          {demoMessage && <div className="doctor-mapping-alert success" role="status"><CheckCircle2 size={17} />{demoMessage}</div>}
+
+          <form className="doctor-demo-form" onSubmit={submitAcademicDemoMapping}>
+            <label>
+              Academic presentation / disease name
+              <input
+                value={demoDisplayName}
+                onChange={(event) => setDemoDisplayName(event.target.value)}
+                placeholder="Enter the presentation name used by the demo"
+                maxLength={160}
+                required
+              />
+            </label>
+
+            <label>
+              Generated presentation key
+              <input value={demoPresentationKey} readOnly placeholder="Generated automatically" />
+              <small>Must match the normalized presentation key sent by the nurse demo workflow.</small>
+            </label>
+
+            <label>
+              Department
+              <input
+                value={demoDepartment}
+                onChange={(event) => setDemoDepartment(event.target.value)}
+                placeholder="Enter the demo department"
+                maxLength={120}
+                required
+              />
+            </label>
+
+            <label>
+              Speciality from your doctor profile
+              <input value={mySpeciality} readOnly placeholder="Loaded from the logged-in doctor profile" />
+              <small>Speciality is not submitted by the browser; the backend obtains it from your authenticated doctor profile.</small>
+            </label>
+
+            {!loading && !mySpeciality && (
+              <p className="doctor-mapping-warning doctor-demo-wide">
+                Your doctor profile has no registered specialization. Ask the administrator to correct the profile before creating a demo mapping.
+              </p>
+            )}
+
+            <button
+              className="doctor-mapping-submit doctor-demo-wide"
+              type="submit"
+              disabled={demoSaving || loading || !mySpeciality || !demoDisplayName.trim() || !demoDepartment.trim()}
+            >
+              {demoSaving ? "Saving demo mapping…" : "Save Academic Demo Mapping"}
+            </button>
+          </form>
+
+          <div className="doctor-demo-existing">
+            <div className="doctor-demo-existing-heading">
+              <div>
+                <h3>Existing Academic Demo Mappings</h3>
+                <p>Mappings returned by the academic demo endpoint.</p>
+              </div>
+              <span>DEMO ONLY</span>
+            </div>
+
+            {demoLoading ? (
+              <p className="doctor-mapping-muted">Loading academic demo mappings…</p>
+            ) : demoMappings.length === 0 ? (
+              <div className="doctor-mapping-empty">
+                No academic demo mappings were returned for this doctor.
+              </div>
+            ) : (
+              <div className="doctor-demo-list">
+                {demoMappings.map((mapping, index) => (
+                  <article key={mapping.id || mapping.presentation_key || index}>
+                    <div>
+                      <strong>{mapping.display_name || mapping.presentation_name || mapping.presentation_key || "Unnamed presentation"}</strong>
+                      <span>
+                        {mapping.department || "Department not returned"} ·{" "}
+                        {mapping.speciality || mapping.specialization || mySpeciality || "Speciality not returned"}
+                      </span>
+                      <small>Presentation key: {mapping.presentation_key || "Not returned"}</small>
+                      {mapping.doctor_name && <small>Doctor: {mapping.doctor_name}</small>}
+                    </div>
+                    <time>{formatDate(mapping.created_at || mapping.created_on || mapping.updated_at)}</time>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
         <section className="doctor-mapping-panel">
           <div className="doctor-mapping-panel-heading">
             <span><Stethoscope size={21} /></span>

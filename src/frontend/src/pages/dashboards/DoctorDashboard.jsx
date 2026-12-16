@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Activity, AlertTriangle, ArrowRight, CalendarClock, CheckCircle2,
-  ClipboardCheck, Clock3, FileText, RefreshCw, ShieldCheck,
+  ClipboardCheck, Clock3, RefreshCw, ShieldCheck,
   UserRound, Users, XCircle, BrainCircuit, Stethoscope
 } from "lucide-react";
 import DashboardLayout from "./DashboardLayout";
@@ -103,16 +103,18 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
       const results = await mapWithConcurrency(normalizedRows, async (assignment) => {
         const status = assignment.assignment_status;
         const [clinicalResult, predictionResult] = await Promise.allSettled([
-          ["REQUESTED", "ACCEPTED"].includes(status)
+          status === "ACCEPTED"
             ? apiRequest(
                 `/api/doctor/assignments/${encodeURIComponent(assignment.id)}/clinical-record`,
                 { accessToken: token }
               )
             : Promise.resolve(null),
-          apiRequest(
-            `/api/ml-demo/assignments/${encodeURIComponent(assignment.id)}/prediction`,
-            { accessToken: token }
-          )
+          status === "ACCEPTED"
+            ? apiRequest(
+                `/api/ml-demo/assignments/${encodeURIComponent(assignment.id)}/prediction`,
+                { accessToken: token }
+              )
+            : Promise.resolve(null)
         ]);
 
         return {
@@ -164,9 +166,11 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
     [assignments]
   );
 
+  // REQUESTED items stay in the pending queue. Only accepted visits are shown
+  // in the full patient-care list.
   const mappedPatients = useMemo(() => {
     const map = new Map();
-    assignments.forEach((assignment) => {
+    acceptedAssignments.forEach((assignment) => {
       const patientId = String(assignment.patient_id || assignment.patient?.id || "");
       if (!patientId) return;
       if (!map.has(patientId)) {
@@ -179,10 +183,11 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
       map.get(patientId).assignments.push(assignment);
     });
     return Array.from(map.values());
-  }, [assignments]);
+  }, [acceptedAssignments]);
 
   const emergencyItems = useMemo(() => {
     return assignments.filter((assignment) =>
+      assignment.assignment_status === "ACCEPTED" &&
       isEmergency(clinicalRecords[assignment.id])
     );
   }, [assignments, clinicalRecords]);
@@ -223,8 +228,8 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
       setError("This patient visit does not have a valid assignment ID.");
       return;
     }
-    if (!["REQUESTED", "ACCEPTED"].includes(assignment.assignment_status)) {
-      setError("Only pending or accepted patient assignments can be opened for clinical review.");
+    if (assignment.assignment_status !== "ACCEPTED") {
+      setError("The doctor must accept this assignment before opening the full patient record.");
       return;
     }
     navigate(`/doctor/assignments/${encodeURIComponent(assignment.id)}/review`, {
@@ -237,7 +242,7 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
     const pred = predictions[assignment.id] || {};
     return {
       patient: clinical.patient || assignment.patient || {},
-      visit: clinical.visit || {},
+      visit: clinical.visit || assignment.visit || {},
       symptoms: clinical.symptoms || [],
       vitals: clinical.vital_signs || null,
       observations: clinical.clinical_observations || [],
@@ -259,7 +264,7 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
           </div>
           <button type="button" className="doctor-workspace-refresh" onClick={loadDashboard} disabled={loading}>
             <RefreshCw size={16} className={loading ? "doctor-spin" : ""} />
-            {loading ? "Refreshing…" : "Refresh"}
+            {loading ? "Refreshingâ€¦" : "Refresh"}
           </button>
         </header>
 
@@ -270,25 +275,25 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
           <article className="doctor-workspace-stat patients">
             <span className="doctor-workspace-stat-icon"><Users size={21}/></span>
             <span className="doctor-workspace-stat-label">Registered patients mapped to me</span>
-            <strong>{loading ? "—" : mappedPatients.length}</strong>
+            <strong>{loading ? "â€”" : mappedPatients.length}</strong>
             <small>Distinct patient records in your assignments</small>
           </article>
           <article className="doctor-workspace-stat emergency">
             <span className="doctor-workspace-stat-icon"><AlertTriangle size={21}/></span>
             <span className="doctor-workspace-stat-label">Emergency cases</span>
-            <strong>{loading ? "—" : emergencyItems.length}</strong>
+            <strong>{loading ? "â€”" : emergencyItems.length}</strong>
             <small>Only from a saved triage urgency of Emergency</small>
           </article>
           <article className="doctor-workspace-stat pending">
             <span className="doctor-workspace-stat-icon"><Clock3 size={21}/></span>
             <span className="doctor-workspace-stat-label">Pending requests</span>
-            <strong>{loading ? "—" : pendingAssignments.length}</strong>
+            <strong>{loading ? "â€”" : pendingAssignments.length}</strong>
             <small>Awaiting your response</small>
           </article>
           <article className="doctor-workspace-stat accepted">
             <span className="doctor-workspace-stat-icon"><CheckCircle2 size={21}/></span>
             <span className="doctor-workspace-stat-label">Accepted requests</span>
-            <strong>{loading ? "—" : acceptedAssignments.length}</strong>
+            <strong>{loading ? "â€”" : acceptedAssignments.length}</strong>
             <small>Assigned patient visits in your care</small>
           </article>
         </section>
@@ -300,9 +305,9 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
               <h2><AlertTriangle size={20}/> Emergency cases</h2>
               <p>Cases appear here only when a saved clinical assessment explicitly records Emergency urgency. Research prediction scores do not determine this count.</p>
             </div>
-            <span className="doctor-section-count emergency-count">{loading ? "—" : emergencyItems.length}</span>
+            <span className="doctor-section-count emergency-count">{loading ? "â€”" : emergencyItems.length}</span>
           </div>
-          {loading ? <div className="doctor-workspace-empty">Loading assigned clinical records…</div>
+          {loading ? <div className="doctor-workspace-empty">Loading assigned clinical recordsâ€¦</div>
             : emergencyItems.length === 0 ? (
               <div className="doctor-workspace-empty">
                 <ShieldCheck size={25}/>
@@ -318,7 +323,7 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                       <div className="doctor-emergency-card-top">
                         <div>
                           <strong>{patientName(data.patient)}</strong>
-                          <small>{display(data.patient.patient_code)} · {display(data.visit.chief_complaint)}</small>
+                          <small>{display(data.patient.patient_code)} Â· {display(data.visit.chief_complaint)}</small>
                         </div>
                         <span>EMERGENCY</span>
                       </div>
@@ -336,17 +341,17 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
             <div>
               <span className="doctor-section-kicker">REFERRAL MANAGEMENT</span>
               <h2>Pending assignment requests</h2>
-              <p>Requests routed to you using the approved speciality workflow.</p>
+              <p>Review the assignment details and respond. Full patient information is available only after acceptance.</p>
             </div>
-            <span className="doctor-section-count">{loading ? "—" : pendingAssignments.length}</span>
+            <span className="doctor-section-count">{loading ? "â€”" : pendingAssignments.length}</span>
           </div>
-          {loading ? <div className="doctor-workspace-empty">Loading requests…</div>
+          {loading ? <div className="doctor-workspace-empty">Loading requestsâ€¦</div>
             : pendingAssignments.length === 0 ? (
               <div className="doctor-workspace-empty"><ClipboardCheck size={24}/><strong>No pending requests</strong><p>New nurse referrals will appear here.</p></div>
             ) : (
               <div className="doctor-request-list">
                 {pendingAssignments.map((assignment) => {
-                  const data = patientDetails(assignment);
+                  // Keep pending requests to basic assignment information only.
                   const isBusy = busyId === assignment.id;
                   return (
                     <article className="doctor-request-card" key={assignment.id}>
@@ -354,17 +359,15 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                         <div className="doctor-request-avatar"><UserRound size={21}/></div>
                         <div className="doctor-request-info">
                           <strong>{patientName(assignment.patient)}</strong>
-                          <small>{display(assignment.patient?.patient_code)} · {display(data.visit.chief_complaint, assignment.presentation_key || "Visit complaint not returned")}</small>
-                          <span>{display(assignment.department)} · {display(assignment.speciality)} · {formatDate(assignment.created_at)}</span>
+                          <small>{display(assignment.patient?.patient_code)} - {display(assignment.presentation_key, "Presentation not returned")}</small>
+                          <span>{display(assignment.department)} Â· {display(assignment.speciality)} Â· {formatDate(assignment.created_at)}</span>
                         </div>
-                        <span className="doctor-status-pill requested">PENDING</span>
+                        <span className="doctor-status-pill requested">REQUESTED</span>
                       </div>
                       <div className="doctor-request-actions">
-                        <button type="button" className="doctor-action-view" onClick={() => openReview(assignment)}>
-                          <FileText size={15}/>View patient record
-                        </button>
+
                         <button type="button" className="doctor-action-accept" disabled={Boolean(busyId)} onClick={() => respondToAssignment(assignment, "ACCEPTED")}>
-                          <CheckCircle2 size={15}/>{isBusy ? "Processing…" : "Accept request"}
+                          <CheckCircle2 size={15}/>{isBusy ? "Processingâ€¦" : "Accept request"}
                         </button>
                         <button type="button" className="doctor-action-decline" disabled={Boolean(busyId)} onClick={() => respondToAssignment(assignment, "DECLINED")}>
                           <XCircle size={15}/>Decline
@@ -384,9 +387,9 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
               <h2>Accepted requests</h2>
               <p>Open the clinical record to review all recorded information and research prediction feedback.</p>
             </div>
-            <span className="doctor-section-count">{loading ? "—" : acceptedAssignments.length}</span>
+            <span className="doctor-section-count">{loading ? "â€”" : acceptedAssignments.length}</span>
           </div>
-          {loading ? <div className="doctor-workspace-empty">Loading accepted requests…</div>
+          {loading ? <div className="doctor-workspace-empty">Loading accepted requestsâ€¦</div>
             : acceptedAssignments.length === 0 ? (
               <div className="doctor-workspace-empty"><Users size={24}/><strong>No accepted assignments</strong><p>Accept a pending referral to add the patient to your active care list.</p></div>
             ) : (
@@ -431,14 +434,14 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
           <div className="doctor-workspace-section-heading">
             <div>
               <span className="doctor-section-kicker">MAPPED TO THIS DOCTOR</span>
-              <h2>Registered patients</h2>
-              <p>Only patients linked to assignments for your authenticated doctor account are shown here.</p>
+              <h2>Patients in my care</h2>
+              <p>Only patients with accepted assignments are listed here. Their full clinical records are available for review.</p>
             </div>
-            <span className="doctor-section-count">{loading ? "—" : mappedPatients.length}</span>
+            <span className="doctor-section-count">{loading ? "â€”" : mappedPatients.length}</span>
           </div>
-          {loading ? <div className="doctor-workspace-empty">Loading mapped patients…</div>
+          {loading ? <div className="doctor-workspace-empty">Loading mapped patientsâ€¦</div>
             : mappedPatients.length === 0 ? (
-              <div className="doctor-workspace-empty"><Users size={24}/><strong>No mapped patients yet</strong><p>Patients appear after a nurse sends an assignment to your doctor account.</p></div>
+              <div className="doctor-workspace-empty"><Users size={24}/><strong>No accepted patients yet</strong><p>Accept a nurse assignment request to add the patient visit to your care list.</p></div>
             ) : (
               <div className="doctor-patient-list">
                 {mappedPatients.map((group) => (
@@ -450,24 +453,22 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                           type="button"
                           className="doctor-patient-name-open"
                           title="Open this patient's clinical record"
-                          disabled={!group.assignments.some((item) => ["REQUESTED", "ACCEPTED"].includes(item.assignment_status))}
+                          disabled={!group.assignments.some((item) => item.assignment_status === "ACCEPTED")}
                           onClick={() => {
-                            const visitToOpen = group.assignments.find((item) => item.assignment_status === "ACCEPTED")
-                              || group.assignments.find((item) => item.assignment_status === "REQUESTED");
+                            const visitToOpen = group.assignments.find((item) => item.assignment_status === "ACCEPTED");
                             if (visitToOpen) openReview(visitToOpen);
                           }}
                         >
                           {patientName(group.patient)}
                         </button>
-                        <small>{display(group.patient.patient_code)} · {group.assignments.length} linked visit(s)</small>
+                        <small>{display(group.patient.patient_code)} Â· {group.assignments.length} linked visit(s)</small>
                       </div>
                       <button
                         type="button"
                         className="doctor-patient-open-button"
-                        disabled={!group.assignments.some((item) => ["REQUESTED", "ACCEPTED"].includes(item.assignment_status))}
+                        disabled={!group.assignments.some((item) => item.assignment_status === "ACCEPTED")}
                         onClick={() => {
-                          const visitToOpen = group.assignments.find((item) => item.assignment_status === "ACCEPTED")
-                            || group.assignments.find((item) => item.assignment_status === "REQUESTED");
+                          const visitToOpen = group.assignments.find((item) => item.assignment_status === "ACCEPTED");
                           if (visitToOpen) openReview(visitToOpen);
                         }}
                       >
@@ -481,7 +482,7 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                         return (
                           <details className="doctor-patient-visit" key={assignment.id}>
                             <summary>
-                              <span><strong>{display(data.visit.chief_complaint, assignment.presentation_key || "Assigned visit")}</strong><small>{formatDate(data.visit.created_at || assignment.created_at)} · {assignment.assignment_status}</small></span>
+                              <span><strong>{display(data.visit.chief_complaint, assignment.presentation_key || "Assigned visit")}</strong><small>{formatDate(data.visit.created_at || assignment.created_at)} Â· {assignment.assignment_status}</small></span>
                               <span className={`doctor-status-pill ${statusClass(assignment.assignment_status)}`}>{assignment.assignment_status}</span>
                             </summary>
                             {data.predictionError && <p className="doctor-inline-warning">{data.predictionError}</p>}
@@ -496,11 +497,11 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                                 <p><b>Chief complaint:</b> {display(data.visit.chief_complaint)}</p>
                               </div>
                               <div><h4>Symptoms recorded by nurse</h4>
-                                {data.symptoms.length ? data.symptoms.map((item, i) => <p key={`${item.symptom_name}-${i}`}><b>{display(item.symptom_name)}</b> — {display(item.description, "No description")} · Duration: {display(item.duration)} · Severity: {display(item.severity)}</p>) : <p>No symptom records returned.</p>}
+                                {data.symptoms.length ? data.symptoms.map((item, i) => <p key={`${item.symptom_name}-${i}`}><b>{display(item.symptom_name)}</b> â€” {display(item.description, "No description")} Â· Duration: {display(item.duration)} Â· Severity: {display(item.severity)}</p>) : <p>No symptom records returned.</p>}
                               </div>
                               <div><h4>Latest vital signs</h4>
                                 {data.vitals ? <div className="doctor-vital-grid">
-                                  <p>Temperature: <b>{display(data.vitals.temperature)} °C</b></p>
+                                  <p>Temperature: <b>{display(data.vitals.temperature)} Â°C</b></p>
                                   <p>Heart rate: <b>{display(data.vitals.heart_rate)} bpm</b></p>
                                   <p>Respiratory rate: <b>{display(data.vitals.respiratory_rate)}</b></p>
                                   <p>Blood pressure: <b>{display(data.vitals.systolic_bp)}/{display(data.vitals.diastolic_bp)}</b></p>
@@ -509,18 +510,18 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                                 </div> : <p>No vital-sign record returned.</p>}
                               </div>
                               <div><h4>Structured observations</h4>
-                                {data.observations.length ? data.observations.map((item, i) => <p key={item.observation_id || i}><b>{display(item.observation_name || item.observation_code)}</b>: {display(item.status)} {display(item.numeric_value ?? item.text_value ?? item.boolean_value, "")} {display(item.unit, "")} {item.notes ? `— ${item.notes}` : ""}</p>) : <p>No structured observations returned.</p>}
+                                {data.observations.length ? data.observations.map((item, i) => <p key={item.observation_id || i}><b>{display(item.observation_name || item.observation_code)}</b>: {display(item.status)} {display(item.numeric_value ?? item.text_value ?? item.boolean_value, "")} {display(item.unit, "")} {item.notes ? `â€” ${item.notes}` : ""}</p>) : <p>No structured observations returned.</p>}
                               </div>
                               <div><h4>Medical history</h4>
-                                {data.medicalHistory.length ? data.medicalHistory.map((item, i) => <p key={item.id || i}><b>{display(item.condition_name)}</b> — {display(item.description, "No description")} · {display(item.status)}</p>) : <p>No medical-history records returned by the current API.</p>}
+                                {data.medicalHistory.length ? data.medicalHistory.map((item, i) => <p key={item.id || i}><b>{display(item.condition_name)}</b> â€” {display(item.description, "No description")} Â· {display(item.status)}</p>) : <p>No medical-history records returned by the current API.</p>}
                               </div>
                               <div><h4>Research-only prediction</h4>
-                                {pred?.prediction_output?.length ? pred.prediction_output.map((item, i) => <p key={`${item.condition}-${i}`}><b>{i + 1}. {display(item.condition)}</b> — model score {Number(item.model_score).toFixed(3)}</p>) : <p>No saved prediction for this visit.</p>}
-                                {pred && <small>Model: {display(pred.model_version)} · {display(pred.mode)} · {formatDate(pred.created_at)}</small>}
+                                {pred?.prediction_output?.length ? pred.prediction_output.map((item, i) => <p key={`${item.condition}-${i}`}><b>{i + 1}. {display(item.condition)}</b> â€” model score {Number(item.model_score).toFixed(3)}</p>) : <p>No saved prediction for this visit.</p>}
+                                {pred && <small>Model: {display(pred.model_version)} Â· {display(pred.mode)} Â· {formatDate(pred.created_at)}</small>}
                               </div>
                             </div>
                             <div className="doctor-patient-visit-actions">
-                              {["REQUESTED", "ACCEPTED"].includes(assignment.assignment_status) &&
+                              {assignment.assignment_status === "ACCEPTED" &&
                                 <button type="button" onClick={() => openReview(assignment)}>Open Doctor Review <ArrowRight size={15}/></button>}
                             </div>
                             <p className="doctor-feedback-hint">Prediction feedback is recorded in Doctor Review. It is retained for later clinician-reviewed evaluation; it does not update the live model immediately.</p>
@@ -548,3 +549,4 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
     </DashboardLayout>
   );
 }
+
