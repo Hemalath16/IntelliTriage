@@ -116,113 +116,6 @@ def _normalize_presentation_key(value):
     return normalized or None
 
 
-@doctor_routing_bp.post("/api/doctor/clinical-routes")
-def approve_clinical_route():
-    """Record a route approved by the authenticated, approved doctor.
-
-    The doctor may approve only a mapping for their own registered
-    specialization. The source reference and explicit review confirmation
-    are required. This endpoint does not create inferred mappings.
-    """
-    user, role, client, failure = _context()
-    if failure:
-        return failure
-    if role != "doctor":
-        return jsonify({"error": "Only approved doctors can approve clinical routes"}), 403
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "JSON request body is required"}), 400
-
-    presentation_key = _normalize_presentation_key(data.get("presentation_key"))
-    department = data.get("department")
-    source_reference = data.get("source_reference")
-
-    if not presentation_key or len(presentation_key) > 160:
-        return jsonify({"error": "A valid presentation_key is required"}), 400
-    if not isinstance(department, str) or not department.strip() or len(department.strip()) > 120:
-        return jsonify({"error": "A department of 1 to 120 characters is required"}), 400
-    if not isinstance(source_reference, str) or not source_reference.strip() or len(source_reference.strip()) > 1000:
-        return jsonify({"error": "A real clinical protocol/source reference is required"}), 400
-    if data.get("clinical_review_confirmed") is not True:
-        return jsonify({"error": "Explicit clinical review confirmation is required"}), 400
-
-    try:
-        profile_result = (
-            client.table("staff_profiles")
-            .select("role, approval_status, specialization")
-            .eq("user_id", str(user.id))
-            .maybe_single()
-            .execute()
-        )
-        profile = profile_result.data or {}
-        speciality = str(profile.get("specialization") or "").strip()
-
-        if (
-            profile.get("role") != "doctor"
-            or profile.get("approval_status") != "approved"
-            or not speciality
-        ):
-            return jsonify({"error": "An approved doctor profile with a registered specialization is required"}), 403
-
-        existing_result = (
-            client.table("clinical_specialty_routes")
-            .select("id, approval_status")
-            .eq("presentation_key", presentation_key)
-            .maybe_single()
-            .execute()
-        )
-        existing = existing_result.data
-        if existing and existing.get("approval_status") == "APPROVED":
-            return jsonify({"error": "This presentation already has an approved route"}), 409
-        if existing and existing.get("approval_status") == "REJECTED":
-            return jsonify({"error": "This presentation was previously rejected; an administrator must review it before resubmission"}), 409
-
-        now = datetime.now(timezone.utc).isoformat()
-        route_data = {
-            "presentation_key": presentation_key,
-            "department": department.strip(),
-            "speciality": speciality,
-            "approval_status": "APPROVED",
-            "source_reference": source_reference.strip(),
-            "approved_by": str(user.id),
-            "approved_at": now,
-            "is_active": True,
-            "updated_at": now,
-        }
-
-        if existing:
-            saved_result = (
-                client.table("clinical_specialty_routes")
-                .update(route_data)
-                .eq("id", existing["id"])
-                .eq("approval_status", "PENDING")
-                .execute()
-            )
-        else:
-            saved_result = (
-                client.table("clinical_specialty_routes")
-                .insert(route_data)
-                .execute()
-            )
-
-        saved_rows = saved_result.data or []
-        if not saved_rows:
-            return jsonify({"error": "The route was not saved. Refresh and check whether another reviewer changed it."}), 409
-
-        return jsonify({
-            "message": "Clinically reviewed route approved and saved for your registered specialization.",
-            "route": saved_rows[0],
-        }), 201
-
-    except Exception as exc:
-        print("APPROVE CLINICAL ROUTE ERROR:", repr(exc))
-        error_text = str(exc).lower()
-        if "duplicate key" in error_text or "unique constraint" in error_text:
-            return jsonify({"error": "A route for this presentation already exists. Refresh the clinical routing page."}), 409
-        return jsonify({"error": "Unable to save the clinical route"}), 500
-
-
 @doctor_routing_bp.post("/api/doctor/clinical-route-priorities")
 def approve_clinical_route_priority():
     """Save an evidence-backed priority for a previously approved route.
@@ -465,12 +358,12 @@ def recommend_doctors_for_candidates():
                 })
                 continue
 
-            # Consolidate by speciality, even when approved mappings use
-            # different department labels for that same speciality.
-            group_key = speciality.casefold()
+            # Keep each approved speciality + department pair separate.
+            # Assignment creation intentionally rejects groups that span departments.
+            group_key = f"{speciality.casefold()}::{department.casefold()}"
             group = group_store.setdefault(group_key, {
-                "department": None,
-                "departments": [],
+                "department": department,
+                "departments": [department],
                 "speciality": speciality,
                 "candidate_keys": [],
                 "presentations": [],
@@ -520,7 +413,7 @@ def recommend_doctors_for_candidates():
                 group["priority_status"] = "APPROVED"
             else:
                 group["priority_status"] = "REQUIRES_CLINICAL_REVIEW"
-        groups.sort(key=lambda item: (item["routing_priority"] is None, item["routing_priority"] or 999, item["speciality"].casefold()))
+        groups.sort(key=lambda item: (item["routing_priority"] is None, item["routing_priority"] or 999, item["speciality"].casefold(), item["department"].casefold()))
 
         all_specialities = {group["speciality"].casefold() for group in groups}
         doctor_profiles = []
@@ -833,6 +726,39 @@ def request_doctor_assignment():
         return jsonify({"error": "A valid assessment_id is required when supplied"}), 400
 
     try:
+        latest_prediction_rows = (
+            client.table("disease_prediction_demo_results")
+            .select("id, prediction_output")
+            .eq("patient_id", patient_id)
+            .eq("visit_id", visit_id)
+            .order("created_at", desc=True)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not latest_prediction_rows:
+            return jsonify({
+                "error": "Generate and save a research prediction for this patient visit before requesting doctor assignment."
+            }), 409
+
+        latest_output = latest_prediction_rows[0].get("prediction_output")
+        if not isinstance(latest_output, list):
+            return jsonify({"error": "The saved prediction output is invalid. Generate the prediction again."}), 409
+
+        saved_candidate_keys = {
+            _normalize_presentation_key(item.get("condition"))
+            for item in latest_output
+            if isinstance(item, dict) and item.get("condition")
+        }
+        saved_candidate_keys.discard(None)
+        unverified_keys = [key for key in presentation_keys if key not in saved_candidate_keys]
+        if unverified_keys:
+            return jsonify({
+                "error": "Assignment candidates must come from the latest saved prediction for this patient visit.",
+                "unverified_presentation_keys": unverified_keys,
+            }), 409
+
         mapping_result = (
             client.table("clinical_specialty_routes")
             .select("id, presentation_key, department, speciality, source_reference")
@@ -1099,8 +1025,25 @@ def my_assignment_requests():
                 .execute()
             )
             patient_map = {str(row["id"]): row for row in (patient_result.data or [])}
+        visit_ids = sorted({str(row["visit_id"]) for row in records if row.get("visit_id")})
+        visit_map = {}
+        if visit_ids:
+            visit_result = (
+                client.table("visits")
+                .select("id, patient_id, chief_complaint, visit_type, created_at")
+                .in_("id", visit_ids)
+                .execute()
+            )
+            visit_map = {str(row["id"]): row for row in (visit_result.data or [])}
+
         for record in records:
             record["patient"] = patient_map.get(str(record.get("patient_id")), {})
+            visit_summary = visit_map.get(str(record.get("visit_id")), {})
+            # Expose only basic referral context while status is REQUESTED.
+            if str(visit_summary.get("patient_id")) == str(record.get("patient_id")):
+                record["visit"] = visit_summary
+            else:
+                record["visit"] = {}
 
         # Dashboard urgency counts come ONLY from saved triage_assessments.
         # Model disease candidates and model scores are deliberately excluded.

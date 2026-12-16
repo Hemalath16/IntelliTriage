@@ -108,11 +108,11 @@ def get_assigned_clinical_record(assignment_id):
             }), 404
 
         if assignment.get("assignment_status") not in {
-            "REQUESTED",
-            "ACCEPTED"
+            "ACCEPTED",
+            "COMPLETED"
         }:
             return jsonify({
-                "error": "This assignment is no longer available for clinical review",
+                "error": "Accept the assignment before accessing this clinical record",
                 "assignment_status": assignment.get("assignment_status")
             }), 409
 

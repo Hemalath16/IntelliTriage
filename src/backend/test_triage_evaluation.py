@@ -36,11 +36,11 @@ payload = {
     },
     "symptoms": [
         {
-            "name": "Fever",
+            "symptom_name": "Fever",
             "duration": "3 days"
         },
         {
-            "name": "Cough",
+            "symptom_name": "Cough",
             "duration": "2 days"
         }
     ],
@@ -72,3 +72,4 @@ try:
 
 except requests.RequestException as error:
     print("Request failed:", error)
+
