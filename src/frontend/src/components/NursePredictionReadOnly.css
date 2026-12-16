@@ -1,0 +1,427 @@
+/* IntelliTriage nurse prediction page: exactly five read-only sections. */
+.nurse-prediction-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  padding: 4px 0 28px;
+  color: #18384d;
+}
+
+.nurse-prediction-section {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid #dfe8ed;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 5px 18px rgba(10, 45, 66, 0.045);
+}
+
+.nurse-prediction-section-title {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 0 17px;
+  color: #087e78;
+}
+
+.nurse-prediction-section-title h2 {
+  margin: 0;
+  color: #123b52;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.nurse-prediction-section-number {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  border-radius: 8px;
+  background: #eaf5f3;
+  color: #087e78;
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.nurse-prediction-patient-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nurse-prediction-patient-grid article,
+.nurse-prediction-record-grid article,
+.nurse-prediction-vital-item {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e4ebef;
+  border-radius: 9px;
+  background: #fbfdfe;
+}
+
+.nurse-prediction-patient-grid article span,
+.nurse-prediction-record-grid article span,
+.nurse-prediction-vital-item span {
+  display: block;
+  margin-bottom: 5px;
+  color: #758894;
+  font-size: 11px;
+}
+
+.nurse-prediction-patient-grid article strong,
+.nurse-prediction-record-grid article strong,
+.nurse-prediction-vital-item strong {
+  display: block;
+  color: #183d52;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.nurse-prediction-subsection + .nurse-prediction-subsection {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #edf1f3;
+}
+
+.nurse-prediction-subsection h3 {
+  margin: 0 0 10px;
+  color: #264c60;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.nurse-prediction-record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.nurse-prediction-record-grid article span {
+  margin-top: 5px;
+  line-height: 1.5;
+}
+
+.nurse-prediction-record-grid article small {
+  display: block;
+  margin-top: 7px;
+  color: #82929b;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.nurse-prediction-vital-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.nurse-prediction-vital-item strong {
+  font-size: 16px;
+}
+
+.nurse-prediction-muted {
+  margin: 8px 0;
+  color: #718490;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.nurse-prediction-inline-error {
+  margin: 0 0 12px;
+  color: #a72e36;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.nurse-prediction-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 13px;
+  padding: 8px 11px;
+  border: 1px solid #d5e2e7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #31596b;
+  font-size: 11px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.nurse-prediction-refresh:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.nurse-prediction-generate {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.nurse-prediction-generate button,
+.nurse-prediction-doctor-controls > button {
+  min-height: 40px;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 8px;
+  background: #087e78;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nurse-prediction-generate button:disabled,
+.nurse-prediction-doctor-controls > button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.nurse-prediction-candidate-list {
+  display: grid;
+  gap: 10px;
+}
+
+.nurse-prediction-candidate-list article {
+  padding: 14px;
+  border: 1px solid #dfe8ed;
+  border-radius: 10px;
+  background: #fbfdfe;
+}
+
+.nurse-prediction-candidate-rank {
+  color: #087e78;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.nurse-prediction-candidate-list h3 {
+  margin: 6px 0;
+  color: #153d53;
+  font-size: 16px;
+}
+
+.nurse-prediction-candidate-list p {
+  margin: 0;
+  max-width: 1000px;
+  color: #536d7b;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.nurse-prediction-triage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.nurse-prediction-triage {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 4px;
+  min-height: 88px;
+  padding: 14px;
+  border: 2px solid #e4e9ec;
+  border-radius: 11px;
+  background: #f9fbfc;
+  opacity: 0.78;
+}
+
+.nurse-prediction-triage.active {
+  opacity: 1;
+  box-shadow: 0 0 0 2px rgba(18, 59, 82, 0.07);
+}
+
+.nurse-prediction-triage-dot {
+  grid-row: span 3;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.nurse-prediction-triage strong {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.nurse-prediction-triage small {
+  color: #667d89;
+  font-size: 11px;
+}
+
+.nurse-prediction-triage b {
+  font-size: 10px;
+}
+
+.nurse-prediction-triage.red .nurse-prediction-triage-dot {
+  background: #d93642;
+}
+.nurse-prediction-triage.yellow .nurse-prediction-triage-dot {
+  background: #e5b32d;
+}
+.nurse-prediction-triage.green .nurse-prediction-triage-dot {
+  background: #23945f;
+}
+.nurse-prediction-triage.red.active {
+  border-color: #cc3943;
+  background: #fff1f2;
+  color: #a51f2b;
+}
+.nurse-prediction-triage.yellow.active {
+  border-color: #d6a323;
+  background: #fff9e8;
+  color: #825a08;
+}
+.nurse-prediction-triage.green.active {
+  border-color: #25875c;
+  background: #eff9f3;
+  color: #176742;
+}
+
+.nurse-prediction-triage-current {
+  margin: 12px 0 0;
+  padding: 11px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.nurse-prediction-triage-current.red {
+  border: 1px solid #e8b6ba;
+  background: #fff1f2;
+  color: #a51f2b;
+}
+.nurse-prediction-triage-current.yellow {
+  border: 1px solid #ead69d;
+  background: #fff9e8;
+  color: #825a08;
+}
+.nurse-prediction-triage-current.green {
+  border: 1px solid #b9dfca;
+  background: #eff9f3;
+  color: #176742;
+}
+
+.nurse-prediction-doctor-list {
+  display: grid;
+  gap: 11px;
+}
+
+.nurse-prediction-doctor-card {
+  padding: 15px;
+  border: 1px solid #dfe8ed;
+  border-radius: 11px;
+  background: #fbfdfe;
+}
+
+.nurse-prediction-doctor-header {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.nurse-prediction-doctor-header span {
+  color: #758894;
+  font-size: 10px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.nurse-prediction-doctor-header h3 {
+  margin: 4px 0 0;
+  color: #153d53;
+  font-size: 15px;
+}
+
+.nurse-prediction-doctor-header strong {
+  display: block;
+  margin-top: 4px;
+  color: #153d53;
+  font-size: 13px;
+}
+
+.nurse-prediction-mapped-candidates {
+  margin: 11px 0 0;
+  color: #607784;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.nurse-prediction-doctor-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 13px;
+}
+
+.nurse-prediction-doctor-controls label {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  color: #4c6979;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.nurse-prediction-doctor-controls select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #cfdde3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #183d52;
+  font-size: 12px;
+}
+
+.nurse-prediction-requested {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e7d49e;
+  border-radius: 8px;
+  background: #fff8e7;
+  color: #7f5c10;
+  font-size: 12px;
+}
+
+.nurse-prediction-page button:focus-visible,
+.nurse-prediction-page select:focus-visible {
+  outline: 2px solid #07877e;
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .nurse-prediction-patient-grid,
+  .nurse-prediction-vital-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nurse-prediction-triage-grid {
+    grid-template-columns: 1fr;
+  }
+  .nurse-prediction-doctor-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 520px) {
+  .nurse-prediction-section {
+    padding: 14px;
+  }
+  .nurse-prediction-patient-grid,
+  .nurse-prediction-record-grid,
+  .nurse-prediction-vital-grid,
+  .nurse-prediction-doctor-header {
+    grid-template-columns: 1fr;
+  }
+}

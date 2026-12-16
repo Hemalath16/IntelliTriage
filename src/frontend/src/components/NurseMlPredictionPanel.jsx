@@ -1,201 +1,347 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
-  AlertTriangle,
   CheckCircle2,
-  HeartPulse,
-  Loader2,
-  UserRound,
   ClipboardList,
   RefreshCw,
+  ShieldAlert,
+  UserRound,
 } from "lucide-react";
 import { apiRequest } from "../services/api";
-import "./MLPredictionIntegration.css";
-import ResearchDemonstrationMode from "./ResearchDemonstrationMode";
-
-function slugifyPresentation(value) {
-  return String(value || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-}
-
-function specialityGroupKey(group) {
-  return slugifyPresentation(group?.speciality || group?.candidate_keys?.[0] || "unknown_speciality");
-}
-
-function specialityGroupLabel(group) {
-  if (group?.routing_tier === "PRIMARY") return "Primary speciality";
-  if (group?.routing_tier === "SECONDARY") return "Secondary speciality";
-  if (group?.routing_tier === "TIED_PRIMARY_REVIEW") return "Priority review required";
-  if (group?.routing_tier === "REQUIRES_MAPPING_REVIEW") return "Mapping review required";
-  if (group?.routing_tier === "REQUIRES_CLINICAL_PRIORITY_REVIEW") return "Clinical priority review required";
-  return group?.recommendation_status || "Speciality recommendation";
-}
+import "./NursePredictionReadOnly.css";
 
 function display(value) {
   return value === null || value === undefined || value === "" ? "Not recorded" : String(value);
 }
 
+function formatDate(value) {
+  if (!value) return "Not recorded";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "Not recorded"
+    : date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
+}
+
+function normalizeKey(value) {
+  return String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 function latestVital(records) {
-  if (!Array.isArray(records) || !records.length) return null;
-  return [...records].sort((a, b) => new Date(b.recorded_at || 0) - new Date(a.recorded_at || 0))[0];
+  if (!Array.isArray(records) || records.length === 0) return null;
+  return [...records].sort(
+    (a, b) => new Date(b.recorded_at || 0) - new Date(a.recorded_at || 0)
+  )[0];
 }
 
-function formatObservationValue(item) {
-  if (item.numeric_value !== null && item.numeric_value !== undefined) return `${item.numeric_value}${item.unit ? ` ${item.unit}` : ""}`;
+function getPatientName(patient) {
+  return `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim() || "Patient";
+}
+
+function observationValue(item) {
+  if (item.numeric_value !== null && item.numeric_value !== undefined) {
+    return `${item.numeric_value}${item.unit ? ` ${item.unit}` : ""}`;
+  }
   if (item.text_value) return item.text_value;
-  if (item.boolean_value !== null && item.boolean_value !== undefined) return item.boolean_value ? "Yes" : "No";
-  return item.status || "Not recorded";
+  if (item.boolean_value !== null && item.boolean_value !== undefined) {
+    return item.boolean_value ? "Yes" : "No";
+  }
+  return display(item.status);
 }
 
-function VitalCard({ label, value, unit }) {
-  return <article className="ml-vital-card"><span>{label}</span><strong>{display(value)}{value !== null && value !== undefined && value !== "" && unit ? ` ${unit}` : ""}</strong></article>;
+function explainCandidate(condition, symptomNames) {
+  const symptomText = symptomNames.length ? symptomNames.join(", ") : "the symptoms recorded for this visit";
+  return `The recorded symptoms (${symptomText}) are the symptom pattern associated with this research-model candidate. The model ranked ${condition} as a possible match for clinician review.`;
 }
 
-export default function NurseMlPredictionPanel({ patientId, visitId, assessmentId }) {
-  const token = sessionStorage.getItem("intellitriage_access_token") || "";
-  const [symptoms, setSymptoms] = useState([]);
-  const [observations, setObservations] = useState([]);
-  const [vitals, setVitals] = useState(null);
-  const [contextLoading, setContextLoading] = useState(true);
-  const [contextError, setContextError] = useState("");
-  const [result, setResult] = useState(null);
-  const [recommendations, setRecommendations] = useState([]);
-  const [routingResult, setRoutingResult] = useState(null);
-  const [selectedDoctors, setSelectedDoctors] = useState({});
-  const [busy, setBusy] = useState(false);
-  const [assigningKey, setAssigningKey] = useState("");
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+/**
+ * The batch endpoint currently returns one group per speciality and can place
+ * several departments inside that group. Assignment creation requires all
+ * presentation keys in a request to share BOTH speciality and department.
+ * Split the response into department-specific groups before rendering.
+ */
+function splitBySpecialityAndDepartment(groups) {
+  const output = new Map();
 
-  const loadContext = useCallback(async () => {
-    if (!visitId || !token) {
-      setSymptoms([]);
-      setObservations([]);
-      setVitals(null);
-      setContextLoading(false);
+  (Array.isArray(groups) ? groups : []).forEach((group) => {
+    const speciality = String(group?.speciality || "").trim();
+    const presentations = Array.isArray(group?.presentations) ? group.presentations : [];
+
+    if (presentations.length > 0) {
+      presentations.forEach((presentation) => {
+        const department = String(
+          presentation.department || group.department ||
+          (Array.isArray(group.departments) && group.departments.length === 1 ? group.departments[0] : "")
+        ).trim();
+        const key = `${normalizeKey(speciality)}::${normalizeKey(department)}`;
+        if (!output.has(key)) {
+          output.set(key, {
+            ...group,
+            speciality,
+            department,
+            departments: department ? [department] : [],
+            presentations: [],
+            candidate_keys: [],
+          });
+        }
+        const item = output.get(key);
+        item.presentations.push(presentation);
+        if (presentation.presentation_key && !item.candidate_keys.includes(presentation.presentation_key)) {
+          item.candidate_keys.push(presentation.presentation_key);
+        }
+      });
       return;
     }
 
-    setContextLoading(true);
-    setContextError("");
+    const departments = Array.isArray(group?.departments) && group.departments.length
+      ? group.departments
+      : [group?.department || ""];
+    departments.forEach((rawDepartment) => {
+      const department = String(rawDepartment || "").trim();
+      const key = `${normalizeKey(speciality)}::${normalizeKey(department)}`;
+      if (!output.has(key)) {
+        output.set(key, {
+          ...group,
+          speciality,
+          department,
+          departments: department ? [department] : [],
+          presentations: [],
+          candidate_keys: Array.isArray(group?.candidate_keys) ? group.candidate_keys : [],
+        });
+      }
+    });
+  });
+
+  return Array.from(output.entries()).map(([key, group]) => ({ ...group, group_key: key }));
+}
+
+function SectionTitle({ number, icon: Icon, title }) {
+  return (
+    <div className="nurse-prediction-section-title">
+      <span className="nurse-prediction-section-number">{number}</span>
+      <Icon size={19} aria-hidden="true" />
+      <h2>{title}</h2>
+    </div>
+  );
+}
+
+function VitalItem({ label, value, unit }) {
+  const hasValue = value !== null && value !== undefined && value !== "";
+  return (
+    <article className="nurse-prediction-vital-item">
+      <span>{label}</span>
+      <strong>{hasValue ? `${value}${unit ? ` ${unit}` : ""}` : "Not recorded"}</strong>
+    </article>
+  );
+}
+
+export default function NurseMlPredictionPanel({
+  patient,
+  visit,
+  patientId,
+  visitId,
+  assessmentId,
+}) {
+  const token = sessionStorage.getItem("intellitriage_access_token") || "";
+
+  const [symptoms, setSymptoms] = useState([]);
+  const [observations, setObservations] = useState([]);
+  const [medicalHistory, setMedicalHistory] = useState([]);
+  const [vitals, setVitals] = useState(null);
+  const [clinicalLoading, setClinicalLoading] = useState(true);
+  const [clinicalError, setClinicalError] = useState("");
+
+  const [prediction, setPrediction] = useState(null);
+  const [predictionLoading, setPredictionLoading] = useState(false);
+  const [predictionError, setPredictionError] = useState("");
+
+  const [savedTriage, setSavedTriage] = useState(null);
+  const [triageLoading, setTriageLoading] = useState(true);
+
+  const [recommendations, setRecommendations] = useState([]);
+  const [mappingLoading, setMappingLoading] = useState(false);
+  const [mappingError, setMappingError] = useState("");
+  const [selectedDoctors, setSelectedDoctors] = useState({});
+  const [assigningKey, setAssigningKey] = useState("");
+  const [assignmentStatuses, setAssignmentStatuses] = useState({});
+
+  const loadClinicalInformation = useCallback(async () => {
+    if (!token || !patientId || !visitId) {
+      setSymptoms([]);
+      setObservations([]);
+      setMedicalHistory([]);
+      setVitals(null);
+      setClinicalLoading(false);
+      return;
+    }
+
+    setClinicalLoading(true);
+    setClinicalError("");
     const observationUrl = `/api/nurse/visits/${encodeURIComponent(visitId)}/observations${assessmentId ? `?assessment_id=${encodeURIComponent(assessmentId)}` : ""}`;
+
     const requests = await Promise.allSettled([
       apiRequest(`/api/clinical/visits/${encodeURIComponent(visitId)}/symptoms`, { accessToken: token }),
       apiRequest(`/api/nurse/visits/${encodeURIComponent(visitId)}/vitals`, { accessToken: token }),
       apiRequest(observationUrl, { accessToken: token }),
+      apiRequest(`/api/clinical/patients/${encodeURIComponent(patientId)}/medical-history`, { accessToken: token }),
     ]);
 
-    const contextMessages = [];
-    if (requests[0].status === "fulfilled") setSymptoms(Array.isArray(requests[0].value?.symptoms) ? requests[0].value.symptoms : []);
-    else { setSymptoms([]); contextMessages.push(`Symptoms: ${requests[0].reason?.message || "could not be loaded"}`); }
+    const errors = [];
 
-    if (requests[1].status === "fulfilled") setVitals(latestVital(requests[1].value?.vital_signs));
-    else { setVitals(null); contextMessages.push(`Vital signs: ${requests[1].reason?.message || "could not be loaded"}`); }
+    if (requests[0].status === "fulfilled") {
+      setSymptoms(Array.isArray(requests[0].value?.symptoms) ? requests[0].value.symptoms : []);
+    } else {
+      setSymptoms([]);
+      errors.push("Symptoms could not be loaded.");
+    }
 
-    if (requests[2].status === "fulfilled") setObservations(Array.isArray(requests[2].value?.observations) ? requests[2].value.observations : []);
-    else { setObservations([]); contextMessages.push(`Assessment details: ${requests[2].reason?.message || "could not be loaded"}`); }
+    if (requests[1].status === "fulfilled") {
+      setVitals(latestVital(requests[1].value?.vital_signs));
+    } else {
+      setVitals(null);
+      errors.push("Vital signs could not be loaded.");
+    }
 
-    if (contextMessages.length) setContextError(contextMessages.join(" | "));
-    setContextLoading(false);
-  }, [visitId, assessmentId, token]);
+    if (requests[2].status === "fulfilled") {
+      setObservations(Array.isArray(requests[2].value?.observations) ? requests[2].value.observations : []);
+    } else {
+      setObservations([]);
+      errors.push("Clinical observations could not be loaded.");
+    }
+
+    if (requests[3].status === "fulfilled") {
+      setMedicalHistory(Array.isArray(requests[3].value?.medical_history) ? requests[3].value.medical_history : []);
+    } else {
+      setMedicalHistory([]);
+      errors.push("Medical history could not be loaded.");
+    }
+
+    setClinicalError(errors.join(" "));
+    setClinicalLoading(false);
+  }, [token, patientId, visitId, assessmentId]);
+
+  const loadSavedTriage = useCallback(async () => {
+    if (!token || !assessmentId) {
+      setSavedTriage(null);
+      setTriageLoading(false);
+      return;
+    }
+
+    setTriageLoading(true);
+    try {
+      const response = await apiRequest(
+        `/api/triage/assessments/${encodeURIComponent(assessmentId)}`,
+        { accessToken: token }
+      );
+      setSavedTriage(response?.assessment || null);
+    } catch {
+      // No saved completed assessment is a normal state. The draft evaluator
+      // result is intentionally not used to select a triage colour.
+      setSavedTriage(null);
+    } finally {
+      setTriageLoading(false);
+    }
+  }, [token, assessmentId]);
 
   useEffect(() => {
     const timerId = window.setTimeout(() => {
-      void loadContext();
+      void loadClinicalInformation();
+      void loadSavedTriage();
     }, 0);
     return () => window.clearTimeout(timerId);
-  }, [loadContext]);
+  }, [loadClinicalInformation, loadSavedTriage]);
 
-  const runPrediction = async () => {
-    if (!patientId || !visitId) {
-      setError("Select a patient and visit before requesting a prediction.");
-      return;
-    }
-    if (!token) {
-      setError("Your session has expired. Please sign in again.");
+  const generatePrediction = async () => {
+    if (!token || !patientId || !visitId) {
+      setPredictionError("Patient and visit details are required.");
       return;
     }
     if (!symptoms.length) {
-      setError("No saved symptoms were found for this visit. Complete Symptom Assessment first.");
+      setPredictionError("No saved symptoms are available for prediction.");
       return;
     }
 
-    setBusy(true);
-    setError("");
-    setMessage("");
-    setResult(null);
+    setPredictionLoading(true);
+    setPredictionError("");
+    setMappingError("");
+    setPrediction(null);
     setRecommendations([]);
-    setRoutingResult(null);
+    setAssignmentStatuses({});
     setSelectedDoctors({});
 
     try {
       const response = await apiRequest("/api/ml-demo/predict", {
         method: "POST",
         accessToken: token,
-        body: { patient_id: patientId, visit_id: visitId, assessment_id: assessmentId || null },
+        body: {
+          patient_id: patientId,
+          visit_id: visitId,
+          assessment_id: assessmentId || null,
+        },
       });
-      setResult(response);
-      setMessage("Research-only prediction saved to Supabase for this patient visit.");
 
-      const candidates = Array.isArray(response.prediction_output) ? response.prediction_output : [];
+      setPrediction(response);
+      const candidates = Array.isArray(response?.prediction_output) ? response.prediction_output : [];
+
       if (!candidates.length) {
-        setRoutingResult({
-          recommendation_status: "NO_PREDICTION_CANDIDATES",
-          recommendation_groups: [],
-          candidate_results: [],
-        });
         setRecommendations([]);
-      } else {
-        const batchCandidates = candidates
-          .map((candidate) => ({
-            presentation_key: slugifyPresentation(candidate.condition),
-            display_name: candidate.condition,
-          }))
-          .filter((candidate) => candidate.presentation_key);
-
-        try {
-          const routing = await apiRequest("/api/nurse/doctor-recommendations/batch", {
-            method: "POST",
-            accessToken: token,
-            body: { candidates: batchCandidates },
-          });
-          setRoutingResult(routing);
-          setRecommendations(Array.isArray(routing.recommendation_groups) ? routing.recommendation_groups : []);
-        } catch (routingError) {
-          setRoutingResult({ recommendation_status: "LOOKUP_FAILED", recommendation_groups: [], candidate_results: [] });
-          setRecommendations([]);
-          setError(`Prediction was saved, but speciality routing could not be loaded: ${routingError.message || "Please refresh and try again."}`);
-        }
+        return;
       }
-      await loadContext();
-    } catch (err) {
-      setError(err.message || "Unable to generate the research prediction.");
+
+      setMappingLoading(true);
+      try {
+        const routing = await apiRequest("/api/nurse/doctor-recommendations/batch", {
+          method: "POST",
+          accessToken: token,
+          body: {
+            candidates: candidates
+              .map((candidate) => ({
+                presentation_key: String(candidate.condition || "")
+                  .trim()
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "_")
+                  .replace(/^_+|_+$/g, ""),
+                display_name: candidate.condition,
+              }))
+              .filter((candidate) => candidate.presentation_key),
+          },
+        });
+
+        setRecommendations(splitBySpecialityAndDepartment(routing?.recommendation_groups || []));
+      } catch (error) {
+        setMappingError(error.message || "Doctor mapping could not be loaded.");
+      } finally {
+        setMappingLoading(false);
+      }
+    } catch (error) {
+      setPredictionError(error.message || "Disease prediction could not be generated.");
     } finally {
-      setBusy(false);
+      setPredictionLoading(false);
     }
   };
 
-  const requestAssignment = async (recommendation) => {
-    const groupKey = specialityGroupKey(recommendation);
+  const requestDoctor = async (group) => {
+    const groupKey = group.group_key;
     const doctorUserId = selectedDoctors[groupKey];
-    const presentationKey = recommendation.candidate_keys?.[0];
+    const candidateKeys = group.candidate_keys || [];
+    const firstCandidateKey = candidateKeys[0];
+
     if (!doctorUserId) {
-      setError(`Select an available doctor for ${recommendation.speciality}.`);
+      setMappingError("Select an available mapped doctor.");
       return;
     }
-    if (!presentationKey) {
-      setError("This speciality group has no mapped presentation key and cannot be assigned.");
-      return;
-    }
-    if (recommendation.routing_tier === "REQUIRES_MAPPING_REVIEW") {
-      setError("This speciality group requires an approved mapping before assignment.");
+    if (!firstCandidateKey || !candidateKeys.length) {
+      setMappingError("No mapped disease candidate is available for this department.");
       return;
     }
 
     setAssigningKey(groupKey);
-    setError("");
-    setMessage("");
+    setMappingError("");
     try {
-      await apiRequest("/api/nurse/doctor-assignments", {
+      const response = await apiRequest("/api/nurse/doctor-assignments", {
         method: "POST",
         accessToken: token,
         body: {
@@ -203,268 +349,282 @@ export default function NurseMlPredictionPanel({ patientId, visitId, assessmentI
           visit_id: visitId,
           assessment_id: assessmentId || null,
           doctor_user_id: doctorUserId,
-          presentation_key: presentationKey,
-          presentation_keys: recommendation.candidate_keys,
+          presentation_key: firstCandidateKey,
+          presentation_keys: candidateKeys,
         },
       });
-      setMessage(`Assignment request sent to ${recommendation.speciality}. The doctor must accept it.`);
-      setRecommendations((items) => items.map((item) => specialityGroupKey(item) === groupKey ? { ...item, assignment_requested: true } : item));
-    } catch (err) {
-      setError(err.message || "Unable to request the doctor assignment. Refresh availability and try again.");
+
+      const status = String(response?.assignment?.assignment_status || "REQUESTED").toUpperCase();
+      setAssignmentStatuses((current) => ({ ...current, [groupKey]: status }));
+    } catch (error) {
+      setMappingError(error.message || "Doctor assignment request could not be submitted.");
     } finally {
       setAssigningKey("");
     }
   };
 
-  const candidates = result?.prediction_output || [];
-  const vitalEntries = useMemo(() => [
-    ["Temperature", vitals?.temperature, "Â°C"],
+  const symptomNames = useMemo(() => {
+    const modelSymptoms = Array.isArray(prediction?.recognized_symptoms) && prediction.recognized_symptoms.length
+      ? prediction.recognized_symptoms
+      : symptoms.map((item) => item.symptom_name).filter(Boolean);
+    return [...new Set(modelSymptoms)];
+  }, [prediction, symptoms]);
+
+  const triageColour = triageColourFromSavedRecord(savedTriage);
+  const vitalItems = useMemo(() => [
+    ["Temperature", vitals?.temperature, "°C"],
     ["Heart rate", vitals?.heart_rate, "bpm"],
     ["Respiratory rate", vitals?.respiratory_rate, "/min"],
-    ["Blood pressure", vitals?.systolic_bp != null || vitals?.diastolic_bp != null ? `${display(vitals?.systolic_bp)}/${display(vitals?.diastolic_bp)}` : null, "mmHg"],
+    ["Blood pressure",
+      vitals?.systolic_bp != null || vitals?.diastolic_bp != null
+        ? `${display(vitals?.systolic_bp)}/${display(vitals?.diastolic_bp)}`
+        : null,
+      "mmHg"],
     ["Oxygen saturation", vitals?.oxygen_saturation, "%"],
     ["AVPU", vitals?.avpu, ""],
   ], [vitals]);
 
   return (
-    <section className="ml-integration-card ml-nurse-review-card">
-      <div className="ml-integration-heading">
-        <span className="ml-integration-step">02</span>
-        <div>
-          <h2>Patient clinical information</h2>
-          <p>Reported symptoms, structured assessment and the latest vital-sign record for the selected visit.</p>
+    <main className="nurse-prediction-page">
+      <section className="nurse-prediction-section">
+        <SectionTitle number="1" icon={UserRound} title="Patient Details" />
+        <div className="nurse-prediction-patient-grid">
+          <article><span>Patient name</span><strong>{getPatientName(patient)}</strong></article>
+          <article><span>Patient code</span><strong>{display(patient?.patient_code)}</strong></article>
+          <article><span>Age</span><strong>{display(patient?.age)}</strong></article>
+          <article><span>Gender</span><strong>{display(patient?.gender)}</strong></article>
+          <article><span>Visit ID</span><strong>{display(visitId)}</strong></article>
+          <article><span>Chief complaint</span><strong>{display(visit?.chief_complaint)}</strong></article>
+          <article><span>Visit date</span><strong>{formatDate(visit?.created_at)}</strong></article>
         </div>
-        <button type="button" className="ml-history-refresh" onClick={loadContext} disabled={contextLoading}>
-          <RefreshCw size={15} className={contextLoading ? "ml-spin" : ""} /> Refresh
-        </button>
-      </div>
+      </section>
 
-      {contextError && <div className="ml-integration-message error" role="alert">Some clinical context could not be loaded: {contextError}</div>}
-
-      <div className="ml-context-section">
-        <div className="ml-context-title"><Activity size={17} /><h3>Symptoms recorded for this visit</h3></div>
-        {contextLoading ? <p className="ml-doctor-empty">Loading symptoms...</p> : symptoms.length === 0 ? <p className="ml-doctor-empty">No saved symptoms. Complete the existing Symptom Assessment form first.</p> : (
-          <div className="ml-symptom-grid">
-            {symptoms.map((item, index) => (
-              <article className="ml-symptom-card" key={`${item.symptom_name}-${index}`}>
-                <strong>{display(item.symptom_name)}</strong>
-                <span>Description: {display(item.description)}</span>
-                <span>Duration: {display(item.duration)}</span>
-                <span>Severity: {display(item.severity)}</span>
-                <span>Onset: {display(item.onset_date)}</span>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="ml-context-section">
-        <div className="ml-context-title"><ClipboardList size={17} /><h3>Structured assessment details</h3></div>
-        {contextLoading ? <p className="ml-doctor-empty">Loading assessment details...</p> : observations.length === 0 ? <p className="ml-doctor-empty">No structured clinical observations recorded for this assessment.</p> : (
-          <div className="ml-observation-grid">
-            {observations.map((item, index) => (
-              <article className="ml-observation-card" key={item.observation_id || `${item.observation_code}-${index}`}>
-                <strong>{display(item.observation_name || item.observation_code)}</strong>
-                <span>Status: {display(item.status)}</span>
-                <span>Value: {formatObservationValue(item)}</span>
-                {item.notes && <span>Note: {item.notes}</span>}
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="ml-context-section">
-        <div className="ml-context-title"><HeartPulse size={17} /><h3>Latest vital signs</h3></div>
-        {contextLoading ? <p className="ml-doctor-empty">Loading vital signs...</p> : !vitals ? <p className="ml-doctor-empty">No vital-sign record found for this visit.</p> : (
+      <section className="nurse-prediction-section">
+        <SectionTitle number="2" icon={ClipboardList} title="Patient Clinical Info" />
+        {clinicalError && <p className="nurse-prediction-inline-error">{clinicalError}</p>}
+        {clinicalLoading ? <p className="nurse-prediction-muted">Loading clinical information...</p> : (
           <>
-            <div className="ml-vital-grid">
-              {vitalEntries.map(([label, value, unit]) => <VitalCard key={label} label={label} value={value} unit={unit} />)}
+            <div className="nurse-prediction-subsection">
+              <h3>Symptoms</h3>
+              {symptoms.length ? (
+                <div className="nurse-prediction-record-grid">
+                  {symptoms.map((item, index) => (
+                    <article key={item.id || `${item.symptom_name}-${index}`}>
+                      <strong>{display(item.symptom_name)}</strong>
+                      <span>{display(item.description)}</span>
+                      <small>{display(item.duration)} · {display(item.severity)} · {formatDate(item.onset_date)}</small>
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="nurse-prediction-muted">No symptoms recorded.</p>}
             </div>
-            <p className="ml-context-timestamp">Recorded: {display(vitals.recorded_at)}</p>
+
+            <div className="nurse-prediction-subsection">
+              <h3>Vital Signs</h3>
+              {vitals ? (
+                <>
+                  <div className="nurse-prediction-vital-grid">
+                    {vitalItems.map(([label, value, unit]) => (
+                      <VitalItem key={label} label={label} value={value} unit={unit} />
+                    ))}
+                  </div>
+                  <small className="nurse-prediction-muted">Recorded: {display(vitals.recorded_at)}</small>
+                </>
+              ) : <p className="nurse-prediction-muted">No vital signs recorded.</p>}
+            </div>
+
+            <div className="nurse-prediction-subsection">
+              <h3>Clinical Observations</h3>
+              {observations.length ? (
+                <div className="nurse-prediction-record-grid">
+                  {observations.map((item, index) => (
+                    <article key={item.observation_id || `${item.observation_code}-${index}`}>
+                      <strong>{display(item.observation_name || item.observation_code)}</strong>
+                      <span>{display(item.status)} · {observationValue(item)}</span>
+                      {item.notes && <small>{item.notes}</small>}
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="nurse-prediction-muted">No clinical observations recorded.</p>}
+            </div>
+
+            <div className="nurse-prediction-subsection">
+              <h3>Medical History</h3>
+              {medicalHistory.length ? (
+                <div className="nurse-prediction-record-grid">
+                  {medicalHistory.map((item, index) => (
+                    <article key={item.id || `${item.condition_name}-${index}`}>
+                      <strong>{display(item.condition_name)}</strong>
+                      <span>{display(item.description)}</span>
+                      <small>{formatDate(item.diagnosed_date || item.created_at)} · {display(item.status)}</small>
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="nurse-prediction-muted">No medical history recorded.</p>}
+            </div>
           </>
         )}
-      </div>
+        <button
+          type="button"
+          className="nurse-prediction-refresh"
+          onClick={loadClinicalInformation}
+          disabled={clinicalLoading}
+        >
+          <RefreshCw size={14} /> Refresh clinical info
+        </button>
+      </section>
 
-      <div className="ml-integration-divider" />
-      <div className="ml-integration-heading">
-        <span className="ml-integration-step">03</span>
-        <div>
-          <h2>Research-only disease prediction</h2>
-          <p>Only mapped symptom names are model inputs. Descriptions and vital signs are displayed as clinician context, not model inputs.</p>
-        </div>
-      </div>
-      <div className="ml-integration-warning" role="note">
-        <AlertTriangle size={18} />
-        <span>Research demonstration only. Candidates are not diagnoses. Model scores are not calibrated probabilities and must not determine urgency, treatment or patient disposition.</span>
-      </div>
-
-      {error && <div className="ml-integration-message error" role="alert">{error}</div>}
-      {message && <div className="ml-integration-message success" role="status"><CheckCircle2 size={16} /> {message}</div>}
-
-      <button type="button" className="ml-integration-primary" onClick={runPrediction} disabled={busy || contextLoading || !patientId || !visitId || symptoms.length === 0}>
-        {busy ? <><Loader2 className="ml-spin" size={17} /> Generating prediction...</> : <><Activity size={17} /> Generate prediction from saved symptoms</>}
-      </button>
-
-      {result && (
-        <>
-          <div className="ml-integration-meta">
-            <span>Model: <strong>{result.model_version}</strong></span>
-            <span>Mode: <strong>{result.mode || "RESEARCH_ONLY"}</strong></span>
-            <span>Recognized symptoms: <strong>{(result.recognized_symptoms || []).join(", ") || "None"}</strong></span>
-            {(result.unmapped_symptoms || []).length > 0 && <span>Not mapped to model vocabulary: <strong>{result.unmapped_symptoms.join(", ")}</strong></span>}
+      <section className="nurse-prediction-section">
+        <SectionTitle number="3" icon={Activity} title="Disease Prediction" />
+        {predictionError && <p className="nurse-prediction-inline-error">{predictionError}</p>}
+        {!prediction ? (
+          <div className="nurse-prediction-generate">
+            <button
+              type="button"
+              onClick={generatePrediction}
+              disabled={predictionLoading || clinicalLoading || symptoms.length === 0}
+            >
+              {predictionLoading ? "Generating prediction..." : "Generate Disease Prediction"}
+            </button>
           </div>
-
-          <div className="ml-candidate-list">
-            {candidates.map((item, index) => (
-              <article className="ml-candidate" key={`${item.condition}-${index}`}>
-                <div><small>Candidate {index + 1}</small><strong>{item.condition}</strong></div>
-                <span>Model score: {Number(item.model_score).toFixed(3)}</span>
-              </article>
-            ))}
-          </div>
-
-          <div className="ml-integration-warning">
-            <AlertTriangle size={17} /> Model scores are ranking scores, not calibrated disease probabilities. Clinical interpretation remains with qualified staff.
-          </div>
-
-          <div className="ml-availability-heading">
-            <UserRound size={18} />
-            <div>
-              <strong>Grouped speciality recommendations and available doctors</strong>
-              <small>All prediction candidates are sent together. Repeated approved specialities are consolidated into one group.</small>
-            </div>
-          </div>
-
-          {routingResult?.routing_note && (
-            <div className="ml-integration-warning" role="note">
-              <AlertTriangle size={17} /> {routingResult.routing_note}
-            </div>
-          )}
-
-          {routingResult?.priority_decision === "REQUIRES_CLINICAL_PRIORITY_REVIEW" && (
-            <div className="ml-integration-message error" role="status">
-              Clinical priority records are incomplete. Speciality groups are shown, but the system has not selected a primary speciality.
-            </div>
-          )}
-          {routingResult?.priority_decision === "TIED_APPROVED_PRIORITY_REQUIRES_CLINICAL_REVIEW" && (
-            <div className="ml-integration-message error" role="status">
-              More than one speciality shares the highest approved priority. A qualified clinician must review the routing before assignment.
-            </div>
-          )}
-          {routingResult?.mapping_completeness === "PARTIAL" && (
-            <div className="ml-integration-message error" role="status">
-              Some prediction candidates do not have approved speciality mappings. Review the unmapped candidates below.
-            </div>
-          )}
-
-          {routingResult?.primary_recommendation && (
-            <div className="ml-integration-message success" role="status">
-              Primary speciality: <strong>{routingResult.primary_recommendation.speciality}</strong>
-            </div>
-          )}
-
-          {(routingResult?.candidate_results || []).some((candidate) => candidate.mapping_status !== "APPROVED") && (
-            <article className="ml-doctor-recommendation">
-              <div className="ml-doctor-recommendation-title">
-                <strong>Prediction candidates requiring mapping review</strong>
-                <span>Not eligible for automatic doctor assignment</span>
-              </div>
-              {(routingResult.candidate_results || [])
-                .filter((candidate) => candidate.mapping_status !== "APPROVED")
-                .map((candidate) => (
-                  <p className="ml-doctor-empty" key={candidate.presentation_key}>
-                    {candidate.display_name || candidate.presentation_key}: {candidate.mapping_status}
-                  </p>
+        ) : (
+          <>
+            {prediction.prediction_output?.length ? (
+              <div className="nurse-prediction-candidate-list">
+                {prediction.prediction_output.map((item, index) => (
+                  <article key={`${item.condition}-${index}`}>
+                    <span className="nurse-prediction-candidate-rank">Candidate {index + 1}</span>
+                    <h3>{display(item.condition)}</h3>
+                    <p>{explainCandidate(display(item.condition), symptomNames)}</p>
+                  </article>
                 ))}
-            </article>
-          )}
+              </div>
+            ) : <p className="nurse-prediction-muted">No disease candidates were returned.</p>}
+          </>
+        )}
+      </section>
 
-          {recommendations.map((group) => {
-            const groupKey = specialityGroupKey(group);
-            const presentations = Array.isArray(group.presentations) ? group.presentations : [];
-            const availableDoctors = Array.isArray(group.available_doctors) ? group.available_doctors : [];
-            const otherDoctors = Array.isArray(group.other_doctors) ? group.other_doctors : [];
-            const requiresMappingReview = group.routing_tier === "REQUIRES_MAPPING_REVIEW";
-            const requiresPriorityReview = [
-              "REQUIRES_CLINICAL_PRIORITY_REVIEW",
-              "TIED_PRIMARY_REVIEW",
-            ].includes(group.routing_tier);
-            const spansMultipleDepartments = Array.isArray(group.departments) && group.departments.length > 1;
-            return (
-              <article className="ml-doctor-recommendation" key={groupKey}>
-                <div className="ml-doctor-recommendation-title">
-                  <strong>{group.speciality}</strong>
-                  <span>{specialityGroupLabel(group)}</span>
-                </div>
-                <p className="ml-doctor-empty">
-                  Department: {Array.isArray(group.departments) && group.departments.length ? group.departments.join(", ") : display(group.department)}
-                </p>
-                {presentations.length > 0 && (
-                  <div className="ml-symptom-grid">
-                    {presentations.map((candidate) => (
-                      <article className="ml-symptom-card" key={candidate.presentation_key}>
-                        <strong>{candidate.display_name}</strong>
-                        {candidate.routing_priority != null && <span>Clinician-approved routing rank: {candidate.routing_priority}</span>}
-                      </article>
-                    ))}
+      <section className="nurse-prediction-section">
+        <SectionTitle number="4" icon={ShieldAlert} title="Triage" />
+        <div className="nurse-prediction-triage-grid">
+          <article className={`nurse-prediction-triage red ${triageColour === "red" ? "active" : ""}`}>
+            <span className="nurse-prediction-triage-dot" />
+            <strong>RED</strong>
+            <small>Emergency</small>
+            {triageColour === "red" && <b>Current status</b>}
+          </article>
+          <article className={`nurse-prediction-triage yellow ${triageColour === "yellow" ? "active" : ""}`}>
+            <span className="nurse-prediction-triage-dot" />
+            <strong>YELLOW</strong>
+            <small>Urgent</small>
+            {triageColour === "yellow" && <b>Current status</b>}
+          </article>
+          <article className={`nurse-prediction-triage green ${triageColour === "green" ? "active" : ""}`}>
+            <span className="nurse-prediction-triage-dot" />
+            <strong>GREEN</strong>
+            <small>Routine</small>
+            {triageColour === "green" && <b>Current status</b>}
+          </article>
+        </div>
+        {triageLoading ? (
+          <p className="nurse-prediction-muted">Checking saved triage assessment...</p>
+        ) : triageColour ? (
+          <p className={`nurse-prediction-triage-current ${triageColour}`}>
+            Saved triage status: {triageColour.toUpperCase()} ({display(savedTriage?.urgency_level)})
+          </p>
+        ) : (
+          <p className="nurse-prediction-muted">
+            No completed triage assessment is saved for this visit. No triage colour has been assigned.
+          </p>
+        )}
+      </section>
+
+      <section className="nurse-prediction-section">
+        <SectionTitle number="5" icon={UserRound} title="Doctor Mapped Result" />
+        {mappingError && <p className="nurse-prediction-inline-error">{mappingError}</p>}
+        {!prediction ? (
+          <p className="nurse-prediction-muted">Generate the disease prediction to display mapped doctors.</p>
+        ) : mappingLoading ? (
+          <p className="nurse-prediction-muted">Loading mapped doctors...</p>
+        ) : recommendations.length ? (
+          <div className="nurse-prediction-doctor-list">
+            {recommendations.map((group) => {
+              const groupKey = group.group_key;
+              const doctors = Array.isArray(group.available_doctors) ? group.available_doctors : [];
+              const requestedStatus = assignmentStatuses[groupKey];
+              const canRequest = Boolean(group.candidate_keys?.length) && Boolean(group.department) && doctors.length > 0;
+              return (
+                <article className="nurse-prediction-doctor-card" key={groupKey}>
+                  <div className="nurse-prediction-doctor-header">
+                    <div>
+                      <span>Speciality</span>
+                      <h3>{display(group.speciality)}</h3>
+                    </div>
+                    <div>
+                      <span>Department</span>
+                      <strong>{display(group.department)}</strong>
+                    </div>
                   </div>
-                )}
-                {group.assignment_requested ? (
-                  <div className="ml-integration-message success"><CheckCircle2 size={16} /> Assignment request sent. Awaiting doctor response.</div>
-                ) : availableDoctors.length > 0 ? (
-                  <div className="ml-doctor-select-row">
-                    <select
-                      value={selectedDoctors[groupKey] || ""}
-                      onChange={(event) => setSelectedDoctors((old) => ({ ...old, [groupKey]: event.target.value }))}
-                    >
-                      <option value="">Select an available doctor</option>
-                      {availableDoctors.map((doctor) => (
-                        <option key={doctor.user_id} value={doctor.user_id}>
-                          {doctor.full_name} â€” {doctor.specialization}
-                          {doctor.open_assignment_count > 0 ? ` (${doctor.open_assignment_count} active assignments)` : ""}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => requestAssignment(group)}
-                      disabled={assigningKey === groupKey || requiresMappingReview || spansMultipleDepartments}
-                    >
-                      {assigningKey === groupKey ? "Sending..." : "Request assignment"}
-                    </button>
-                  </div>
-                ) : (
-                  <p className="ml-doctor-empty">No currently available doctor was found for this approved speciality.</p>
-                )}
-                {requiresMappingReview && (
-                  <p className="ml-doctor-empty">An approved clinical mapping is required before this group can be assigned.</p>
-                )}
-                {requiresPriorityReview && (
-                  <p className="ml-doctor-empty">No unique primary speciality has been determined. The nurse must follow the clinically approved workflow when choosing this speciality; ML scores are not used for priority.</p>
-                )}
-                {spansMultipleDepartments && (
-                  <p className="ml-doctor-empty">This speciality group spans multiple departments. A department-specific clinical review is required before assignment.</p>
-                )}
-                {otherDoctors.length > 0 && (
-                  <details className="ml-other-doctors">
-                    <summary>Other matching doctors not currently available ({otherDoctors.length})</summary>
-                    {otherDoctors.map((doctor) => (
-                      <p key={doctor.user_id}>
-                        {doctor.full_name}: {doctor.availability_status} â€” {doctor.routing_status || doctor.routing_note}
-                      </p>
-                    ))}
-                  </details>
-                )}
-              </article>
-            );
-          })}
-          {recommendations.length === 0 && (
-            <p className="ml-doctor-empty">No approved speciality groups were returned for these prediction candidates.</p>
-          )}
-        </>
-      )}
-      <ResearchDemonstrationMode />
-    </section>
+                  {group.presentations?.length > 0 && (
+                    <p className="nurse-prediction-mapped-candidates">
+                      Mapped conditions: {group.presentations.map((item) => item.display_name).filter(Boolean).join(", ")}
+                    </p>
+                  )}
+                  {requestedStatus ? (
+                    <div className="nurse-prediction-requested">
+                      <CheckCircle2 size={16} />
+                      <strong>Assignment status: {requestedStatus}</strong>
+                    </div>
+                  ) : canRequest ? (
+                    <div className="nurse-prediction-doctor-controls">
+                      <label>
+                        Available doctor
+                        <select
+                          value={selectedDoctors[groupKey] || ""}
+                          onChange={(event) => setSelectedDoctors((current) => ({
+                            ...current,
+                            [groupKey]: event.target.value,
+                          }))}
+                        >
+                          <option value="">Select doctor</option>
+                          {doctors.map((doctor) => (
+                            <option key={doctor.user_id} value={doctor.user_id}>
+                              {display(doctor.full_name)} — {display(doctor.specialization)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => requestDoctor(group)}
+                        disabled={assigningKey === groupKey}
+                      >
+                        {assigningKey === groupKey ? "Requesting..." : "Request Doctor"}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="nurse-prediction-muted">
+                      {group.department
+                        ? "No available mapped doctor was returned for this group."
+                        : "The mapping response did not identify one department for these candidates. Separate department mapping is required."}
+                    </p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="nurse-prediction-muted">No mapped speciality and doctor results were returned.</p>
+        )}
+      </section>
+    </main>
   );
+}
+
+function triageColourFromSavedRecord(record) {
+  const urgency = normalizeKey(record?.urgency_level);
+  if (urgency === "emergency") return "red";
+  if (urgency === "urgent") return "yellow";
+  if (urgency === "routine") return "green";
+  return "";
 }
