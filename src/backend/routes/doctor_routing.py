@@ -879,6 +879,7 @@ def request_doctor_assignment():
             "patient_id": patient_id,
             "visit_id": visit_id,
             "assessment_id": assessment_id,
+            "prediction_result_id": str(latest_prediction_rows[0]["id"]),
             "doctor_user_id": doctor_user_id,
             "speciality": mapping["speciality"],
             "department": mapping["department"],
@@ -1090,3 +1091,5 @@ def my_assignment_requests():
     except Exception as exc:
         print("GET DOCTOR ASSIGNMENT REQUESTS ERROR:", repr(exc))
         return jsonify({"error": "Unable to retrieve assignment requests"}), 500
+
+

@@ -3,14 +3,14 @@
   "dataset": "MIMIC-IV-ED",
   "dataset_version": "2.2",
   "source_files": {
-    "edstays": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-ed-demo-2.2\\mimic-iv-ed-demo-2.2\\ed\\edstays.csv.gz",
-    "triage": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-ed-demo-2.2\\mimic-iv-ed-demo-2.2\\ed\\triage.csv.gz",
-    "diagnosis": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\import_staging\\mimic_iv_ed_v2_diagnosis_labels_staging.csv",
-    "hosp_directory": "C:\\Users\\hemal\\IntelliTriage\\datasets\\mimic-iv-demo-2.2\\mimic-iv-clinical-database-demo-2.2\\hosp"
+    "edstays": "edstays.csv.gz",
+    "triage": "triage.csv.gz",
+    "diagnosis": "mimic_iv_ed_v2_diagnosis_labels_staging.csv",
+    "hosp_directory": "hosp"
   },
   "output_files": {
-    "encounter_features_staging": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\import_staging\\mimic_iv_ed_v2_encounter_features_staging.csv",
-    "diagnosis_labels_staging": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\import_staging\\mimic_iv_ed_v2_diagnosis_labels_staging.csv"
+    "encounter_features_staging": "mimic_iv_ed_v2_encounter_features_staging.csv",
+    "diagnosis_labels_staging": "mimic_iv_ed_v2_diagnosis_labels_staging.csv"
   },
   "counts": {
     "edstays_in_source": 222,
@@ -71,5 +71,8 @@
     "The staging outputs are not the final V2 training CSV."
   ],
   "partial_import": false,
-  "restricted_data_warning": "Keep MIMIC-derived files inside an access-controlled local research workspace. Do not commit raw or derived restricted data to GitHub or share it outside the dataset Data Use Agreement."
+  "restricted_data_warning": "Current staging inputs are from the openly accessible MIMIC-IV-ED Demo 2.2. Retain ODbL-1.0 attribution and license notices. Do not mix or commit full restricted MIMIC-IV-ED files.",
+  "source_variant": "MIMIC-IV-ED Demo 2.2",
+  "source_license": "Open Data Commons Open Database License v1.0 (ODbL-1.0)",
+  "source_access_note": "Demo subset: publicly accessible under ODbL-1.0. Full MIMIC-IV-ED release is separate and credentialed."
 }

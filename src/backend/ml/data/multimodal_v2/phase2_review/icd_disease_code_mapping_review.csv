@@ -1,0 +1,289 @@
+﻿source_code_system,source_code,source_display_variants,diagnosis_row_count,encounter_count,canonical_disease_id,canonical_disease_name,mapping_source_reference,review_status,reviewed_by,reviewed_at,notes
+ICD-10-CM,A419,"Sepsis, unspecified organism",2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,B1920,Unspecified viral hepatitis C without hepatic coma,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,B20,Human immunodeficiency virus [HIV] disease,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,C9110,Chronic lymphocytic leuk of B-cell type not achieve remis,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,C9210,"Chronic myeloid leuk, BCR/ABL-positive, not achieve remis",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,D61818,Other pancytopenia,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,D649,"Anemia, unspecified",3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,D72829,"Elevated white blood cell count, unspecified",3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,D735,Infarction of spleen,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,D860,Sarcoidosis of lung,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E039,"Hypothyroidism, unspecified",4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E1010,Type 1 diabetes mellitus with ketoacidosis without coma,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E10621,Type 1 diabetes mellitus with foot ulcer,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E10649,Type 1 diabetes mellitus with hypoglycemia without coma,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E1065,Type 1 diabetes mellitus with hyperglycemia,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E109,Type 1 diabetes mellitus without complications,5,5,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E1122,Type 2 diabetes mellitus w diabetic chronic kidney disease,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E11621,Type 2 diabetes mellitus with foot ulcer,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E11649,Type 2 diabetes mellitus with hypoglycemia without coma,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E1165,Type 2 diabetes mellitus with hyperglycemia,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E119,Type 2 diabetes mellitus without complications,9,9,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E162,"Hypoglycemia, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E780,Pure hypercholesterolemia,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E7800,"Pure hypercholesterolemia, unspecified",3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E785,"Hyperlipidemia, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E860,Dehydration,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,E872,Acidosis,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,F10129,"Alcohol abuse with intoxication, unspecified",4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,F10239,"Alcohol dependence with withdrawal, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,F28,Oth psych disorder not due to a sub or known physiol cond,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,F329,"Major depressive disorder, single episode, unspecified",2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,F419,"Anxiety disorder, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,G1221,Amyotrophic lateral sclerosis,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,H16001,"Unspecified corneal ulcer, right eye",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,H53143,"Visual discomfort, bilateral",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,H5711,"Ocular pain, right eye",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,H5713,"Ocular pain, bilateral",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,H9312,"Tinnitus, left ear",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I10,Essential (primary) hypertension,13,13,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I120,Hyp chr kidney disease w stage 5 chr kidney disease or ESRD,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I129,Hypertensive chronic kidney disease w stg 1-4/unsp chr kdny,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I214,Non-ST elevation (NSTEMI) myocardial infarction,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I2692,Saddle embolus of pulmonary artery w/o acute cor pulmonale,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I2699,Other pulmonary embolism without acute cor pulmonale,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I313,Pericardial effusion (noninflammatory),3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I469,"Cardiac arrest, cause unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I4891,Unspecified atrial fibrillation,6,6,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I5040,Unsp combined systolic and diastolic (congestive) hrt fail,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I509,"Heart failure, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I609,"Nontraumatic subarachnoid hemorrhage, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I6201,Nontraumatic acute subdural hemorrhage,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I639,"Cerebral infarction, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I7100,Dissection of unspecified site of aorta,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I81,Portal vein thrombosis,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I82622,Acute embolism and thrombosis of deep veins of l up extrem,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,I959,"Hypotension, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,J181,"Lobar pneumonia, unspecified organism",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,J189,"Pneumonia, unspecified organism",3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,J90,"Pleural effusion, not elsewhere classified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,J9383,Other pneumothorax,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,K3580,Unspecified acute appendicitis,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,K5660,Unspecified intestinal obstruction,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,K56609,"Unsp intestnl obst, unsp as to partial versus complete obst",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,K625,Hemorrhage of anus and rectum,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,K7460,Unspecified cirrhosis of liver,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,K859,"Acute pancreatitis, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,K922,"Gastrointestinal hemorrhage, unspecified",4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,L03031,Cellulitis of right toe,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,L03116,Cellulitis of left lower limb,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,L97519,Non-prs chronic ulcer oth prt right foot w unsp severity,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,L97529,Non-pressure chronic ulcer oth prt left foot w unsp severity,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,M25562,Pain in left knee,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,M3500,"Sicca syndrome, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,M542,Cervicalgia,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,M545,Low back pain,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,M549,"Dorsalgia, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,M79662,Pain in left lower leg,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,M7989,Other specified soft tissue disorders,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,N179,"Acute kidney failure, unspecified",7,7,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,N186,End stage renal disease,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,N189,"Chronic kidney disease, unspecified",4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,N390,"Urinary tract infection, site not specified",6,6,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,N99518,Other cystostomy complication,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R05,Cough,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R0600,"Dyspnea, unspecified",6,6,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R0789,Other chest pain,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R079,"Chest pain, unspecified",8,8,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R0902,Hypoxemia,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R092,Respiratory arrest,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R1013,Epigastric pain,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R1031,Right lower quadrant pain,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R109,Unspecified abdominal pain,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R110,Nausea,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R112,"Nausea with vomiting, unspecified",2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R197,"Diarrhea, unspecified",2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R208,Other disturbances of skin sensation,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R319,"Hematuria, unspecified",2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R42,Dizziness and giddiness,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R45851,Suicidal ideations,4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R509,"Fever, unspecified",3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R51,Headache,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R531,Weakness,6,6,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R5383,Other fatigue,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R55,Syncope and collapse,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R599,"Enlarged lymph nodes, unspecified",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R600,Localized edema,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R740,Nonspec elev of levels of transamns & lactic acid dehydrgnse,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R7881,Bacteremia,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,R871,Abn lev hormones in specimens from female genital organs,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S0090XA,"Unsp superficial injury of unsp part of head, init encntr",2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S0181XA,"Laceration w/o foreign body of oth part of head, init encntr",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S0266XA,"Fracture of symphysis of mandible, init for clos fx",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S066X9A,"Traum subrac hem w LOC of unsp duration, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S098XXA,"Other specified injuries of head, initial encounter",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S12600A,"Unsp disp fx of seventh cervical vertebra, init for clos fx",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S22059A,"Unsp fracture of T5-T6 vertebra, init for clos fx",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S22069A,"Unsp fracture of T7-T8 vertebra, init for clos fx",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S2232XA,"Fracture of one rib, left side, init for clos fx",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S229XXA,"Fracture of bony thorax, part unsp, init for clos fx",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S31614A,"Lac w/o fb of abd wall, left lower q w penet perit cav, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S72142A,"Displaced intertrochanteric fracture of left femur, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,S82391A,"Oth fracture of lower end of right tibia, init for clos fx",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,T383X1A,"Poisoning by insulin and oral hypoglycemic drugs, acc, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,T814XXA,"Infection following a procedure, initial encounter",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,T82520A,"Displacement of surgically created AV fistula, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,T82594A,"Mech compl of infusion catheter, initial encounter",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,T82868A,"Thrombosis due to vascular prosth dev/grft, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,T82898A,"Oth complication of vascular prosth dev/grft, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,T83098A,"Mech compl of other urinary catheter, initial encounter",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,T8389XA,"Oth complication of genitourinary prosth dev/grft, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,V4352XA,"Car driver injured in collision w car in traf, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,V499XXA,"Car occupant (driver) (passenger) injured in unsp traf, init",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,W010XXA,"Fall same lev from slip/trip w/o strike against object, init",2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,W109XXA,"Fall (on) (from) unspecified stairs and steps, init encntr",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,W1809XA,"Striking against oth object w subsequent fall, init encntr",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,W1830XA,"Fall on same level, unspecified, initial encounter",4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,X58XXXA,"Exposure to other specified factors, initial encounter",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,X991XXA,"Assault by knife, initial encounter",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Y738,"Misc gastroent and urology devices assoc w incdt, NEC",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Y832,"Anastomos,bypass or grft cause abn react/compl, w/o misadvnt",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Y833,"Form of external stoma cause abn react/compl, w/o misadvnt",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Y838,"Oth surgical procedures cause abn react/compl, w/o misadvnt",2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Y848,"Oth medical procedures cause abn react/compl, w/o misadvnt",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Y9289,Oth places as the place of occurrence of the external cause,4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Z452,Encounter for adjustment and management of VAD,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Z7901,Long term (current) use of anticoagulants,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Z794,Long term (current) use of insulin,19,19,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Z7984,Long term (current) use of oral hypoglycemic drugs,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Z8673,"Prsnl hx of TIA (TIA), and cereb infrc w/o resid deficits",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Z9641,Presence of insulin pump (external) (internal),1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-10-CM,Z992,Dependence on renal dialysis,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,0389,SEPTICEMIA NOS,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,07070,UNSPECIFIED VIRAL HEPATITIS C WITHOUT HEPATIC COMA,4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,1541,MALIGNANT NEOPL RECTUM,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,1985,SECONDARY MALIG NEO BONE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,1991,MALIGNANT NEOPLASM NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,25000,DIABETES UNCOMPL ADULT,12,12,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,25001,DIABETES UNCOMPL JUVEN,5,5,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,25010,DIAB KETOACIDOSIS ADULT,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,25011,DIAB KETOACIDOSIS IDDM,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,25080,DIAB W MANIF NEC ADULT,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,25081,IDDM W SPEC MANIFESTATION,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,2512,HYPOGLYCEMIA NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,2720,HYPERCHOLESTEROLEMIA,7,7,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,2724,HYPERLIPIDEMIA NEC/NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,2761,HYPOSMOLALITY/HYPONATREMIA,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,2762,ACIDOSIS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,27651,DEHYDRATION,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,2767,HYPERKALEMIA,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,2859,ANEMIA NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,29181,ALCOHOL WITHDRAWAL,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,29410,DEMENTIA IN CONDITIONS CLASSIFIED ELSEWHERE WITHOUT BEHAVIROAL DISTURBANCE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,29570,SCHIZOAFFECTIVE-UNSPEC,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,2989,PSYCHOSIS NOS,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,30300,AC ALCOHOL INTOX-UNSPEC,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,311,DEPRESSIVE DISORDER,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,3310,ALZHEIMER'S DISEASE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,3453,GRAND MAL STATUS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,34830,"ENCEPHALOPATHY, UNSPECIFIED",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,34889,OTHER CONDITIONS OF BRAIN,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,37272,CONJUNCTIVAL HEMORRHAGE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,38010,INFEC OTITIS EXTERNA NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,4019,HYPERTENSION NOS,21,21,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,41400,"CAD UNSPEC VESSEL, NATIVE OR GRAFT",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,42731,ATRIAL FIBRILLATION,5,5,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,42732,ATRIAL FLUTTER,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,4280,"CONGESTIVE HEART FAILURE, UNSPEC",6,6,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,431,INTRACEREBRAL HEMORRHAGE,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,44102,DISS ABDOM AORTIC ANEURYSM,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,4589,HYPOTENSION NOS,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,46400,"ACUTE LARYNGITIS, WITHOUT MENTION OF OBSTRUCTION",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,4659,ACUTE URI NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,486,"PNEUMONIA,ORGANISM UNSPECIFIED",4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5119,PLEURAL EFFUSION NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5184,ACUTE LUNG EDEMA NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,51881,ACUTE RESPIRATORY FAILURE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5409,ACUTE APPENDICITIS NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5531,UMBILICAL HERNIA,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5579,VASC INSUFF INTEST NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5589,NONINF GASTROENTERIT NEC,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,56722,PERITONEAL ABSCESS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5693,RECTAL & ANAL HEMORRHAGE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,56941,RECTAL & ANAL ULCER,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5715,CIRRHOSIS OF LIVER NOS,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5728,"OTH SEQUELA, CHR LIV DIS",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5780,HEMATEMESIS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5789,GASTROINTEST HEMORR NOS,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5849,"ACUTE KIDNEY FAILURE, UNSPECIFIED",6,5,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5855,"CHRONIC KIDNEY DISEASE, STAGE V",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5859,"CHRONIC KIDNEY DISEASE, UNSPECIFIED",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,5990,URIN TRACT INFECTION NOS,5,5,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,6820,CELLULITIS OF FACE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,6826,CELLULITIS OF LEG,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,6827,CELLULITIS OF FOOT,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,6869,LOCAL SKIN INFECTION NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,70715,ULCER OF OTHER PART OF FOOT,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,71941,JOINT PAIN-SHLDER,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,7231,CERVICALGIA,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,7242,LUMBAGO,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,72981,SWELLING OF LIMB,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78009,SEMICOMA/STUPOR,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78039,OTHER CONVULSIONS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,7804,VERTIGO/DIZZINESS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78052,INSOMNIA NEC,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78060,"FEVER, UNSPECIFIED",3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78079,OTHER MALAISE AND FATIGUE,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78097,ALTERED MENTAL STATUS,6,6,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,7840,HEADACHE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,7850,TACHYCARDIA NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78550,SHOCK NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78552,SEPTIC SHOCK,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78609,RESPIRATORY ABNORM NEC,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,7862,COUGH,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78791,DIARRHEA,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78900,ABDOMINAL PAIN UNSPEC SITE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78904,ABDOMINAL PAIN LLQ,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78909,ABDOMINAL PAIN OTHER SPECIED,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,78959,OTHER ASCITES,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,79092,ABNORMAL COAGULATION PROFILE,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,79439,ABN CARDIOVASC STUDY NEC,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,7991,RESPIRATORY FAILURE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,8020,NASAL BONE FX-CLOSED,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,80506,FX C6 VERTEBRA-CLOSED,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,8052,FX DORSAL VERTEBRA-CLOSE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,8054,FX LUMBAR VERTEBRA-CLOSE,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,80701,FRACTURE ONE RIB-CLOSED,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,80703,FRACTURE THREE RIBS-CLOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,80709,FX MULT RIBS NOS-CLOSED,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,81344,FX LOW RADIUS W ULNA-CL,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,8208,FX NECK OF FEMUR NOS-CL,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,85200,TRAUM SUBARACHNOID HEM,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,85220,TRAUMATIC SUBDURAL HEM,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,85221,SUBDURAL HEM W/O COMA,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,8600,TRAUM PNEUMOTHORAX-CLOSE,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,86121,LUNG CONTUSION-CLOSED,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,86405,LIVER INJURY NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,86801,ADRENAL GLAND INJURY-CL,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,8920,OPEN WOUND OF FOOT,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,95901,HEAD INJURY UNSPECIFIED,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,9916,HYPOTHERMIA,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,9953,"ALLERGY, UNSPECIFIED",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,99591,SEPSIS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,99592,SEVERE SEPSIS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,99676,COMP D/TO GU DEVICE/GRAFT,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,99679,COMP D/TO GRAFT/IMPLANT,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,99859,OTHER POST-OP INFECTION,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,9986,PERSIST POSTOP FISTULA,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E8120,MV COLLISION NOS-DRIVER,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E8150,MV COLL W OTH OBJ-DRIVER,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E8799,ABN REACT-PROCEDURE NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E8809,FALL ON STAIR/STEP NEC,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E8859,"FALL FROM OTHER SLIPPING,TRIPPING,STUMBLING",1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E8888,OTHER FALL,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E8889,UNSPECIFIED FALL,4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E9019,EXCESSIVE COLD NOS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E9289,ACCIDENT NOS,4,4,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E9425,ADV EFF VASODILATORS NEC,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E9479,ADV EFF MEDICINAL NOS,2,2,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,E9688,ASSAULT NEC,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V08,ASYMPTOMATIC HIV INFECTION,5,5,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V103,HX OF BREAST MALIGNANCY,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V4501,CARDIAC PACEMAKER STATUS,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V5861,LONG TERM USE ANTIGOAGULANT,3,3,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V5867,LONG-TERM (CURRENT) USE OF INSULIN,5,5,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V5881,REMOVAL VASCULAR CATHETER,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V600,LACK OF HOUSING,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V6284,SUICIDAL IDEATION,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.
+ICD-9-CM,V7189,OBSERVATION FOR OTHER SPECIFIED CONDITIONS NOT FOUND,1,1,,,,needs_review,,,Use the correct ICD-9-CM or ICD-10-CM release and an agreed canonical disease vocabulary. Do not fuzzy-map or merge code systems.

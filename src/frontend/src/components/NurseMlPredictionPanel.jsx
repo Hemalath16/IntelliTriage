@@ -3,6 +3,7 @@ import {
   Activity,
   CheckCircle2,
   ClipboardList,
+  FileText,
   RefreshCw,
   ShieldAlert,
   UserRound,
@@ -172,6 +173,7 @@ export default function NurseMlPredictionPanel({
   patientId,
   visitId,
   assessmentId,
+  triageResult = null,
 }) {
   const token = sessionStorage.getItem("intellitriage_access_token") || "";
 
@@ -190,11 +192,15 @@ export default function NurseMlPredictionPanel({
   const [triageLoading, setTriageLoading] = useState(true);
 
   const [recommendations, setRecommendations] = useState([]);
+  const [mappingMeta, setMappingMeta] = useState(null);
   const [mappingLoading, setMappingLoading] = useState(false);
   const [mappingError, setMappingError] = useState("");
   const [selectedDoctors, setSelectedDoctors] = useState({});
   const [assigningKey, setAssigningKey] = useState("");
   const [assignmentStatuses, setAssignmentStatuses] = useState({});
+  const [assignmentIds, setAssignmentIds] = useState({});
+  const [predictionLinkErrors, setPredictionLinkErrors] = useState({});
+  const [linkingPredictionKey, setLinkingPredictionKey] = useState("");
 
   const loadClinicalInformation = useCallback(async () => {
     if (!token || !patientId || !visitId) {
@@ -297,7 +303,11 @@ export default function NurseMlPredictionPanel({
     setMappingError("");
     setPrediction(null);
     setRecommendations([]);
+    setMappingMeta(null);
     setAssignmentStatuses({});
+    setAssignmentIds({});
+    setPredictionLinkErrors({});
+    setLinkingPredictionKey("");
     setSelectedDoctors({});
 
     try {
@@ -316,12 +326,16 @@ export default function NurseMlPredictionPanel({
 
       if (!candidates.length) {
         setRecommendations([]);
+        setMappingMeta(null);
         return;
       }
 
       setMappingLoading(true);
       try {
-        const demoRouting = await apiRequest("/api/nurse/demo-routing/recommendations/batch", {
+        // This is the clinical route registry API, not the Academic Demo API.
+        // The backend returns only active, approved disease-to-speciality routes
+        // and doctors who are approved, available, and on an active schedule.
+        const clinicalRouting = await apiRequest("/api/nurse/doctor-recommendations/batch", {
           method: "POST",
           accessToken: token,
           body: {
@@ -340,19 +354,31 @@ export default function NurseMlPredictionPanel({
           },
         });
 
-        // Keep the existing nurse UI response contract so clinical and demo
-        // routing remain separate while using the same display component.
-        if (!Array.isArray(demoRouting?.recommendation_groups)) {
+        if (!Array.isArray(clinicalRouting?.recommendation_groups)) {
           throw new Error(
-            "Academic Demo recommendations response is missing recommendation_groups. The backend must return the agreed grouped recommendation format."
+            "Clinical routing response is missing recommendation_groups. Check the backend doctor-recommendations/batch endpoint."
           );
         }
 
+        setMappingMeta({
+          recommendation_status: clinicalRouting.recommendation_status || "UNKNOWN",
+          mapping_completeness: clinicalRouting.mapping_completeness || "UNKNOWN",
+          candidate_results: Array.isArray(clinicalRouting.candidate_results)
+            ? clinicalRouting.candidate_results
+            : [],
+          primary_speciality: clinicalRouting.primary_speciality || null,
+          priority_decision: clinicalRouting.priority_decision || null,
+          priority_review_groups: Array.isArray(clinicalRouting.priority_review_groups)
+            ? clinicalRouting.priority_review_groups
+            : [],
+        });
         setRecommendations(
-          splitBySpecialityAndDepartment(demoRouting.recommendation_groups)
+          splitBySpecialityAndDepartment(clinicalRouting.recommendation_groups)
         );
       } catch (error) {
-        setMappingError(error.message || "Academic Demo doctor recommendations could not be loaded.");
+        setMappingMeta(null);
+        setRecommendations([]);
+        setMappingError(error.message || "Approved clinical doctor recommendations could not be loaded.");
       } finally {
         setMappingLoading(false);
       }
@@ -363,12 +389,57 @@ export default function NurseMlPredictionPanel({
     }
   };
 
+  const linkSavedPredictionToAssignment = async (assignmentId, groupKey) => {
+    const predictionId = prediction?.saved_record?.id;
+    if (!assignmentId || !predictionId) {
+      throw new Error("The saved assignment ID or prediction result ID is missing.");
+    }
+
+    await apiRequest(
+      `/api/ml-demo/assignments/${encodeURIComponent(assignmentId)}/prediction`,
+      {
+        method: "POST",
+        accessToken: token,
+        body: { prediction_result_id: predictionId },
+      }
+    );
+
+    setPredictionLinkErrors((current) => {
+      const next = { ...current };
+      delete next[groupKey];
+      return next;
+    });
+    setMappingError("");
+  };
+
+  const retryPredictionLink = async (groupKey) => {
+    const assignmentId = assignmentIds[groupKey];
+    if (!assignmentId) return;
+
+    setLinkingPredictionKey(groupKey);
+    setMappingError("");
+    try {
+      await linkSavedPredictionToAssignment(assignmentId, groupKey);
+    } catch (error) {
+      setPredictionLinkErrors((current) => ({
+        ...current,
+        [groupKey]: error.message || "Prediction link could not be saved.",
+      }));
+    } finally {
+      setLinkingPredictionKey("");
+    }
+  };
+
   const requestDoctor = async (group) => {
     const groupKey = group.group_key;
     const doctorUserId = selectedDoctors[groupKey];
     const candidateKeys = group.candidate_keys || [];
     const firstCandidateKey = candidateKeys[0];
 
+    if (mappingMeta?.mapping_completeness !== "COMPLETE") {
+      setMappingError("Doctor assignment is blocked because one or more predicted diseases do not have an active approved speciality mapping.");
+      return;
+    }
     if (!doctorUserId) {
       setMappingError("Select an available mapped doctor.");
       return;
@@ -379,14 +450,14 @@ export default function NurseMlPredictionPanel({
       !String(group.speciality || "").trim() ||
       !String(group.department || "").trim()
     ) {
-      setMappingError("A mapped disease candidate, speciality and department are required for this demo assignment.");
+      setMappingError("A mapped disease candidate, speciality and department are required for this assignment.");
       return;
     }
 
     setAssigningKey(groupKey);
     setMappingError("");
     try {
-      const response = await apiRequest("/api/nurse/demo-routing/assignments", {
+      const response = await apiRequest("/api/nurse/doctor-assignments", {
         method: "POST",
         accessToken: token,
         body: {
@@ -394,16 +465,33 @@ export default function NurseMlPredictionPanel({
           visit_id: visitId,
           assessment_id: assessmentId || null,
           doctor_user_id: doctorUserId,
-          speciality: group.speciality,
-          department: group.department,
           presentation_keys: candidateKeys,
         },
       });
 
+      const assignmentId = response?.assignment?.id;
       const status = String(response?.assignment?.assignment_status || "REQUESTED").toUpperCase();
+
+      if (!assignmentId) {
+        throw new Error("The assignment was created but the server did not return its ID. Contact the backend developer before retrying.");
+      }
+
+      setAssignmentIds((current) => ({ ...current, [groupKey]: assignmentId }));
       setAssignmentStatuses((current) => ({ ...current, [groupKey]: status }));
+
+      try {
+        await linkSavedPredictionToAssignment(assignmentId, groupKey);
+      } catch (linkError) {
+        setPredictionLinkErrors((current) => ({
+          ...current,
+          [groupKey]: linkError.message || "Prediction link could not be saved.",
+        }));
+        setMappingError(
+          "The doctor request was created, but the exact prediction link failed. Use the Retry prediction link action on this assignment; do not create another assignment."
+        );
+      }
     } catch (error) {
-      setMappingError(error.message || "Academic Demo assignment request could not be submitted.");
+      setMappingError(error.message || "Doctor assignment request could not be submitted.");
     } finally {
       setAssigningKey("");
     }
@@ -516,7 +604,31 @@ export default function NurseMlPredictionPanel({
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="3" icon={Activity} title="Disease Prediction" />
+        <SectionTitle number="3" icon={FileText} title="Draft Clinical Evaluator Findings" />
+        <div className="nurse-prediction-muted" role="note">
+          Draft/shadow clinical evaluator output only. It is separate from the saved triage classification and must not be treated as a final diagnosis or urgency decision.
+        </div>
+        {triageResult && typeof triageResult === "object" ? (
+          <pre className="nurse-prediction-evaluator-output" style={{
+            margin: 0,
+            padding: "14px",
+            borderRadius: "10px",
+            background: "#f5f8fa",
+            color: "#263746",
+            fontSize: "12px",
+            lineHeight: 1.5,
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            maxHeight: "320px",
+            overflowY: "auto",
+          }}>{JSON.stringify(triageResult, null, 2)}</pre>
+        ) : (
+          <p className="nurse-prediction-muted">No draft evaluator findings were supplied by the assessment workflow.</p>
+        )}
+      </section>
+
+      <section className="nurse-prediction-section">
+        <SectionTitle number="4" icon={Activity} title="Disease Prediction" />
         {predictionError && <p className="nurse-prediction-inline-error">{predictionError}</p>}
         {!prediction ? (
           <div className="nurse-prediction-generate">
@@ -536,6 +648,7 @@ export default function NurseMlPredictionPanel({
                   <article key={`${item.condition}-${index}`}>
                     <span className="nurse-prediction-candidate-rank">Candidate {index + 1}</span>
                     <h3>{display(item.condition)}</h3>
+                    <span className="nurse-prediction-model-score">Internal model score: {item.model_score !== null && item.model_score !== undefined && item.model_score !== "" && Number.isFinite(Number(item.model_score)) ? Number(item.model_score).toFixed(3) : "Not returned"} (not a calibrated probability)</span>
                     <p>{explainCandidate(item)}</p>
                   </article>
                 ))}
@@ -546,7 +659,7 @@ export default function NurseMlPredictionPanel({
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="4" icon={ShieldAlert} title="Triage" />
+        <SectionTitle number="5" icon={ShieldAlert} title="Triage" />
         <div className="nurse-prediction-triage-grid">
           <article className={`nurse-prediction-triage red ${triageColour === "red" ? "active" : ""}`}>
             <span className="nurse-prediction-triage-dot" />
@@ -581,11 +694,38 @@ export default function NurseMlPredictionPanel({
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="5" icon={UserRound} title="Doctor Mapped Result" />
+        <SectionTitle number="6" icon={UserRound} title="Doctor Mapped Result" />
         <p className="nurse-prediction-muted">
-          Academic demonstration only. These doctor mappings are for workflow testing and are not clinically validated recommendations.
+          Disease-to-speciality mapping uses active, clinically approved route records. Eligible doctors must have an approved profile, current availability and an active duty schedule. The nurse confirms the selected doctor; ML scores do not determine speciality priority.
         </p>
         {mappingError && <p className="nurse-prediction-inline-error">{mappingError}</p>}
+        {mappingMeta && (
+          <div className="nurse-prediction-mapping-summary" role="status">
+            <p><strong>Mapping completeness:</strong> {display(mappingMeta.mapping_completeness)}</p>
+            <p><strong>Recommendation status:</strong> {display(mappingMeta.recommendation_status)}</p>
+            {mappingMeta.primary_speciality && (
+              <p><strong>Clinician-prioritised speciality:</strong> {mappingMeta.primary_speciality}</p>
+            )}
+            {mappingMeta.priority_decision && (
+              <p><strong>Priority decision:</strong> {String(mappingMeta.priority_decision).replaceAll("_", " ")}</p>
+            )}
+            {mappingMeta.candidate_results.some((item) => item.mapping_status !== "APPROVED") && (
+              <div>
+                <strong>Predicted diseases requiring mapping review</strong>
+                <ul>
+                  {mappingMeta.candidate_results
+                    .filter((item) => item.mapping_status !== "APPROVED")
+                    .map((item) => (
+                      <li key={item.presentation_key}>
+                        {display(item.display_name)} — {String(item.mapping_status || "UNKNOWN").replaceAll("_", " ")}
+                      </li>
+                    ))}
+                </ul>
+                <p>Assignment requests are disabled until every returned prediction candidate has an active approved speciality mapping.</p>
+              </div>
+            )}
+          </div>
+        )}
         {!prediction ? (
           <p className="nurse-prediction-muted">Generate the disease prediction to display mapped doctors.</p>
         ) : mappingLoading ? (
@@ -596,10 +736,13 @@ export default function NurseMlPredictionPanel({
               const groupKey = group.group_key;
               const doctors = Array.isArray(group.available_doctors) ? group.available_doctors : [];
               const requestedStatus = assignmentStatuses[groupKey];
-              const canRequest = Boolean(group.candidate_keys?.length) && Boolean(group.department) && doctors.length > 0;
+              const canRequest = mappingMeta?.mapping_completeness === "COMPLETE" && Boolean(group.candidate_keys?.length) && Boolean(group.department) && doctors.length > 0;
               return (
                 <article className="nurse-prediction-doctor-card" key={groupKey}>
                   <div className="nurse-prediction-doctor-header">
+                    {group.routing_tier && (
+                      <span className="nurse-prediction-routing-tier">{String(group.routing_tier).replaceAll("_", " ")}</span>
+                    )}
                     <div>
                       <span>Speciality</span>
                       <h3>{display(group.speciality)}</h3>
@@ -618,6 +761,22 @@ export default function NurseMlPredictionPanel({
                     <div className="nurse-prediction-requested">
                       <CheckCircle2 size={16} />
                       <strong>Assignment status: {requestedStatus}</strong>
+                      {predictionLinkErrors[groupKey] && (
+                        <div>
+                          <p className="nurse-prediction-inline-error">
+                            Prediction link: {predictionLinkErrors[groupKey]}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => retryPredictionLink(groupKey)}
+                            disabled={linkingPredictionKey === groupKey}
+                          >
+                            {linkingPredictionKey === groupKey
+                              ? "Linking prediction..."
+                              : "Retry prediction link"}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ) : canRequest ? (
                     <div className="nurse-prediction-doctor-controls">
@@ -633,7 +792,7 @@ export default function NurseMlPredictionPanel({
                           <option value="">Select doctor</option>
                           {doctors.map((doctor) => (
                             <option key={doctor.user_id} value={doctor.user_id}>
-                              {display(doctor.full_name)} — {display(doctor.specialization)}
+                              {display(doctor.full_name)} — {display(doctor.specialization)} · {Number(doctor.open_assignment_count || 0)} open case(s)
                             </option>
                           ))}
                         </select>
@@ -648,9 +807,11 @@ export default function NurseMlPredictionPanel({
                     </div>
                   ) : (
                     <p className="nurse-prediction-muted">
-                      {group.department
-                        ? "No available Academic Demo doctor was returned for this group."
-                        : "The mapping response did not identify one department for these candidates. Separate department mapping is required."}
+                      {mappingMeta?.mapping_completeness !== "COMPLETE"
+                        ? "Doctor selection is disabled until all predicted diseases have approved speciality mappings."
+                        : group.department
+                          ? "No approved doctor is currently available on an active schedule for this speciality."
+                          : "The approved mapping response did not identify one department for this group."}
                     </p>
                   )}
                 </article>
@@ -672,3 +833,5 @@ function triageColourFromSavedRecord(record) {
   if (urgency === "routine") return "green";
   return "";
 }
+
+

@@ -1,0 +1,18 @@
+{
+  "created_at_utc": "2026-12-16T16:33:36+00:00",
+  "source_dataset": "MIMIC-IV-ED",
+  "source_dataset_version": "2.2",
+  "source_access": {
+    "source_variant": "MIMIC-IV-ED Demo 2.2",
+    "license": "ODbL-1.0"
+  },
+  "encounter_rows": 222,
+  "diagnosis_rows": 545,
+  "temperature_rows_requiring_review": 196,
+  "unique_chief_complaint_phrases": 179,
+  "inherited_symptom_features_requiring_review": 126,
+  "unique_icd_system_code_pairs_requiring_review": 288,
+  "encounter_diagnosis_role_rows_requiring_review": 544,
+  "multiple_diagnosis_policy": "One explicitly reviewed primary target per included encounter. Other codes remain secondary in the long-format diagnosis source table. Never select primary by seq_num automatically.",
+  "status": "review_required_not_final_training_data"
+}

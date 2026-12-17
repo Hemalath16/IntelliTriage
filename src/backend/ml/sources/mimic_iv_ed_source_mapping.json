@@ -1,8 +1,8 @@
 {
-  "dataset": "MIMIC-IV-ED",
+  "dataset": "MIMIC-IV-ED Demo",
   "version_reference": "2.2",
-  "official_page": "https://physionet.org/content/mimic-iv-ed/2.2/",
-  "access_note": "Credentialed PhysioNet access, required human-subjects training, and a signed dataset Data Use Agreement are required. Each intended user must have appropriate access; do not share restricted files.",
+  "official_page": "https://physionet.org/content/mimic-iv-ed-demo/2.2/",
+  "access_note": "This repository's current staging source path identifies MIMIC-IV-ED Demo 2.2. The Demo is openly accessible under ODbL-1.0; retain the required attribution and comply with the license. Do not confuse this 100-patient demo subset with the full MIMIC-IV-ED release, which requires credentialed PhysioNet access, human-subjects training, and a Data Use Agreement.",
   "candidate_source_mapping": [
     {
       "source_table": "edstays",
@@ -99,5 +99,7 @@
     "Triage has no timestamp; edstays.intime is an approximation.",
     "Diagnosis rows are coded after ED discharge for billing and are proxy labels, not automatically clinician-confirmed ground truth.",
     "Not every visit has every vital sign or a structured symptom list."
-  ]
+  ],
+  "full_dataset_page": "https://physionet.org/content/mimic-iv-ed/2.2/",
+  "license": "Open Data Commons Open Database License v1.0 (ODbL-1.0)"
 }

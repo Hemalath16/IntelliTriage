@@ -1,0 +1,29 @@
+{
+  "created_at_utc": "2026-12-17T14:24:03.801465+00:00",
+  "feedback_records_read": 0,
+  "prediction_records_looked_up": 0,
+  "assignment_records_looked_up": 0,
+  "eligible_export_rows": 0,
+  "skipped_counts": {
+    "unsupported_feedback_status": 0,
+    "missing_confirmed_diagnosis": 0,
+    "missing_prediction_id": 0,
+    "missing_prediction_record": 0,
+    "missing_snapshot": 0,
+    "snapshot_model_version_mismatch": 0,
+    "assignment_prediction_mismatch": 0,
+    "patient_visit_mismatch": 0,
+    "missing_reported_symptoms": 0
+  },
+  "csv_path": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\models\\feedback_snapshot_exports\\doctor_feedback_snapshot_export_20261217T142403Z.csv",
+  "training_status": "NOT_TRAINING_READY_REQUIRES_LABEL_NORMALIZATION_AND_RESEARCH_REVIEW",
+  "live_model_modified": false,
+  "privacy_and_data_quality_notes": [
+    "Direct patient, visit, assignment and doctor identifiers are excluded from the export.",
+    "Free-text chief complaint and current mutable visit symptom rows are not exported.",
+    "Only symptoms recorded in the immutable prediction-time snapshot are exported.",
+    "Unrecorded symptoms are not converted to negative values.",
+    "Clinician-confirmed diagnosis text requires canonical label mapping and research review before training.",
+    "This export does not train or replace any model."
+  ]
+}
