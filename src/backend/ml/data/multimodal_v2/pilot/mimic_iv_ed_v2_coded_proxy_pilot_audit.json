@@ -1,0 +1,801 @@
+{
+  "created_at_utc": "2026-12-17T13:54:42+00:00",
+  "status": "limited_scope_research_pilot_not_full_clinical_phase2_signoff",
+  "source_dataset": "MIMIC-IV-ED Demo",
+  "source_version": "2.2",
+  "source_citation": "Johnson et al. (2023), MIMIC-IV-ED Demo v2.2, PhysioNet, DOI: 10.13026/jzz5-vs76",
+  "license_note": "MIMIC-IV-ED Demo is distributed under ODbL-1.0; retain attribution and comply with the license.",
+  "input_staging_rows": {
+    "encounter_features": 222,
+    "diagnosis_rows": 545
+  },
+  "output_rows": 221,
+  "distinct_patients": 63,
+  "distinct_first_listed_code_labels": 151,
+  "multiple_code_encounters": 139,
+  "missing_seq_num_1_encounters": 0,
+  "multiple_seq_num_1_encounters": 0,
+  "identity_mismatches_excluded": 0,
+  "exclusion_reasons": {},
+  "code_label_support": [
+    {
+      "target_code_id": "ICD10CM:R079",
+      "encounters": 6,
+      "distinct_patient_groups": 4
+    },
+    {
+      "target_code_id": "ICD10CM:R0600",
+      "encounters": 4,
+      "distinct_patient_groups": 4
+    },
+    {
+      "target_code_id": "ICD9CM:78097",
+      "encounters": 4,
+      "distinct_patient_groups": 4
+    },
+    {
+      "target_code_id": "ICD10CM:N179",
+      "encounters": 5,
+      "distinct_patient_groups": 3
+    },
+    {
+      "target_code_id": "ICD9CM:4280",
+      "encounters": 4,
+      "distinct_patient_groups": 3
+    },
+    {
+      "target_code_id": "ICD10CM:K922",
+      "encounters": 3,
+      "distinct_patient_groups": 3
+    },
+    {
+      "target_code_id": "ICD10CM:M7989",
+      "encounters": 3,
+      "distinct_patient_groups": 3
+    },
+    {
+      "target_code_id": "ICD9CM:42731",
+      "encounters": 3,
+      "distinct_patient_groups": 3
+    },
+    {
+      "target_code_id": "ICD9CM:5789",
+      "encounters": 3,
+      "distinct_patient_groups": 3
+    },
+    {
+      "target_code_id": "ICD9CM:5849",
+      "encounters": 3,
+      "distinct_patient_groups": 3
+    },
+    {
+      "target_code_id": "ICD9CM:5990",
+      "encounters": 4,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:J189",
+      "encounters": 3,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:N390",
+      "encounters": 3,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:R0789",
+      "encounters": 3,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:R1013",
+      "encounters": 3,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:R109",
+      "encounters": 3,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:R5383",
+      "encounters": 3,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:25081",
+      "encounters": 3,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:A419",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:E1010",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:E10621",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:F329",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:I4891",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:K625",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:R55",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:0389",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:25001",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:25011",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:2989",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:4019",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:431",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:4589",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:78060",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:78079",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:8208",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD9CM:85220",
+      "encounters": 2,
+      "distinct_patient_groups": 2
+    },
+    {
+      "target_code_id": "ICD10CM:R531",
+      "encounters": 4,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R509",
+      "encounters": 3,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:D735",
+      "encounters": 2,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R1031",
+      "encounters": 2,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:D61818",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:D649",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:D72829",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:E1065",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:E11621",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:E11649",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:E1165",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:E162",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:F10129",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:F10239",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:H16001",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:H5713",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:H9312",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I214",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I2692",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I2699",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I313",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I469",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I5040",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I509",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I609",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I6201",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I639",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I7100",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I81",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:I82622",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:K3580",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:K5660",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:K56609",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:L03031",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:L03116",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:M25562",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:M542",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:M545",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:M79662",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:N99518",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R092",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R110",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R112",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R197",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R208",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R51",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R600",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:R7881",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:S0090XA",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:S066X9A",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:S098XXA",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:S22059A",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:S2232XA",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:S31614A",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:S72142A",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:S82391A",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:T814XXA",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:T82520A",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:T82594A",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:T82898A",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:T8389XA",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD10CM:Z452",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:25000",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:25010",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:2512",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:2761",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:27651",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:2767",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:2859",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:29181",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:311",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:3453",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:34889",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:37272",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:38010",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:44102",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:486",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:5184",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:51881",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:5409",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:5531",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:5579",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:56722",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:5693",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:5715",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:5728",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:5780",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:6820",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:6826",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:70715",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:71941",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:7231",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:7242",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:78009",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:7804",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:78052",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:7840",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:78609",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:7862",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:78791",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:78904",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:78909",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:78959",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:80709",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:81344",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:85221",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:8600",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:8920",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:95901",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:9953",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:99676",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:99679",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:99859",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:V5881",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    },
+    {
+      "target_code_id": "ICD9CM:V7189",
+      "encounters": 1,
+      "distinct_patient_groups": 1
+    }
+  ],
+  "input_features": [
+    "heart_rate_bpm",
+    "respiratory_rate_per_min",
+    "oxygen_saturation_percent",
+    "systolic_bp_mmhg",
+    "diastolic_bp_mmhg",
+    "pain_score_0_10",
+    "chief_complaint_text"
+  ],
+  "excluded_features": {
+    "temperature": "Excluded from this pilot because the source warns some rows may use the wrong unit and row-level units are not resolved.",
+    "126_inherited_symptom_features": "Not present as structured MIMIC-IV-ED triage fields; not inferred from complaint text.",
+    "complaint_to_symptom_binary_mapping": "Not used in this text-vector pilot. Raw deidentified complaint text is retained as a text feature; no binary symptom is inferred.",
+    "age_and_recorded_sex": "Excluded pending separate fairness review.",
+    "medical_history_codes": "Excluded pending separate coding/privacy and temporal review.",
+    "triage_acuity_and_disposition": "Never used as disease-model inputs."
+  },
+  "multiple_diagnosis_policy": "One first-listed seq_num=1 administrative discharge-code proxy per encounter; not asserted to be a clinically adjudicated primary diagnosis. All non-selected codes remain in the original long-format staging file.",
+  "code_identity_policy": "target_code_id is a source-system-qualified code identity. No ICD-9/ICD-10 crosswalk, synonym merge, or canonical clinical disease mapping is claimed.",
+  "label_provenance": "All targets are coded_discharge_proxy and must be evaluated/reported separately from clinician-confirmed outcomes.",
+  "temperature_conversion": "None. The raw source temperature is not used in this pilot dataset.",
+  "production_model_modified": false,
+  "clinical_validation_complete": false,
+  "approved_for_clinical_use": false
+}

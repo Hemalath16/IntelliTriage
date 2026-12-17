@@ -1,0 +1,37 @@
+{
+  "artifact_type": "limited_scope_research_pilot_only",
+  "selected_model": "extra_trees",
+  "created_at_utc": "2026-12-17T13:54:59+00:00",
+  "dataset_sha256": "f831a5b0bd26c88f8576c0509740d159b35fa6459141d73add3331f866c8fe6c",
+  "rows_used": 38,
+  "distinct_patient_groups_used": 22,
+  "classes_used": [
+    "ICD10CM:K922",
+    "ICD10CM:M7989",
+    "ICD10CM:N179",
+    "ICD10CM:R0600",
+    "ICD10CM:R079",
+    "ICD9CM:42731",
+    "ICD9CM:4280",
+    "ICD9CM:5789",
+    "ICD9CM:5849",
+    "ICD9CM:78097"
+  ],
+  "label_source": "coded_discharge_proxy",
+  "target_type": "first_listed_source_icd_code_identity",
+  "feature_columns": [
+    "chief_complaint_text",
+    "heart_rate_bpm",
+    "respiratory_rate_per_min",
+    "oxygen_saturation_percent",
+    "systolic_bp_mmhg",
+    "diastolic_bp_mmhg",
+    "pain_score_0_10"
+  ],
+  "cross_validation_folds": 3,
+  "macro_f1": 0.2587301587301587,
+  "top3_accuracy": 0.631578947368421,
+  "clinical_validation_complete": false,
+  "approved_for_clinical_use": false,
+  "production_model_modified": false
+}

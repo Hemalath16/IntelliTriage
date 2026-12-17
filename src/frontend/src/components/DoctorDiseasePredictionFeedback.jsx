@@ -111,7 +111,7 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
       {error && <div className="doctor-prediction-feedback-alert error" role="alert">{error}</div>}
       {success && <div className="doctor-prediction-feedback-alert success" role="status"><CheckCircle2 size={16}/>{success}</div>}
 
-      {loading ? <p className="doctor-prediction-feedback-empty">Loading predictionâ€¦</p>
+      {loading ? <p className="doctor-prediction-feedback-empty">Loading prediction…</p>
         : !prediction ? <p className="doctor-prediction-feedback-empty">{data?.message || "No saved research prediction exists for this assigned visit."}</p>
           : (
             <>
@@ -120,6 +120,30 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
                 <span>Mode: <strong>{prediction.mode || "RESEARCH_ONLY"}</strong></span>
                 <span>Generated: <strong>{prediction.created_at ? new Date(prediction.created_at).toLocaleString("en-IN") : "Not recorded"}</strong></span>
               </div>
+
+              {prediction.input_snapshot && (
+                <div className="doctor-prediction-snapshot">
+                  <h3>Inputs captured when this prediction was generated</h3>
+                  <p>
+                    Snapshot version: {prediction.input_snapshot_version || prediction.input_snapshot.snapshot_version || "Not recorded"}
+                  </p>
+                  <p>
+                    Captured at: {prediction.input_snapshot.captured_at_utc
+                      ? new Date(prediction.input_snapshot.captured_at_utc).toLocaleString("en-IN")
+                      : "Not recorded"}
+                  </p>
+                  <p>
+                    Symptoms supplied to the model: {
+                      Array.isArray(prediction.input_snapshot.model_inputs?.reported_symptom_names)
+                        ? prediction.input_snapshot.model_inputs.reported_symptom_names.join(", ")
+                        : "Not recorded"
+                    }
+                  </p>
+                  <p>
+                    Vital signs were stored as clinical context only; they were not inputs to this symptom-only model.
+                  </p>
+                </div>
+              )}
 
               <div className="doctor-prediction-candidates">
                 {(prediction.prediction_output || []).map((item, index) => {
@@ -203,7 +227,7 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
                       )}
                     </>
                   )}
-                  <button className="doctor-prediction-submit" type="submit" disabled={saving || !decision || !confirmedDiagnosis.trim()}>{saving ? "Saving feedbackâ€¦" : "Save prediction feedback"}</button>
+                  <button className="doctor-prediction-submit" type="submit" disabled={saving || !decision || !confirmedDiagnosis.trim()}>{saving ? "Saving feedback…" : "Save prediction feedback"}</button>
                 </form>
               ) : (
                 <p className="doctor-prediction-feedback-empty">Accept the assignment before submitting prediction feedback.</p>
@@ -226,4 +250,3 @@ export default function DoctorDiseasePredictionFeedback({ assignmentId }) {
     </section>
   );
 }
-

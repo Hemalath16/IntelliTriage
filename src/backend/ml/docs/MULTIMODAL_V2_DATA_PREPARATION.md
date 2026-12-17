@@ -38,7 +38,7 @@ Each row represents one encounter at a defined prediction `index_time`. `patient
 
 MIMIC-IV-ED includes ED stay, triage, vital-sign, medication reconciliation and coded diagnosis data. Its triage table includes temperature, heart rate, respiratory rate, oxygen saturation, blood pressure, pain and chief complaint. The triage table has no timestamp; `edstays.intime` is the closest available proxy. Coded diagnoses are determined after ED discharge for billing and must be treated as proxy labels rather than automatically confirmed clinical diagnoses. Do not use acuity, disposition, post-index observations, medications or outcomes as disease-model input features.
 
-MIMIC access is credentialed and requires the applicable human-subjects training and signed Data Use Agreement. Every team member who accesses restricted data must have their own permitted access. Do not commit or share restricted raw data through GitHub.
+The staging paths currently committed for this phase identify MIMIC-IV-ED Demo 2.2, an openly accessible 100-patient subset distributed under the Open Data Commons Open Database License v1.0 (ODbL-1.0). Retain the dataset citation and comply with the license. This is distinct from the full MIMIC-IV-ED 2.2 release, which requires credentialed PhysioNet access, human-subjects training, and a signed Data Use Agreement. Never place full restricted data in this public repository.
 
 ## Important safeguards
 

@@ -1,0 +1,40 @@
+{
+  "created_at_utc": "2026-12-17T13:54:49+00:00",
+  "dataset_path": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\pilot\\mimic_iv_ed_v2_coded_proxy_pilot.csv",
+  "dataset_sha256": "f831a5b0bd26c88f8576c0509740d159b35fa6459141d73add3331f866c8fe6c",
+  "rows_before_class_support_filter": 221,
+  "patient_groups_before_class_support_filter": 63,
+  "class_count_before_filter": 151,
+  "min_distinct_patients_per_class": 3,
+  "folds": 3,
+  "eligible_class_count": 10,
+  "rows_after_class_support_filter": 38,
+  "patient_groups_after_class_support_filter": 22,
+  "features": [
+    "chief_complaint_text_tfidf",
+    "heart_rate_bpm",
+    "respiratory_rate_per_min",
+    "oxygen_saturation_percent",
+    "systolic_bp_mmhg",
+    "diastolic_bp_mmhg",
+    "pain_score_0_10"
+  ],
+  "excluded_features": [
+    "temperature",
+    "126 inherited binary symptoms",
+    "age",
+    "sex",
+    "medical history",
+    "triage acuity",
+    "disposition"
+  ],
+  "label_policy": "First-listed source ICD code identity; coded discharge proxy only; not clinician-confirmed and not a canonical crosswalk.",
+  "clinical_validation_complete": false,
+  "approved_for_clinical_use": false,
+  "production_model_modified": false,
+  "training_started": true,
+  "training_completed": true,
+  "selected_model": "extra_trees",
+  "artifact_path": "ml\\models\\multimodal_v2_pilot\\intellitriage_multimodal_v2_pilot.joblib",
+  "report_directory": "ml\\reports\\multimodal_v2_pilot"
+}

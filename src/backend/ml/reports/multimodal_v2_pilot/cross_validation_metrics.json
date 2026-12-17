@@ -1,0 +1,110 @@
+{
+  "created_at_utc": "2026-12-17T13:54:49+00:00",
+  "dataset_path": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\data\\multimodal_v2\\pilot\\mimic_iv_ed_v2_coded_proxy_pilot.csv",
+  "dataset_sha256": "f831a5b0bd26c88f8576c0509740d159b35fa6459141d73add3331f866c8fe6c",
+  "rows_before_class_support_filter": 221,
+  "patient_groups_before_class_support_filter": 63,
+  "class_count_before_filter": 151,
+  "min_distinct_patients_per_class": 3,
+  "folds": 3,
+  "eligible_class_count": 10,
+  "rows_after_class_support_filter": 38,
+  "patient_groups_after_class_support_filter": 22,
+  "features": [
+    "chief_complaint_text_tfidf",
+    "heart_rate_bpm",
+    "respiratory_rate_per_min",
+    "oxygen_saturation_percent",
+    "systolic_bp_mmhg",
+    "diastolic_bp_mmhg",
+    "pain_score_0_10"
+  ],
+  "excluded_features": [
+    "temperature",
+    "126 inherited binary symptoms",
+    "age",
+    "sex",
+    "medical history",
+    "triage acuity",
+    "disposition"
+  ],
+  "label_policy": "First-listed source ICD code identity; coded discharge proxy only; not clinician-confirmed and not a canonical crosswalk.",
+  "clinical_validation_complete": false,
+  "approved_for_clinical_use": false,
+  "production_model_modified": false,
+  "training_started": true,
+  "training_completed": true,
+  "selected_model": "extra_trees",
+  "selection_rule": "Highest out-of-fold macro-F1; tie-break by balanced accuracy, top-3 accuracy, then accuracy.",
+  "model_metrics": {
+    "dummy_majority": {
+      "accuracy": 0.10526315789473684,
+      "balanced_accuracy": 0.06999999999999999,
+      "macro_precision": 0.019871794871794874,
+      "macro_recall": 0.06999999999999999,
+      "macro_f1": 0.030514705882352944,
+      "top3_accuracy": 0.2894736842105263
+    },
+    "logistic_regression": {
+      "accuracy": 0.18421052631578946,
+      "balanced_accuracy": 0.145,
+      "macro_precision": 0.16468253968253968,
+      "macro_recall": 0.145,
+      "macro_f1": 0.14398268398268396,
+      "top3_accuracy": 0.5
+    },
+    "random_forest": {
+      "accuracy": 0.34210526315789475,
+      "balanced_accuracy": 0.2733333333333333,
+      "macro_precision": 0.23500000000000001,
+      "macro_recall": 0.2733333333333333,
+      "macro_f1": 0.24803030303030305,
+      "top3_accuracy": 0.5526315789473685
+    },
+    "extra_trees": {
+      "accuracy": 0.3157894736842105,
+      "balanced_accuracy": 0.26166666666666666,
+      "macro_precision": 0.26166666666666666,
+      "macro_recall": 0.26166666666666666,
+      "macro_f1": 0.2587301587301587,
+      "top3_accuracy": 0.631578947368421
+    }
+  },
+  "fold_audit": [
+    {
+      "fold": 1,
+      "train_rows": 26,
+      "test_rows": 12,
+      "train_patient_groups": 14,
+      "test_patient_groups": 8,
+      "patient_group_overlap": 0,
+      "test_class_count": 9
+    },
+    {
+      "fold": 2,
+      "train_rows": 25,
+      "test_rows": 13,
+      "train_patient_groups": 12,
+      "test_patient_groups": 10,
+      "patient_group_overlap": 0,
+      "test_class_count": 10
+    },
+    {
+      "fold": 3,
+      "train_rows": 25,
+      "test_rows": 13,
+      "train_patient_groups": 18,
+      "test_patient_groups": 4,
+      "patient_group_overlap": 0,
+      "test_class_count": 10
+    }
+  ],
+  "score_interpretation": "Top-3 is an uncalibrated ranking metric for source-code proxy labels, not diagnostic probability.",
+  "limitations": [
+    "This demo cohort is too small and sparse for clinical generalisation.",
+    "Outcome labels are first-listed coded discharge proxies, not clinician-confirmed diagnoses.",
+    "ICD-9-CM and ICD-10-CM code identities remain separate; no canonical disease crosswalk is claimed.",
+    "Temperature and inherited symptoms are excluded; complaint text plus selected numeric triage values are used.",
+    "This candidate is for a project demonstration and research feasibility only, not a clinical tool."
+  ]
+}

@@ -7,6 +7,7 @@ model was not trained with vital-sign inputs.
 from __future__ import annotations
 
 import traceback
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
@@ -147,11 +148,7 @@ def _latest_vitals(admin, visit_id: str) -> dict[str, Any] | None:
 
 @ml_demo_prediction_bp.post("/api/ml-demo/predict")
 def create_ml_demo_prediction():
-    """Nurse-triggered prediction based on saved visit symptom names.
-
-    Request JSON: {"patient_id": "...", "visit_id": "..."}
-    The route does not accept arbitrary 131-feature vectors from the browser.
-    """
+    """Create a research prediction and persist an immutable input snapshot."""
     user, role, clients, failure = _staff_context({"nurse"})
     if failure:
         return failure
@@ -163,13 +160,34 @@ def create_ml_demo_prediction():
 
     patient_id = _uuid(data.get("patient_id"))
     visit_id = _uuid(data.get("visit_id"))
+    raw_assessment_id = data.get("assessment_id")
+    assessment_id = _uuid(raw_assessment_id) if raw_assessment_id else None
     if not patient_id or not visit_id:
         return jsonify({"error": "Valid patient_id and visit_id are required"}), 400
+    if raw_assessment_id and not assessment_id:
+        return jsonify({"error": "assessment_id must be a valid UUID"}), 400
 
     try:
-        _patient, visit, ownership_error = _load_patient_visit(admin, patient_id, visit_id)
+        patient, visit, ownership_error = _load_patient_visit(admin, patient_id, visit_id)
         if ownership_error:
             return ownership_error
+
+        if assessment_id:
+            assessment_rows = (
+                admin.table("triage_assessments")
+                .select("id, patient_id, visit_id")
+                .eq("id", assessment_id)
+                .eq("patient_id", patient_id)
+                .eq("visit_id", visit_id)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+            if not assessment_rows:
+                return jsonify({
+                    "error": "Assessment does not belong to the selected patient and visit"
+                }), 400
 
         symptom_rows = (
             admin.table("patient_symptoms")
@@ -186,8 +204,6 @@ def create_ml_demo_prediction():
                 "prediction_status": "NO_SAVED_SYMPTOMS",
             }), 409
 
-        # Only the recorded symptom_name values and exact supported chief
-        # complaint are model inputs. Free-text descriptions are not parsed.
         symptom_names = [
             row.get("symptom_name")
             for row in symptom_rows
@@ -198,6 +214,40 @@ def create_ml_demo_prediction():
         prediction = predict_from_symptoms(chief_complaint, symptom_names)
         metadata = get_sparse_model_metadata()
         vitals = _latest_vitals(admin, visit_id)
+        captured_at = datetime.now(timezone.utc).isoformat()
+
+        # Exact prediction-time inputs are frozen here. Vital signs are retained
+        # as context only because the active sparse model does not consume them.
+        input_snapshot = {
+            "snapshot_version": "intellitriage-prediction-input-snapshot-v1",
+            "captured_at_utc": captured_at,
+            "assessment_id": assessment_id,
+            "visit_created_at": visit.get("created_at"),
+            "model_inputs": {
+                "chief_complaint": chief_complaint,
+                "reported_symptom_names": symptom_names,
+                "model_input_type": "symptom_names_only",
+            },
+            "symptom_records_at_prediction": [
+                {
+                    "symptom_name": row.get("symptom_name"),
+                    "description": row.get("description"),
+                    "duration": row.get("duration"),
+                    "severity": row.get("severity"),
+                    "onset_date": row.get("onset_date"),
+                    "created_at": row.get("created_at"),
+                }
+                for row in symptom_rows
+            ],
+            "derived_model_features": {
+                "recognized_symptoms": prediction.get("recognized_symptoms", []),
+                "unmapped_symptoms": prediction.get("unmapped_symptoms", []),
+            },
+            "context_only_not_model_input": {
+                "vital_signs": vitals,
+                "note": "Vital signs were captured for audit/context and were not passed to this symptom-only model.",
+            },
+        }
 
         input_summary = {
             "chief_complaint": chief_complaint,
@@ -214,6 +264,8 @@ def create_ml_demo_prediction():
             "feature_schema_version": prediction["feature_schema_version"],
             "prediction_output": prediction["prediction_output"],
             "input_features": input_summary,
+            "input_snapshot": input_snapshot,
+            "input_snapshot_version": input_snapshot["snapshot_version"],
             "mode": "RESEARCH_ONLY",
             "score_type": prediction["score_type"],
         }
@@ -228,12 +280,14 @@ def create_ml_demo_prediction():
             raise RuntimeError("The prediction was generated but no saved result was returned.")
 
         return jsonify({
-            "message": "Research-only disease candidates generated and saved for this visit.",
+            "message": "Research-only disease candidates generated and saved with a prediction-time input snapshot.",
             "saved_record": saved_rows[0],
             "patient_id": patient_id,
             "visit_id": visit_id,
+            "assessment_id": assessment_id,
             "model_version": metadata["model_version"],
             "feature_schema_version": metadata["feature_schema_version"],
+            "input_snapshot_version": input_snapshot["snapshot_version"],
             "mode": "RESEARCH_ONLY",
             "score_type": prediction["score_type"],
             "recognized_symptoms": prediction["recognized_symptoms"],
@@ -254,6 +308,11 @@ def create_ml_demo_prediction():
     except Exception as exc:
         print("CREATE ML DEMO PREDICTION ERROR:", repr(exc))
         traceback.print_exc()
+        error_text = str(exc).lower()
+        if "input_snapshot" in error_text or "input_snapshot_version" in error_text:
+            return jsonify({
+                "error": "Prediction snapshot database migration is not applied. Apply 20261217_prediction_snapshot_exact_assignment_link.sql first."
+            }), 503
         return jsonify({"error": "Unable to generate or save the research prediction"}), 500
 
 
@@ -335,6 +394,99 @@ def list_nurse_ml_predictions():
         return jsonify({"error": "Unable to retrieve nurse prediction history"}), 500
 
 
+@ml_demo_prediction_bp.post("/api/ml-demo/assignments/<assignment_id>/prediction")
+def link_prediction_to_assignment(assignment_id: str):
+    """Bind a nurse-created assignment to the exact saved prediction that triggered it."""
+    user, role, clients, failure = _staff_context({"nurse"})
+    if failure:
+        return failure
+    admin, _user_client = clients
+
+    assignment_id = _uuid(assignment_id)
+    if not assignment_id:
+        return jsonify({"error": "Invalid assignment ID"}), 400
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "JSON request body is required"}), 400
+
+    prediction_id = _uuid(data.get("prediction_result_id"))
+    if not prediction_id:
+        return jsonify({"error": "A valid prediction_result_id is required"}), 400
+
+    try:
+        assignment_rows = (
+            admin.table("doctor_assignments")
+            .select(
+                "id, patient_id, visit_id, doctor_user_id, assigned_by, "
+                "assignment_status, prediction_result_id"
+            )
+            .eq("id", assignment_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not assignment_rows:
+            return jsonify({"error": "Assignment not found"}), 404
+        assignment = assignment_rows[0]
+
+        if str(assignment.get("assigned_by") or "") != str(user.id):
+            return jsonify({"error": "Only the nurse who created this assignment can link its prediction"}), 403
+        if assignment.get("assignment_status") not in {"REQUESTED", "ACCEPTED"}:
+            return jsonify({"error": "Prediction can only be linked to a requested or accepted assignment"}), 409
+
+        if assignment.get("prediction_result_id"):
+            if str(assignment["prediction_result_id"]) == prediction_id:
+                return jsonify({
+                    "message": "This exact prediction is already linked to the assignment.",
+                    "assignment": assignment,
+                }), 200
+            return jsonify({
+                "error": "This assignment is already linked to a different prediction and cannot be relinked."
+            }), 409
+
+        prediction_rows = (
+            admin.table("disease_prediction_demo_results")
+            .select("id, patient_id, visit_id, model_version, input_snapshot_version")
+            .eq("id", prediction_id)
+            .eq("patient_id", str(assignment["patient_id"]))
+            .eq("visit_id", str(assignment["visit_id"]))
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not prediction_rows:
+            return jsonify({
+                "error": "Prediction does not belong to the patient and visit in this assignment"
+            }), 403
+
+        updated_rows = (
+            admin.table("doctor_assignments")
+            .update({"prediction_result_id": prediction_id})
+            .eq("id", assignment_id)
+            .execute()
+            .data
+            or []
+        )
+        if not updated_rows:
+            raise RuntimeError("Assignment prediction link was not saved")
+
+        return jsonify({
+            "message": "Exact prediction linked to the doctor assignment.",
+            "assignment": updated_rows[0],
+            "prediction": prediction_rows[0],
+        }), 200
+
+    except Exception as exc:
+        print("LINK ASSIGNMENT PREDICTION ERROR:", repr(exc))
+        traceback.print_exc()
+        return jsonify({
+            "error": "Unable to link the prediction. Confirm the Phase 4 database migration has been applied."
+        }), 500
+
+
 @ml_demo_prediction_bp.get("/api/ml-demo/assignments/<assignment_id>/prediction")
 def get_assigned_doctor_prediction(assignment_id: str):
     user, role, clients, failure = _staff_context({"doctor"})
@@ -347,7 +499,9 @@ def get_assigned_doctor_prediction(assignment_id: str):
     try:
         assignment_rows = (
             admin.table("doctor_assignments")
-            .select("id, patient_id, visit_id, doctor_user_id, assignment_status")
+            .select(
+                "id, patient_id, visit_id, doctor_user_id, assignment_status, prediction_result_id"
+            )
             .eq("id", assignment_id)
             .eq("doctor_user_id", str(user.id))
             .limit(1)
@@ -361,15 +515,25 @@ def get_assigned_doctor_prediction(assignment_id: str):
         if assignment.get("assignment_status") not in {"ACCEPTED", "COMPLETED"}:
             return jsonify({"error": "Accept the assignment before viewing its prediction"}), 409
 
+        prediction_id = assignment.get("prediction_result_id")
+        if not prediction_id:
+            return jsonify({
+                "assignment": assignment,
+                "prediction": None,
+                "feedback_history": [],
+                "message": "This assignment has no linked prediction snapshot. Ask the nurse who created it to complete the prediction link.",
+            }), 200
+
         prediction_rows = (
             admin.table("disease_prediction_demo_results")
             .select(
                 "id, patient_id, visit_id, model_version, feature_schema_version, "
-                "prediction_output, input_features, mode, score_type, created_at"
+                "prediction_output, input_features, input_snapshot, input_snapshot_version, "
+                "mode, score_type, created_at"
             )
+            .eq("id", str(prediction_id))
             .eq("patient_id", str(assignment["patient_id"]))
             .eq("visit_id", str(assignment["visit_id"]))
-            .order("created_at", desc=True)
             .limit(1)
             .execute()
             .data
@@ -377,11 +541,9 @@ def get_assigned_doctor_prediction(assignment_id: str):
         )
         if not prediction_rows:
             return jsonify({
-                "assignment": assignment,
-                "prediction": None,
-                "feedback_history": [],
-                "message": "No research prediction has been saved for this assigned visit.",
-            }), 200
+                "error": "The prediction linked to this assignment could not be found."
+            }), 409
+
         prediction = prediction_rows[0]
         feedback = (
             admin.table("disease_prediction_feedback")
@@ -443,7 +605,7 @@ def submit_disease_prediction_feedback(prediction_id: str):
     try:
         assignment_rows = (
             admin.table("doctor_assignments")
-            .select("id, patient_id, visit_id, doctor_user_id, assignment_status")
+            .select("id, patient_id, visit_id, doctor_user_id, assignment_status, prediction_result_id")
             .eq("id", assignment_id)
             .eq("doctor_user_id", str(user.id))
             .limit(1)
@@ -456,6 +618,10 @@ def submit_disease_prediction_feedback(prediction_id: str):
         assignment = assignment_rows[0]
         if assignment.get("assignment_status") not in {"ACCEPTED", "COMPLETED"}:
             return jsonify({"error": "Accept the assignment before submitting prediction feedback"}), 409
+        if not assignment.get("prediction_result_id"):
+            return jsonify({"error": "This assignment has no linked prediction. Prediction feedback cannot be saved until the exact prediction is linked."}), 409
+        if str(assignment.get("prediction_result_id")) != prediction_id:
+            return jsonify({"error": "Feedback must reference the exact prediction linked to this assignment."}), 409
 
         prediction_rows = (
             admin.table("disease_prediction_demo_results")
@@ -510,7 +676,10 @@ def list_doctor_ml_predictions():
     try:
         assignments = (
             admin.table("doctor_assignments")
-            .select("id, patient_id, visit_id, speciality, department, assignment_status, created_at")
+            .select(
+                "id, patient_id, visit_id, speciality, department, assignment_status, "
+                "prediction_result_id, created_at"
+            )
             .eq("doctor_user_id", str(user.id))
             .in_("assignment_status", ["ACCEPTED", "COMPLETED"])
             .order("created_at", desc=True)
@@ -521,12 +690,19 @@ def list_doctor_ml_predictions():
         )
         prediction_rows = []
         for assignment in assignments:
+            prediction_id = assignment.get("prediction_result_id")
+            if not prediction_id:
+                continue
+
             results = (
                 admin.table("disease_prediction_demo_results")
-                .select("id, patient_id, visit_id, model_version, prediction_output, mode, score_type, created_at")
+                .select(
+                    "id, patient_id, visit_id, model_version, feature_schema_version, "
+                    "prediction_output, input_snapshot, input_snapshot_version, mode, score_type, created_at"
+                )
+                .eq("id", str(prediction_id))
                 .eq("patient_id", str(assignment["patient_id"]))
                 .eq("visit_id", str(assignment["visit_id"]))
-                .order("created_at", desc=True)
                 .limit(1)
                 .execute()
                 .data
@@ -576,3 +752,4 @@ def list_doctor_ml_predictions():
         print("LIST DOCTOR ML PREDICTIONS ERROR:", repr(exc))
         traceback.print_exc()
         return jsonify({"error": "Unable to retrieve doctor prediction dashboard"}), 500
+
