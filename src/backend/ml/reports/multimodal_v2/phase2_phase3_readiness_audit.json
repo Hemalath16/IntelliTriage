@@ -1,0 +1,88 @@
+{
+  "created_at_utc": "2026-12-17T17:47:23.592893+00:00",
+  "phase2_review_sheets": [
+    {
+      "file": "temperature_unit_review.csv",
+      "exists": true,
+      "rows": 196,
+      "expected_rows_from_last_review_pack": 196,
+      "count_mismatch": false,
+      "status_column": "review_status",
+      "status_counts": {
+        "needs_review": 196
+      },
+      "pending_rows": 196,
+      "rows_missing_reviewer_metadata": 196,
+      "status": "REVIEW_REQUIRED"
+    },
+    {
+      "file": "chief_complaint_symptom_review.csv",
+      "exists": true,
+      "rows": 179,
+      "expected_rows_from_last_review_pack": 179,
+      "count_mismatch": false,
+      "status_column": "review_status",
+      "status_counts": {
+        "needs_review": 179
+      },
+      "pending_rows": 179,
+      "rows_missing_reviewer_metadata": 179,
+      "status": "REVIEW_REQUIRED"
+    },
+    {
+      "file": "inherited_symptom_feature_review.csv",
+      "exists": true,
+      "rows": 126,
+      "expected_rows_from_last_review_pack": 126,
+      "count_mismatch": false,
+      "status_column": "review_status",
+      "status_counts": {
+        "needs_review": 126
+      },
+      "pending_rows": 126,
+      "rows_missing_reviewer_metadata": 126,
+      "status": "REVIEW_REQUIRED"
+    },
+    {
+      "file": "icd_disease_code_mapping_review.csv",
+      "exists": true,
+      "rows": 288,
+      "expected_rows_from_last_review_pack": 288,
+      "count_mismatch": false,
+      "status_column": "review_status",
+      "status_counts": {
+        "needs_review": 288
+      },
+      "pending_rows": 288,
+      "rows_missing_reviewer_metadata": 288,
+      "status": "REVIEW_REQUIRED"
+    },
+    {
+      "file": "diagnosis_encounter_target_review.csv",
+      "exists": true,
+      "rows": 544,
+      "expected_rows_from_last_review_pack": 544,
+      "count_mismatch": false,
+      "status_column": "target_role",
+      "status_counts": {
+        "needs_review": 544
+      },
+      "pending_rows": 544,
+      "rows_missing_reviewer_metadata": 544,
+      "status": "REVIEW_REQUIRED"
+    }
+  ],
+  "phase2_pending_review_rows": 1333,
+  "phase2_rows_missing_reviewer_metadata": 1333,
+  "phase2_final_dataset_exists": false,
+  "phase2_final_audit_exists": false,
+  "phase3_full_v2_candidate_exists": false,
+  "phase3_limited_pilot_exists": true,
+  "development_gate": "BLOCKED_PENDING_PHASE2_REVIEW",
+  "safety_notes": [
+    "This audit is read-only and does not approve clinical reviews.",
+    "A review status must be supported by evidence and a named reviewer.",
+    "The limited pilot is not the full V2 candidate.",
+    "Do not claim full V2 training completed until the final reviewed dataset and full candidate report exist."
+  ]
+}
