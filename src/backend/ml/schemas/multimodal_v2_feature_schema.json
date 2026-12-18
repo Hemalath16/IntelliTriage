@@ -4,7 +4,7 @@
   "model_version": "intellitriage-multimodal-research-v2",
   "lifecycle_status": "research_only_not_approved_for_clinical_use",
   "created_at_utc": "2026-12-16T09:35:37+00:00",
-  "purpose": "A separate data contract for research candidate training using symptoms, prediction-time vital signs, and documented pre-index medical history.",
+  "purpose": "Research-only V2 candidate training using Phase 2-reviewed symptom indicators and seven prediction-time vital-sign features only. Age, sex, raw complaint text, and medical history are excluded from the current training contract.",
   "target_definition": {
     "training_target_column": "canonical_disease_id",
     "display_column": "canonical_disease_name",
@@ -43,31 +43,6 @@
     "index_time_policy": "All model input features must have been available at or before index_time. The diagnosis label may be recorded later and must never be used as an input."
   },
   "features": {
-    "demographics": [
-      {
-        "feature_name": "age_years",
-        "data_type": "numeric_nullable",
-        "unit": "years",
-        "default_model_input": "candidate_subject_to_fairness_review"
-      },
-      {
-        "feature_name": "recorded_sex",
-        "data_type": "categorical_nullable",
-        "default_model_input": "candidate_subject_to_fairness_review"
-      }
-    ],
-    "chief_complaint": [
-      {
-        "feature_name": "chief_complaint_text",
-        "data_type": "text_nullable",
-        "default_model_input": false,
-        "requirements": [
-          "Remove/retain no direct identifiers",
-          "Review source-specific de-identification",
-          "Add reviewed phrase-to-symptom mappings before use"
-        ]
-      }
-    ],
     "symptoms": {
       "feature_count": 126,
       "missingness_semantics": "null means unknown/not documented, not absent",
@@ -2257,29 +2232,8 @@
         "feature_name": "pain_score_0_10",
         "data_type": "numeric_nullable",
         "unit": "0-10 scale",
-        "default_model_input": "only_after_source_scale_validation"
-      }
-    ],
-    "medical_history": [
-      {
-        "feature_name": "medical_history_codes_json",
-        "data_type": "json_array_string_nullable",
-        "item_shape": {
-          "code_system": "string",
-          "code": "string"
-        },
-        "default_model_input": "only_after_code_mapping_and_clinical_privacy_review",
-        "temporal_rule": "Include only conditions documented before or at index_time."
-      },
-      {
-        "feature_name": "medical_history_as_of_time",
-        "data_type": "datetime_nullable",
-        "default_model_input": false
-      },
-      {
-        "feature_name": "medical_history_source",
-        "data_type": "string_nullable",
-        "default_model_input": false
+        "default_model_input": true,
+        "validation_rule": "If present, numeric value must be within 0 to 10 inclusive."
       }
     ]
   },
@@ -2351,5 +2305,20 @@
     "source_dataset": "ml/data/symbipredict_2022.csv",
     "symptom_features_inherited": 126,
     "note": "This baseline source has symptoms and labels, not the measured vital-sign and medical-history coverage required for multimodal training."
+  },
+  "model_input_contract": {
+    "included_groups": [
+      "symptoms",
+      "vital_signs"
+    ],
+    "vital_feature_count": 7,
+    "symptom_definition_count": 126,
+    "symptom_activation_rule": "Only features explicitly marked default_model_input=true and source_mapping_status=clinically_reviewed_approved after Phase 2 review are used.",
+    "chief_complaint_text": "Preprocessing source only: reviewed explicit phrases are converted to symptom indicators. Raw complaint text is not retained in the final training dataset and is not a model feature.",
+    "excluded": [
+      "age_years",
+      "recorded_sex",
+      "medical_history"
+    ]
   }
 }

@@ -1,7 +1,7 @@
 {
   "artifact_type": "limited_scope_research_pilot_only",
   "selected_model": "extra_trees",
-  "created_at_utc": "2026-12-17T13:54:59+00:00",
+  "created_at_utc": "2026-12-18T05:09:32+00:00",
   "dataset_sha256": "f831a5b0bd26c88f8576c0509740d159b35fa6459141d73add3331f866c8fe6c",
   "rows_used": 38,
   "distinct_patient_groups_used": 22,

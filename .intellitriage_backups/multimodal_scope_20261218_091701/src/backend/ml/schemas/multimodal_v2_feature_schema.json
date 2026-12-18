@@ -1,0 +1,2355 @@
+{
+  "schema_id": "intellitriage_multimodal_v2",
+  "schema_version": "intellitriage-multimodal-v2-feature-schema-1.0.0",
+  "model_version": "intellitriage-multimodal-research-v2",
+  "lifecycle_status": "research_only_not_approved_for_clinical_use",
+  "created_at_utc": "2026-12-16T09:35:37+00:00",
+  "purpose": "A separate data contract for research candidate training using symptoms, prediction-time vital signs, and documented pre-index medical history.",
+  "target_definition": {
+    "training_target_column": "canonical_disease_id",
+    "display_column": "canonical_disease_name",
+    "source_label_fields": [
+      "source_diagnosis_code",
+      "source_diagnosis_code_system",
+      "source_diagnosis_display"
+    ],
+    "allowed_label_sources": [
+      "clinician_confirmed",
+      "adjudicated_research",
+      "coded_discharge_proxy",
+      "source_dataset_label"
+    ],
+    "allowed_label_statuses": [
+      "approved_for_research",
+      "needs_review",
+      "excluded"
+    ],
+    "training_policy": "Only rows with a reviewed canonical disease mapping and label_status=approved_for_research may enter a research training run. Keep coded discharge proxy labels identifiable and report performance separately from clinician-confirmed labels.",
+    "not_a_diagnosis": true
+  },
+  "record_and_split_metadata": {
+    "columns": [
+      "sample_id",
+      "patient_group_id",
+      "dataset_source",
+      "dataset_version",
+      "source_encounter_id",
+      "index_time"
+    ],
+    "unique_row_key": "sample_id",
+    "patient_grouping_key": "patient_group_id",
+    "group_split_required": true,
+    "patient_group_id_policy": "Stable pseudonymous patient key used only for grouping across encounters. Do not place direct identifiers or raw account details in the modelling export.",
+    "index_time_policy": "All model input features must have been available at or before index_time. The diagnosis label may be recorded later and must never be used as an input."
+  },
+  "features": {
+    "demographics": [
+      {
+        "feature_name": "age_years",
+        "data_type": "numeric_nullable",
+        "unit": "years",
+        "default_model_input": "candidate_subject_to_fairness_review"
+      },
+      {
+        "feature_name": "recorded_sex",
+        "data_type": "categorical_nullable",
+        "default_model_input": "candidate_subject_to_fairness_review"
+      }
+    ],
+    "chief_complaint": [
+      {
+        "feature_name": "chief_complaint_text",
+        "data_type": "text_nullable",
+        "default_model_input": false,
+        "requirements": [
+          "Remove/retain no direct identifiers",
+          "Review source-specific de-identification",
+          "Add reviewed phrase-to-symptom mappings before use"
+        ]
+      }
+    ],
+    "symptoms": {
+      "feature_count": 126,
+      "missingness_semantics": "null means unknown/not documented, not absent",
+      "columns": [
+        {
+          "feature_name": "Itching",
+          "canonical_key": "itching",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SkinRash",
+          "canonical_key": "skin_rash",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "NodalSkinEruptions",
+          "canonical_key": "nodal_skin_eruptions",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "ContinuousSneezing",
+          "canonical_key": "continuous_sneezing",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Shivering",
+          "canonical_key": "shivering",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Chills",
+          "canonical_key": "chills",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "JointPain",
+          "canonical_key": "joint_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "StomachPain",
+          "canonical_key": "stomach_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Acidity",
+          "canonical_key": "acidity",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "UlcersOnTongue",
+          "canonical_key": "ulcers_on_tongue",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "MuscleWasting",
+          "canonical_key": "muscle_wasting",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Vomiting",
+          "canonical_key": "vomiting",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "BurningMicturition",
+          "canonical_key": "burning_micturition",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SpottingUrination",
+          "canonical_key": "spotting_urination",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Fatigue",
+          "canonical_key": "fatigue",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "WeightGain",
+          "canonical_key": "weight_gain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Anxiety",
+          "canonical_key": "anxiety",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "ColdHandsAndFeet",
+          "canonical_key": "cold_hands_and_feet",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "MoodSwings",
+          "canonical_key": "mood_swings",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "WeightLoss",
+          "canonical_key": "weight_loss",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Restlessness",
+          "canonical_key": "restlessness",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Lethargy",
+          "canonical_key": "lethargy",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "PatchesInThroat",
+          "canonical_key": "patches_in_throat",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "IrregularSugarLevel",
+          "canonical_key": "irregular_sugar_level",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Cough",
+          "canonical_key": "cough",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "HighFever",
+          "canonical_key": "high_fever",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SunkenEyes",
+          "canonical_key": "sunken_eyes",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Breathlessness",
+          "canonical_key": "breathlessness",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Sweating",
+          "canonical_key": "sweating",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Dehydration",
+          "canonical_key": "dehydration",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Indigestion",
+          "canonical_key": "indigestion",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Headache",
+          "canonical_key": "headache",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "YellowishSkin",
+          "canonical_key": "yellowish_skin",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "DarkUrine",
+          "canonical_key": "dark_urine",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Nausea",
+          "canonical_key": "nausea",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "LossOfAppetite",
+          "canonical_key": "loss_of_appetite",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "PainBehindTheEyes",
+          "canonical_key": "pain_behind_the_eyes",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "BackPain",
+          "canonical_key": "back_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Constipation",
+          "canonical_key": "constipation",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "AbdominalPain",
+          "canonical_key": "abdominal_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Diarrhea",
+          "canonical_key": "diarrhea",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "MildFever",
+          "canonical_key": "mild_fever",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "YellowUrine",
+          "canonical_key": "yellow_urine",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "YellowingOfEyes",
+          "canonical_key": "yellowing_of_eyes",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "AcuteLiverFailure",
+          "canonical_key": "acute_liver_failure",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SwellingOfStomach",
+          "canonical_key": "swelling_of_stomach",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SwelledLymphNodes",
+          "canonical_key": "swelled_lymph_nodes",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Malaise",
+          "canonical_key": "malaise",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "BlurredAndDistortedVision",
+          "canonical_key": "blurred_and_distorted_vision",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Phlegm",
+          "canonical_key": "phlegm",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "ThroatIrritation",
+          "canonical_key": "throat_irritation",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "RednessOfEyes",
+          "canonical_key": "redness_of_eyes",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SinusPressure",
+          "canonical_key": "sinus_pressure",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "RunnyNose",
+          "canonical_key": "runny_nose",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Congestion",
+          "canonical_key": "congestion",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "ChestPain",
+          "canonical_key": "chest_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "WeaknessInLimbs",
+          "canonical_key": "weakness_in_limbs",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "FastHeartRate",
+          "canonical_key": "fast_heart_rate",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "PainDuringBowelMovements",
+          "canonical_key": "pain_during_bowel_movements",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "PainInAnalRegion",
+          "canonical_key": "pain_in_anal_region",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "BloodyStool",
+          "canonical_key": "bloody_stool",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "IrritationInAnus",
+          "canonical_key": "irritation_in_anus",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "NeckPain",
+          "canonical_key": "neck_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Dizziness",
+          "canonical_key": "dizziness",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Cramps",
+          "canonical_key": "cramps",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Bruising",
+          "canonical_key": "bruising",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Obesity",
+          "canonical_key": "obesity",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SwollenLegs",
+          "canonical_key": "swollen_legs",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SwollenBloodVessels",
+          "canonical_key": "swollen_blood_vessels",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "PuffyFaceAndEyes",
+          "canonical_key": "puffy_face_and_eyes",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "EnlargedThyroid",
+          "canonical_key": "enlarged_thyroid",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "BrittleNails",
+          "canonical_key": "brittle_nails",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SwollenExtremeties",
+          "canonical_key": "swollen_extremeties",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "ExcessiveHunger",
+          "canonical_key": "excessive_hunger",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "DryingAndTinglingLips",
+          "canonical_key": "drying_and_tingling_lips",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SlurredSpeech",
+          "canonical_key": "slurred_speech",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "KneePain",
+          "canonical_key": "knee_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "HipJointPain",
+          "canonical_key": "hip_joint_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "MuscleWeakness",
+          "canonical_key": "muscle_weakness",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "StiffNeck",
+          "canonical_key": "stiff_neck",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SwellingJoints",
+          "canonical_key": "swelling_joints",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "MovementStiffness",
+          "canonical_key": "movement_stiffness",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SpinningMovements",
+          "canonical_key": "spinning_movements",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "LossOfBalance",
+          "canonical_key": "loss_of_balance",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Unsteadiness",
+          "canonical_key": "unsteadiness",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "WeaknessOfOneBodySide",
+          "canonical_key": "weakness_of_one_body_side",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "LossOfSmell",
+          "canonical_key": "loss_of_smell",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "BladderDiscomfort",
+          "canonical_key": "bladder_discomfort",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "FoulSmellOfUrine",
+          "canonical_key": "foul_smell_of_urine",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "ContinuousFeelOfUrine",
+          "canonical_key": "continuous_feel_of_urine",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "PassageOfGases",
+          "canonical_key": "passage_of_gases",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "InternalItching",
+          "canonical_key": "internal_itching",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "ToxicLook_Typhos",
+          "canonical_key": "toxic_look_typhos",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Depression",
+          "canonical_key": "depression",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Irritability",
+          "canonical_key": "irritability",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "MusclePain",
+          "canonical_key": "muscle_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "AlteredSensorium",
+          "canonical_key": "altered_sensorium",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "RedSpotsOverBody",
+          "canonical_key": "red_spots_over_body",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "BellyPain",
+          "canonical_key": "belly_pain",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "AbnormalMenstruation",
+          "canonical_key": "abnormal_menstruation",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "DischromicPatches",
+          "canonical_key": "dischromic_patches",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "WateringFromEyes",
+          "canonical_key": "watering_from_eyes",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "IncreasedAppetite",
+          "canonical_key": "increased_appetite",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Polyuria",
+          "canonical_key": "polyuria",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "MucoidSputum",
+          "canonical_key": "mucoid_sputum",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "RustySputum",
+          "canonical_key": "rusty_sputum",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "LackOfConcentration",
+          "canonical_key": "lack_of_concentration",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "VisualDisturbances",
+          "canonical_key": "visual_disturbances",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Coma",
+          "canonical_key": "coma",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "StomachBleeding",
+          "canonical_key": "stomach_bleeding",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "DistentionOfAbdomen",
+          "canonical_key": "distention_of_abdomen",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "fluid_overload",
+          "canonical_key": "fluid_overload",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "BloodInSputum",
+          "canonical_key": "blood_in_sputum",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "ProminentVeinsOnCalf",
+          "canonical_key": "prominent_veins_on_calf",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Palpitations",
+          "canonical_key": "palpitations",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "PainfulWalking",
+          "canonical_key": "painful_walking",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "PusFilledPimples",
+          "canonical_key": "pus_filled_pimples",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Blackheads",
+          "canonical_key": "blackheads",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Scurring",
+          "canonical_key": "scurring",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SkinPeeling",
+          "canonical_key": "skin_peeling",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SilverLikeDusting",
+          "canonical_key": "silver_like_dusting",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "SmallDentsInNails",
+          "canonical_key": "small_dents_in_nails",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "InflammatoryNails",
+          "canonical_key": "inflammatory_nails",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "Blister",
+          "canonical_key": "blister",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "RedSoreAroundNose",
+          "canonical_key": "red_sore_around_nose",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        },
+        {
+          "feature_name": "YellowCrustOoze",
+          "canonical_key": "yellow_crust_ooze",
+          "data_type": "nullable_binary",
+          "allowed_values": [
+            0,
+            1,
+            null
+          ],
+          "value_semantics": {
+            "1": "Symptom/observation recorded as present",
+            "0": "Symptom/observation explicitly recorded as absent",
+            "null": "Unknown, not asked, not recorded, or unavailable; never silently convert to 0"
+          },
+          "source_mapping_status": "inherited_from_existing_symbipredict_schema",
+          "default_model_input": true
+        }
+      ]
+    },
+    "vital_signs": [
+      {
+        "feature_name": "temperature_c",
+        "data_type": "numeric_nullable",
+        "unit": "degC",
+        "default_model_input": true
+      },
+      {
+        "feature_name": "heart_rate_bpm",
+        "data_type": "numeric_nullable",
+        "unit": "beats/min",
+        "default_model_input": true
+      },
+      {
+        "feature_name": "respiratory_rate_per_min",
+        "data_type": "numeric_nullable",
+        "unit": "breaths/min",
+        "default_model_input": true
+      },
+      {
+        "feature_name": "oxygen_saturation_percent",
+        "data_type": "numeric_nullable",
+        "unit": "%",
+        "default_model_input": true
+      },
+      {
+        "feature_name": "systolic_bp_mmhg",
+        "data_type": "numeric_nullable",
+        "unit": "mmHg",
+        "default_model_input": true
+      },
+      {
+        "feature_name": "diastolic_bp_mmhg",
+        "data_type": "numeric_nullable",
+        "unit": "mmHg",
+        "default_model_input": true
+      },
+      {
+        "feature_name": "pain_score_0_10",
+        "data_type": "numeric_nullable",
+        "unit": "0-10 scale",
+        "default_model_input": "only_after_source_scale_validation"
+      }
+    ],
+    "medical_history": [
+      {
+        "feature_name": "medical_history_codes_json",
+        "data_type": "json_array_string_nullable",
+        "item_shape": {
+          "code_system": "string",
+          "code": "string"
+        },
+        "default_model_input": "only_after_code_mapping_and_clinical_privacy_review",
+        "temporal_rule": "Include only conditions documented before or at index_time."
+      },
+      {
+        "feature_name": "medical_history_as_of_time",
+        "data_type": "datetime_nullable",
+        "default_model_input": false
+      },
+      {
+        "feature_name": "medical_history_source",
+        "data_type": "string_nullable",
+        "default_model_input": false
+      }
+    ]
+  },
+  "labels_and_provenance": {
+    "columns": [
+      "source_diagnosis_code",
+      "source_diagnosis_code_system",
+      "source_diagnosis_display",
+      "canonical_disease_id",
+      "canonical_disease_name",
+      "label_source",
+      "label_status",
+      "is_primary_diagnosis",
+      "label_recorded_at"
+    ],
+    "label_source_definitions": {
+      "clinician_confirmed": "Diagnosis explicitly confirmed by a treating clinician and linked to this encounter.",
+      "adjudicated_research": "Label reviewed under a documented research adjudication process.",
+      "coded_discharge_proxy": "Administrative/coded discharge diagnosis; proxy label, not automatically clinical ground truth.",
+      "source_dataset_label": "Diagnosis label supplied by a dataset; provenance and limitations must be documented."
+    },
+    "mapping_rule": "Map source diagnosis codes/labels to canonical_disease_id using the reviewed disease mapping file; no fuzzy auto-mapping for training."
+  },
+  "data_quality_and_leakage_rules": [
+    "Never synthesize patient records, symptoms, vital signs, history, or diagnosis labels to increase dataset size.",
+    "Do not treat an undocumented symptom as absent; preserve it as null/unknown.",
+    "All features must be measured or documented no later than index_time.",
+    "Do not use diagnosis fields, post-index observations, ED acuity, discharge disposition, treatment, or outcomes as disease-model inputs.",
+    "Keep patient_group_id together across train/validation/test splits.",
+    "Deduplicate or explicitly resolve repeated encounters and repeated patient records before evaluation.",
+    "Keep dataset-source and label-source metrics separate; do not hide source domain differences.",
+    "Do not include sensitive history fields unless necessity, permissions, and clinical/privacy review are documented.",
+    "Do not use ML scores to assign RED/YELLOW/GREEN triage urgency."
+  ],
+  "legacy_context_features_not_enabled_by_default": [
+    {
+      "dataset_column": "ExtraMaritalContacts",
+      "normalized_input_key": "extra_marital_contacts",
+      "input_source": "medical_history_or_clinical_observation",
+      "status": "excluded_pending_clinical_privacy_review"
+    },
+    {
+      "dataset_column": "FamilyHistory",
+      "normalized_input_key": "family_history",
+      "input_source": "medical_history_or_clinical_observation",
+      "status": "excluded_pending_clinical_privacy_review"
+    },
+    {
+      "dataset_column": "ReceivingBloodTransfusion",
+      "normalized_input_key": "receiving_blood_transfusion",
+      "input_source": "medical_history_or_clinical_observation",
+      "status": "excluded_pending_clinical_privacy_review"
+    },
+    {
+      "dataset_column": "ReceivingUnsterileInjections",
+      "normalized_input_key": "receiving_unsterile_injections",
+      "input_source": "medical_history_or_clinical_observation",
+      "status": "excluded_pending_clinical_privacy_review"
+    },
+    {
+      "dataset_column": "HistoryOfAlcoholConsumption",
+      "normalized_input_key": "history_of_alcohol_consumption",
+      "input_source": "medical_history_or_clinical_observation",
+      "status": "excluded_pending_clinical_privacy_review"
+    }
+  ],
+  "existing_symptom_baseline": {
+    "source_schema": "ml/disease_feature_schema.json",
+    "source_dataset": "ml/data/symbipredict_2022.csv",
+    "symptom_features_inherited": 126,
+    "note": "This baseline source has symptoms and labels, not the measured vital-sign and medical-history coverage required for multimodal training."
+  }
+}

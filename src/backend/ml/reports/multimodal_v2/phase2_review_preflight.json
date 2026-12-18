@@ -1,0 +1,63 @@
+{
+  "created_at_utc": "2026-12-18T04:57:35.798815+00:00",
+  "read_only": true,
+  "review_sheets": {
+    "temperature_unit_review.csv": {
+      "exists": true,
+      "rows": 196,
+      "pending_rows": 196,
+      "rows_missing_reviewer_metadata": 196,
+      "status_counts": {
+        "needs_review": 196
+      },
+      "issue_count": 588
+    },
+    "chief_complaint_symptom_review.csv": {
+      "exists": true,
+      "rows": 179,
+      "pending_rows": 179,
+      "rows_missing_reviewer_metadata": 179,
+      "status_counts": {
+        "needs_review": 179
+      },
+      "issue_count": 716
+    },
+    "inherited_symptom_feature_review.csv": {
+      "exists": true,
+      "rows": 126,
+      "pending_rows": 126,
+      "rows_missing_reviewer_metadata": 126,
+      "status_counts": {
+        "needs_review": 126
+      },
+      "issue_count": 504
+    },
+    "icd_disease_code_mapping_review.csv": {
+      "exists": true,
+      "rows": 288,
+      "pending_rows": 288,
+      "rows_missing_reviewer_metadata": 288,
+      "status_counts": {
+        "needs_review": 288
+      },
+      "issue_count": 1152
+    },
+    "diagnosis_encounter_target_review.csv": {
+      "exists": true,
+      "rows": 544,
+      "pending_rows": 544,
+      "rows_missing_reviewer_metadata": 544,
+      "status_counts": {
+        "needs_review": 544
+      },
+      "issue_count": 2176
+    }
+  },
+  "total_review_rows": 1333,
+  "pending_review_rows": 1333,
+  "rows_missing_reviewer_metadata": 1333,
+  "issue_count": 5136,
+  "ready_for_finalize": false,
+  "issue_file": "C:\\Users\\hemal\\IntelliTriage\\src\\backend\\ml\\reports\\multimodal_v2\\phase2_review_issues.csv",
+  "safety_note": "This preflight never decides clinical meaning, assigns reviewer identity, approves/excludes rows, finalizes a dataset, or trains a model."
+}

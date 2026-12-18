@@ -497,9 +497,14 @@ def recommend_doctors_for_candidates():
 
         for group in groups:
             speciality_key = group["speciality"].casefold()
+
             all_doctors = sorted(
                 doctors_by_speciality.get(speciality_key, []),
-                key=lambda item: str(item.get("full_name") or "").casefold(),
+                key=lambda item: (
+                    item.get("routing_status") != "AVAILABLE_NOW",
+                    item.get("open_assignment_count", 0),
+                    str(item.get("full_name") or "").casefold(),
+                ),
             )
             group["available_doctors"] = [
                 doctor for doctor in all_doctors

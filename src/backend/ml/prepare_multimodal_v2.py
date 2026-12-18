@@ -39,8 +39,6 @@ METADATA_COLUMNS = [
     "source_encounter_id",
     "index_time",
 ]
-DEMOGRAPHIC_COLUMNS = ["age_years", "recorded_sex"]
-TEXT_COLUMNS = ["chief_complaint_text"]
 VITAL_COLUMNS = [
     "temperature_c",
     "heart_rate_bpm",
@@ -50,7 +48,6 @@ VITAL_COLUMNS = [
     "diastolic_bp_mmhg",
     "pain_score_0_10",
 ]
-HISTORY_COLUMNS = ["medical_history_codes_json", "medical_history_as_of_time", "medical_history_source"]
 LABEL_COLUMNS = [
     "source_diagnosis_code",
     "source_diagnosis_code_system",
@@ -135,8 +132,9 @@ def build_schema(symptoms: list[dict[str, Any]], excluded_context: list[dict[str
         "lifecycle_status": "research_only_not_approved_for_clinical_use",
         "created_at_utc": utc_now(),
         "purpose": (
-            "A separate data contract for research candidate training using symptoms, "
-            "prediction-time vital signs, and documented pre-index medical history."
+            "Research-only candidate training using reviewed symptom indicators and seven "
+            "prediction-time vital-sign features. Age, sex, raw complaint text, and medical "
+            "history are excluded from this V2 training contract."
         ),
         "target_definition": {
             "training_target_column": "canonical_disease_id",
@@ -173,14 +171,6 @@ def build_schema(symptoms: list[dict[str, Any]], excluded_context: list[dict[str
             ),
         },
         "features": {
-            "demographics": [
-                {"feature_name": "age_years", "data_type": "numeric_nullable", "unit": "years", "default_model_input": "candidate_subject_to_fairness_review"},
-                {"feature_name": "recorded_sex", "data_type": "categorical_nullable", "default_model_input": "candidate_subject_to_fairness_review"},
-            ],
-            "chief_complaint": [
-                {"feature_name": "chief_complaint_text", "data_type": "text_nullable", "default_model_input": False,
-                 "requirements": ["Remove/retain no direct identifiers", "Review source-specific de-identification", "Add reviewed phrase-to-symptom mappings before use"]}
-            ],
             "symptoms": {
                 "feature_count": len(symptom_features),
                 "missingness_semantics": "null means unknown/not documented, not absent",
@@ -193,15 +183,7 @@ def build_schema(symptoms: list[dict[str, Any]], excluded_context: list[dict[str
                 {"feature_name": "oxygen_saturation_percent", "data_type": "numeric_nullable", "unit": "%", "default_model_input": True},
                 {"feature_name": "systolic_bp_mmhg", "data_type": "numeric_nullable", "unit": "mmHg", "default_model_input": True},
                 {"feature_name": "diastolic_bp_mmhg", "data_type": "numeric_nullable", "unit": "mmHg", "default_model_input": True},
-                {"feature_name": "pain_score_0_10", "data_type": "numeric_nullable", "unit": "0-10 scale", "default_model_input": "only_after_source_scale_validation"},
-            ],
-            "medical_history": [
-                {"feature_name": "medical_history_codes_json", "data_type": "json_array_string_nullable",
-                 "item_shape": {"code_system": "string", "code": "string"},
-                 "default_model_input": "only_after_code_mapping_and_clinical_privacy_review",
-                 "temporal_rule": "Include only conditions documented before or at index_time."},
-                {"feature_name": "medical_history_as_of_time", "data_type": "datetime_nullable", "default_model_input": False},
-                {"feature_name": "medical_history_source", "data_type": "string_nullable", "default_model_input": False},
+                {"feature_name": "pain_score_0_10", "data_type": "numeric_nullable", "unit": "0-10 scale", "default_model_input": True, "validation_rule": "0 to 10 inclusive when present"},
             ],
         },
         "labels_and_provenance": {
@@ -215,14 +197,13 @@ def build_schema(symptoms: list[dict[str, Any]], excluded_context: list[dict[str
             "mapping_rule": "Map source diagnosis codes/labels to canonical_disease_id using the reviewed disease mapping file; no fuzzy auto-mapping for training.",
         },
         "data_quality_and_leakage_rules": [
-            "Never synthesize patient records, symptoms, vital signs, history, or diagnosis labels to increase dataset size.",
+            "Never synthesize patient records, symptoms, vital signs, or diagnosis labels to increase dataset size.",
             "Do not treat an undocumented symptom as absent; preserve it as null/unknown.",
             "All features must be measured or documented no later than index_time.",
             "Do not use diagnosis fields, post-index observations, ED acuity, discharge disposition, treatment, or outcomes as disease-model inputs.",
             "Keep patient_group_id together across train/validation/test splits.",
             "Deduplicate or explicitly resolve repeated encounters and repeated patient records before evaluation.",
             "Keep dataset-source and label-source metrics separate; do not hide source domain differences.",
-            "Do not include sensitive history fields unless necessity, permissions, and clinical/privacy review are documented.",
             "Do not use ML scores to assign RED/YELLOW/GREEN triage urgency.",
         ],
         "legacy_context_features_not_enabled_by_default": [
@@ -362,7 +343,7 @@ def write_csv(path: Path, fieldnames: list[str], rows: list[dict[str, str]], for
 
 
 def build_readme(symptom_count: int) -> str:
-    return f"""# IntelliTriage Multimodal V2 – data preparation\n\nThis is a separate research-only data contract. It does not alter or replace the current sparse symptom model.\n\n## Files created\n\n- `ml/schemas/multimodal_v2_feature_schema.json`: canonical V2 feature and label contract.\n- `ml/data/multimodal_v2/multimodal_v2_training_template.csv`: empty one-row-per-encounter template with {symptom_count} inherited symptom columns.\n- `ml/data/multimodal_v2/disease_label_mapping_template.csv`: mapping template from source diagnosis codes/labels to canonical disease IDs.\n- `ml/data/multimodal_v2/symptom_mapping_template.csv`: inherited symptom column mapping reference; these mappings still require review before cross-source use.\n- `ml/sources/mimic_iv_ed_source_mapping.json`: proposed MIMIC-IV-ED source mapping and leakage exclusions.\n\n## Run\n\nFrom `src/backend` with the project virtual environment active:\n\n```powershell\npython ml\\prepare_multimodal_v2.py\n```\n\nTo check a populated CSV later:\n\n```powershell\npython ml\\prepare_multimodal_v2.py --validate ml\\data\\multimodal_v2\\your_prepared_dataset.csv\n```\n\n## Row structure\n\nEach row represents one encounter at a defined prediction `index_time`. `patient_group_id` must be stable across all encounters for the same person so that all encounters from one person remain in a single validation split. Do not place direct identifiers in modelling exports.\n\n- Symptom columns: `1` = explicitly present, `0` = explicitly absent, blank = unknown/not documented. Never convert unknown to absent.\n- Vitals: convert to the units in the schema and use values available at or before `index_time` only.\n- Medical history: `medical_history_codes_json` is a JSON array of `{{"code_system":"...","code":"..."}}` objects. Include only history documented before or at `index_time`.\n- Target: `canonical_disease_id` must come from a reviewed mapping. Keep `label_source` and `label_status` populated.\n- Candidate training rows must have `label_status=approved_for_research`; proxy discharge codes must remain separately identifiable and separately evaluated.\n\n## MIMIC-IV-ED notes\n\nMIMIC-IV-ED includes ED stay, triage, vital-sign, medication reconciliation and coded diagnosis data. Its triage table includes temperature, heart rate, respiratory rate, oxygen saturation, blood pressure, pain and chief complaint. The triage table has no timestamp; `edstays.intime` is the closest available proxy. Coded diagnoses are determined after ED discharge for billing and must be treated as proxy labels rather than automatically confirmed clinical diagnoses. Do not use acuity, disposition, post-index observations, medications or outcomes as disease-model input features.\n\nMIMIC access is credentialed and requires the applicable human-subjects training and signed Data Use Agreement. Every team member who accesses restricted data must have their own permitted access. Do not commit or share restricted raw data through GitHub.\n\n## Important safeguards\n\n1. Do not create synthetic or invented patient rows to fill this template.\n2. Do not automatically equate missing symptoms with absent symptoms.\n3. Do not merge diagnosis labels across datasets by fuzzy text matching. Review source-code mappings and document ambiguity.\n4. Do not mix proxy coded labels with clinician-confirmed labels without separate source-level evaluation.\n5. Keep patient groups intact across splits; use a held-out patient-level test set and, where possible, external/local validation.\n6. Do not use ML scores to determine RED/YELLOW/GREEN urgency. Clinical urgency remains a separate reviewed workflow.\n7. Keep this candidate model separate from the live nurse-facing model until it passes independent validation and clinical review.\n"""
+    return f"""# IntelliTriage Multimodal V2 – data preparation\n\nThis is a separate research-only data contract. It does not alter or replace the current sparse symptom model.\n\n## Current model inputs\n\nThe V2 candidate uses only reviewed symptom indicators from the 126 inherited definitions (only the explicitly approved subset after Phase 2 review) and seven vital signs: temperature, heart rate, respiratory rate, oxygen saturation, systolic blood pressure, diastolic blood pressure, and pain score. Age, sex, raw chief-complaint text, and medical history are excluded from the final V2 training dataset. Reviewed chief-complaint phrases may be used during preprocessing to create symptom indicators; raw complaint text is not a model feature.\n\n## Files created\n\n- `ml/schemas/multimodal_v2_feature_schema.json`: canonical V2 feature and label contract.\n- `ml/data/multimodal_v2/multimodal_v2_training_template.csv`: empty one-row-per-encounter template with {symptom_count} inherited symptom columns.\n- `ml/data/multimodal_v2/disease_label_mapping_template.csv`: mapping template from source diagnosis codes/labels to canonical disease IDs.\n- `ml/data/multimodal_v2/symptom_mapping_template.csv`: inherited symptom column mapping reference; these mappings still require review before cross-source use.\n- `ml/sources/mimic_iv_ed_source_mapping.json`: proposed MIMIC-IV-ED source mapping and leakage exclusions.\n\n## Run\n\nFrom `src/backend` with the project virtual environment active:\n\n```powershell\npython ml\\prepare_multimodal_v2.py\n```\n\nTo check a populated CSV later:\n\n```powershell\npython ml\\prepare_multimodal_v2.py --validate ml\\data\\multimodal_v2\\your_prepared_dataset.csv\n```\n\n## Row structure\n\nEach row represents one encounter at a defined prediction `index_time`. `patient_group_id` must be stable across all encounters for the same person so that all encounters from one person remain in a single validation split. Do not place direct identifiers in modelling exports.\n\n- Symptom columns: `1` = explicitly present, `0` = explicitly absent, blank = unknown/not documented. Never convert unknown to absent.\n- Vitals: convert to the units in the schema and use values available at or before `index_time` only.\n- Target: `canonical_disease_id` must come from a reviewed mapping. Keep `label_source` and `label_status` populated.\n- Candidate training rows must have `label_status=approved_for_research`; proxy discharge codes must remain separately identifiable and separately evaluated.\n\n## MIMIC-IV-ED notes\n\nMIMIC-IV-ED includes ED stay, triage, vital-sign, medication reconciliation and coded diagnosis data. Its triage table includes temperature, heart rate, respiratory rate, oxygen saturation, blood pressure, pain and chief complaint. The triage table has no timestamp; `edstays.intime` is the closest available proxy. Coded diagnoses are determined after ED discharge for billing and must be treated as proxy labels rather than automatically confirmed clinical diagnoses. Do not use acuity, disposition, post-index observations, medications or outcomes as disease-model input features.\n\nMIMIC access is credentialed and requires the applicable human-subjects training and signed Data Use Agreement. Every team member who accesses restricted data must have their own permitted access. Do not commit or share restricted raw data through GitHub.\n\n## Important safeguards\n\n1. Do not create synthetic or invented patient rows to fill this template.\n2. Do not automatically equate missing symptoms with absent symptoms.\n3. Do not merge diagnosis labels across datasets by fuzzy text matching. Review source-code mappings and document ambiguity.\n4. Do not mix proxy coded labels with clinician-confirmed labels without separate source-level evaluation.\n5. Keep patient groups intact across splits; use a held-out patient-level test set and, where possible, external/local validation.\n6. Do not use ML scores to determine RED/YELLOW/GREEN urgency. Clinical urgency remains a separate reviewed workflow.\n7. Keep this candidate model separate from the live nurse-facing model until it passes independent validation and clinical review.\n"""
 
 
 def create_files(force: bool = False) -> None:
@@ -371,8 +352,8 @@ def create_files(force: bool = False) -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     training_columns = (
-        METADATA_COLUMNS + DEMOGRAPHIC_COLUMNS + TEXT_COLUMNS + VITAL_COLUMNS
-        + HISTORY_COLUMNS + LABEL_COLUMNS + [item["dataset_column"] for item in symptoms]
+        METADATA_COLUMNS + VITAL_COLUMNS + LABEL_COLUMNS
+        + [item["dataset_column"] for item in symptoms]
     )
     write_json(SCHEMA_PATH, schema, force)
     write_csv(TRAINING_TEMPLATE, training_columns, [], force)
@@ -405,7 +386,7 @@ def create_files(force: bool = False) -> None:
 
     print("\nMultimodal V2 preparation files are ready.")
     print(f"Inherited symptom features: {len(symptoms)}")
-    print(f"Legacy context/history features excluded pending review: {len(excluded_context)}")
+    print(f"Legacy context features excluded from this V2 model: {len(excluded_context)}")
     print(f"Legacy disease labels added to mapping worksheet for review: {len(disease_rows)}")
     print("Training template rows: 0 (intentionally empty; no patient data was fabricated).")
     print("Active production model: unchanged.")
@@ -414,7 +395,7 @@ def create_files(force: bool = False) -> None:
 def validate_csv(path: Path) -> int:
     symptoms, _ = read_legacy_symptoms()
     symptom_columns = [item["dataset_column"] for item in symptoms]
-    expected_columns = METADATA_COLUMNS + DEMOGRAPHIC_COLUMNS + TEXT_COLUMNS + VITAL_COLUMNS + HISTORY_COLUMNS + LABEL_COLUMNS + symptom_columns
+    expected_columns = METADATA_COLUMNS + VITAL_COLUMNS + LABEL_COLUMNS + symptom_columns
     if not path.exists():
         print(f"ERROR: File not found: {path}")
         return 2
@@ -443,7 +424,7 @@ def validate_csv(path: Path) -> int:
     eligible_count = 0
     allowed_label_sources = {"clinician_confirmed", "adjudicated_research", "coded_discharge_proxy", "source_dataset_label"}
     allowed_label_statuses = {"approved_for_research", "needs_review", "excluded"}
-    numeric_columns = ["age_years"] + VITAL_COLUMNS
+    numeric_columns = VITAL_COLUMNS
 
     for line_number, row in enumerate(rows, start=2):
         sample_id = (row.get("sample_id") or "").strip()
@@ -490,18 +471,9 @@ def validate_csv(path: Path) -> int:
                         raise ValueError
                 except ValueError:
                     errors.append(f"row {line_number}: {col} is not a finite numeric value: {value!r}")
-
-        history = (row.get("medical_history_codes_json") or "").strip()
-        if history:
-            try:
-                parsed = json.loads(history)
-                if not isinstance(parsed, list):
-                    raise ValueError("must be a JSON array")
-                for item in parsed:
-                    if not isinstance(item, dict) or not item.get("code_system") or not item.get("code"):
-                        raise ValueError("each history item must contain code_system and code")
-            except (json.JSONDecodeError, ValueError) as exc:
-                errors.append(f"row {line_number}: invalid medical_history_codes_json ({exc})")
+                    continue
+                if col == "pain_score_0_10" and not 0.0 <= number <= 10.0:
+                    errors.append(f"row {line_number}: pain_score_0_10 must be between 0 and 10; got {value!r}")
 
         if label_source == "coded_discharge_proxy" and label_status == "approved_for_research":
             warnings.append(f"row {line_number}: coded discharge proxy label is approved for research; report it separately from clinician-confirmed labels")

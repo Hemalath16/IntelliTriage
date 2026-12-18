@@ -52,6 +52,8 @@ export default function DoctorClinicalMappingApproval() {
 
   const [profile, setProfile] = useState(null);
   const [routes, setRoutes] = useState([]);
+  const [candidates, setCandidates] = useState([]);
+  const [selectedCandidateKey, setSelectedCandidateKey] = useState("");
   const [presentationLabel, setPresentationLabel] = useState("");
   const [department, setDepartment] = useState("");
   const [sourceReference, setSourceReference] = useState("");
@@ -71,10 +73,7 @@ export default function DoctorClinicalMappingApproval() {
   const [demoError, setDemoError] = useState("");
   const [demoMessage, setDemoMessage] = useState("");
 
-  const presentationKey = useMemo(
-    () => slugifyPresentation(presentationLabel),
-    [presentationLabel]
-  );
+  const presentationKey = selectedCandidateKey;
 
   const demoPresentationKey = useMemo(
     () => slugifyPresentation(demoDisplayName),
@@ -92,9 +91,10 @@ export default function DoctorClinicalMappingApproval() {
     setError("");
 
     try {
-      const [meResult, routeResult] = await Promise.all([
+      const [meResult, routeResult, candidateResult] = await Promise.all([
         apiRequest("/api/auth/me", { accessToken: token }),
         apiRequest("/api/nurse/clinical-routes", { accessToken: token }),
+        apiRequest("/api/doctor/clinical-mapping-candidates", { accessToken: token }),
       ]);
 
       const staff = meResult?.staff || null;
@@ -107,6 +107,7 @@ export default function DoctorClinicalMappingApproval() {
 
       setProfile(staff);
       setRoutes(Array.isArray(routeResult?.routes) ? routeResult.routes : []);
+      setCandidates(Array.isArray(candidateResult?.candidates) ? candidateResult.candidates : []);
     } catch (err) {
       setError(err.message || "Unable to load clinical routing information.");
       if ([401, 403].includes(err.status)) {
@@ -258,6 +259,7 @@ export default function DoctorClinicalMappingApproval() {
       });
 
       setMessage(response?.message || "Clinical routing mapping approved and saved.");
+      setSelectedCandidateKey("");
       setPresentationLabel("");
       setDepartment("");
       setSourceReference("");
@@ -455,20 +457,43 @@ export default function DoctorClinicalMappingApproval() {
 
           <form className="doctor-mapping-form" onSubmit={submitApproval}>
             <label className="doctor-mapping-wide">
-              Exact condition / clinical presentation label
-              <input
-                value={presentationLabel}
-                onChange={(event) => setPresentationLabel(event.target.value)}
-                placeholder="Enter the exact label shown in the reviewed workflow"
-                maxLength={160}
+              Model-supported disease / clinical presentation
+              <select
+                value={selectedCandidateKey}
+                onChange={(event) => {
+                  const key = event.target.value;
+                  const selected = candidates.find((item) => item.presentation_key === key);
+                  setSelectedCandidateKey(key);
+                  setPresentationLabel(selected?.display_name || selected?.source_label || "");
+                }}
                 required
-              />
+                disabled={loading || candidates.length === 0}
+              >
+                <option value="">Select a disease from the model catalogue</option>
+                {candidates.map((candidate) => {
+                  const alreadyMapped = Boolean(candidate.has_active_approved_mapping);
+                  const label = candidate.display_name || candidate.source_label || candidate.presentation_key;
+                  return (
+                    <option
+                      key={candidate.presentation_key}
+                      value={candidate.presentation_key}
+                      disabled={alreadyMapped}
+                    >
+                      {label}{alreadyMapped ? " — already clinically mapped" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+              <small>Choose the exact model-supported label. Existing approved mappings are disabled to prevent duplicate approvals.</small>
+              {!loading && candidates.length === 0 && (
+                <small>No supported disease labels were returned. Check that the ML disease catalogue is populated and marked is_supported_by_model=true.</small>
+              )}
             </label>
 
             <label className="doctor-mapping-wide">
-              Generated presentation key
-              <input value={presentationKey} readOnly placeholder="Generated automatically" />
-              <small>This must match the key the nurse workflow requests.</small>
+              Catalogue presentation key
+              <input value={presentationKey} readOnly placeholder="Select a disease above" />
+              <small>This exact key is sent to the nurse routing API; it is not regenerated from the display label.</small>
             </label>
 
             <label>

@@ -58,6 +58,7 @@ BACKEND_ROOT = ML_ROOT.parent
 DATA_ROOT = ML_ROOT / "data" / "multimodal_v2"
 DEFAULT_DATASET = DATA_ROOT / "multimodal_v2_training.csv"
 LEGACY_SCHEMA = ML_ROOT / "disease_feature_schema.json"
+V2_SCHEMA = ML_ROOT / "schemas" / "multimodal_v2_feature_schema.json"
 MODEL_DIR = ML_ROOT / "models" / "multimodal_v2"
 REPORT_DIR = ML_ROOT / "reports" / "multimodal_v2"
 ARTIFACT_PATH = MODEL_DIR / "intellitriage_multimodal_v2_candidate.joblib"
@@ -109,20 +110,45 @@ def sha256_file(path: Path) -> str:
 
 
 def read_symptom_columns() -> list[str]:
+    """Return only symptom columns explicitly approved in the Phase 2 V2 review."""
     if not LEGACY_SCHEMA.exists():
         raise FileNotFoundError(f"Legacy feature schema is missing: {LEGACY_SCHEMA}")
-    schema = json.loads(LEGACY_SCHEMA.read_text(encoding="utf-8"))
-    features = [
+    if not V2_SCHEMA.exists():
+        raise FileNotFoundError(f"Reviewed V2 feature schema is missing: {V2_SCHEMA}")
+
+    legacy = json.loads(LEGACY_SCHEMA.read_text(encoding="utf-8"))
+    legacy_features = [
         item.get("dataset_column")
-        for item in schema.get("input_features", [])
+        for item in legacy.get("input_features", [])
         if isinstance(item, dict)
         and item.get("input_source") == "visit_symptoms_or_clinical_observations"
     ]
-    if len(features) != 126 or any(not x for x in features) or len(set(features)) != 126:
-        raise ValueError(
-            "Expected exactly 126 unique inherited symptom columns in disease_feature_schema.json; "
-            f"found {len(features)}. Resolve the Phase 2 schema contract before training."
-        )
+    if len(legacy_features) != 126 or any(not x for x in legacy_features) or len(set(legacy_features)) != 126:
+        raise ValueError("The inherited baseline schema must define exactly 126 unique symptom columns.")
+
+    v2 = json.loads(V2_SCHEMA.read_text(encoding="utf-8"))
+    symptom_spec = v2.get("features", {}).get("symptoms", {})
+    if symptom_spec.get("feature_review_status") != "reviewed_with_explicit_inclusions_and_exclusions":
+        raise ValueError("Phase 2 symptom review is not finalized. Run complete_multimodal_v2_phase2.py --finalize before training.")
+    definitions = symptom_spec.get("columns", [])
+    if len(definitions) != 126:
+        raise ValueError(f"V2 schema must retain all 126 symptom definitions; found {len(definitions)}.")
+    schema_names = {item.get("feature_name") for item in definitions if isinstance(item, dict)}
+    if schema_names != set(legacy_features):
+        raise ValueError("V2 symptom definitions do not match the 126 inherited symptom columns.")
+
+    features = [
+        item.get("feature_name")
+        for item in definitions
+        if isinstance(item, dict)
+        and item.get("default_model_input") is True
+        and item.get("source_mapping_status") == "clinically_reviewed_approved"
+    ]
+    if not features or len(features) != len(set(features)):
+        raise ValueError("No unique Phase 2-approved symptom features are enabled for V2 training.")
+    declared_active = symptom_spec.get("active_feature_count")
+    if declared_active is not None and declared_active != len(features):
+        raise ValueError("V2 active_feature_count does not match the explicitly approved symptom features.")
     return features
 
 
@@ -197,6 +223,10 @@ def load_and_validate_dataset(path: Path, requested_label_source: str) -> tuple[
         bad = original.notna() & converted.isna()
         if bad.any():
             errors.append(f"Vital feature {col!r} contains nonnumeric values.")
+        if col == "pain_score_0_10":
+            outside_scale = converted.notna() & ~converted.between(0.0, 10.0)
+            if outside_scale.any():
+                errors.append("pain_score_0_10 must be within the documented 0-10 scale.")
         finite = converted.dropna().map(math.isfinite)
         if not finite.all():
             errors.append(f"Vital feature {col!r} contains infinite values.")
@@ -219,9 +249,9 @@ def load_and_validate_dataset(path: Path, requested_label_source: str) -> tuple[
         "symptom_feature_count": len(symptoms),
         "vital_feature_count": len(VITAL_COLUMNS),
         "excluded_feature_groups": {
-            "chief_complaint_text": "disabled pending separate de-identification/text review",
-            "age_years_and_recorded_sex": "disabled pending fairness review",
-            "medical_history_codes_json": "disabled pending separate history-code mapping and privacy review",
+            "chief_complaint_text": "used only for reviewed symptom extraction during preprocessing; not retained as a model input",
+            "age_years_and_recorded_sex": "excluded from current V2 training scope",
+            "medical_history": "excluded from current V2 training scope",
         },
     }
     return frame, feature_columns, report
@@ -568,7 +598,7 @@ def train(args: argparse.Namespace) -> int:
             "The MIMIC-IV-ED Demo is a small subset and does not support broad clinical generalisation.",
             "Cross-validation on this dataset is internal research evaluation, not independent external or local validation.",
             "Candidate selection on cross-validation results can be optimistic; an independent external test cohort is still required.",
-            "Age, sex, raw chief-complaint text and medical-history codes are excluded pending their separate fairness, de-identification, mapping and privacy reviews.",
+            "Age, sex and medical history are excluded from the current V2 training scope. Raw chief-complaint text is used only to derive reviewed symptom indicators and is not a model input.",
             "No probability calibration was attempted; score outputs must not be displayed as calibrated probabilities.",
             "No clinical urgency category is predicted by this disease-candidate model.",
         ],

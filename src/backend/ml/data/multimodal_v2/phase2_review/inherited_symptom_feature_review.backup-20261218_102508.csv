@@ -1,0 +1,127 @@
+﻿legacy_dataset_column,inherited_normalized_key,reviewed_definition,approved_canonical_symptom_key,review_status,clinical_review_basis,reviewed_by,reviewed_at,notes
+Itching,itching,Unpleasant skin sensation that creates an urge to scratch.,,needs_review,,,,Draft canonical-key suggestion: itching (NOT APPROVED). 
+SkinRash,skin_rash,Visible abnormal change or eruption affecting the skin.,,needs_review,,,,Draft canonical-key suggestion: skin_rash (NOT APPROVED). 
+NodalSkinEruptions,nodal_skin_eruptions,Ambiguous inherited label; requires clinical clarification.,,needs_review,,,,Requires clinical review before approval.
+ContinuousSneezing,continuous_sneezing,Repeated sneezing occurring continuously or frequently.,,needs_review,,,,Draft canonical-key suggestion: sneezing (NOT APPROVED). 
+Shivering,shivering,Involuntary trembling or shaking of the body.,,needs_review,,,,Draft canonical-key suggestion: shivering (NOT APPROVED). 
+Chills,chills,"Subjective sensation of coldness, sometimes accompanied by shivering.",,needs_review,,,,Draft canonical-key suggestion: chills (NOT APPROVED). 
+JointPain,joint_pain,Pain affecting one or more joints.,,needs_review,,,,Draft canonical-key suggestion: joint_pain (NOT APPROVED). 
+StomachPain,stomach_pain,Pain in the stomach or abdominal region; exact location requires clarification.,,needs_review,,,,Requires clinical review before approval.
+Acidity,acidity,Ambiguous term; requires clarification of the intended clinical symptom.,,needs_review,,,,Requires clinical review before approval.
+UlcersOnTongue,ulcers_on_tongue,Ulcer or open sore affecting the tongue.,,needs_review,,,,Draft canonical-key suggestion: tongue_ulcer (NOT APPROVED). 
+MuscleWasting,muscle_wasting,Reduction or loss of muscle bulk.,,needs_review,,,,Draft canonical-key suggestion: muscle_atrophy (NOT APPROVED). 
+Vomiting,vomiting,Expulsion of stomach contents through the mouth.,,needs_review,,,,Draft canonical-key suggestion: vomiting (NOT APPROVED). 
+BurningMicturition,burning_micturition,Burning or painful sensation during urination.,,needs_review,,,,Draft canonical-key suggestion: dysuria (NOT APPROVED). 
+SpottingUrination,spotting_urination,Ambiguous inherited label; requires clinical clarification.,,needs_review,,,,Requires clinical review before approval.
+Fatigue,fatigue,Subjective feeling of tiredness or lack of energy.,,needs_review,,,,Draft canonical-key suggestion: fatigue (NOT APPROVED). 
+WeightGain,weight_gain,Increase in body weight over time.,,needs_review,,,,Draft canonical-key suggestion: weight_gain (NOT APPROVED). 
+Anxiety,anxiety,,,needs_review,,,,Requires clinical review before approval.
+ColdHandsAndFeet,cold_hands_and_feet,,,needs_review,,,,Requires clinical review before approval.
+MoodSwings,mood_swings,,,needs_review,,,,Requires clinical review before approval.
+WeightLoss,weight_loss,,,needs_review,,,,Requires clinical review before approval.
+Restlessness,restlessness,,,needs_review,,,,Requires clinical review before approval.
+Lethargy,lethargy,,,needs_review,,,,Requires clinical review before approval.
+PatchesInThroat,patches_in_throat,,,needs_review,,,,Requires clinical review before approval.
+IrregularSugarLevel,irregular_sugar_level,,,needs_review,,,,Requires clinical review before approval.
+Cough,cough,,,needs_review,,,,Requires clinical review before approval.
+HighFever,high_fever,,,needs_review,,,,Requires clinical review before approval.
+SunkenEyes,sunken_eyes,,,needs_review,,,,Requires clinical review before approval.
+Breathlessness,breathlessness,,,needs_review,,,,Requires clinical review before approval.
+Sweating,sweating,,,needs_review,,,,Requires clinical review before approval.
+Dehydration,dehydration,,,needs_review,,,,Requires clinical review before approval.
+Indigestion,indigestion,,,needs_review,,,,Requires clinical review before approval.
+Headache,headache,,,needs_review,,,,Requires clinical review before approval.
+YellowishSkin,yellowish_skin,,,needs_review,,,,Requires clinical review before approval.
+DarkUrine,dark_urine,,,needs_review,,,,Requires clinical review before approval.
+Nausea,nausea,,,needs_review,,,,Requires clinical review before approval.
+LossOfAppetite,loss_of_appetite,,,needs_review,,,,Requires clinical review before approval.
+PainBehindTheEyes,pain_behind_the_eyes,,,needs_review,,,,Requires clinical review before approval.
+BackPain,back_pain,,,needs_review,,,,Requires clinical review before approval.
+Constipation,constipation,,,needs_review,,,,Requires clinical review before approval.
+AbdominalPain,abdominal_pain,,,needs_review,,,,Requires clinical review before approval.
+Diarrhea,diarrhea,,,needs_review,,,,Requires clinical review before approval.
+MildFever,mild_fever,,,needs_review,,,,Requires clinical review before approval.
+YellowUrine,yellow_urine,,,needs_review,,,,Requires clinical review before approval.
+YellowingOfEyes,yellowing_of_eyes,,,needs_review,,,,Requires clinical review before approval.
+AcuteLiverFailure,acute_liver_failure,,,needs_review,,,,Requires clinical review before approval.
+SwellingOfStomach,swelling_of_stomach,,,needs_review,,,,Requires clinical review before approval.
+SwelledLymphNodes,swelled_lymph_nodes,,,needs_review,,,,Requires clinical review before approval.
+Malaise,malaise,,,needs_review,,,,Requires clinical review before approval.
+BlurredAndDistortedVision,blurred_and_distorted_vision,,,needs_review,,,,Requires clinical review before approval.
+Phlegm,phlegm,,,needs_review,,,,Requires clinical review before approval.
+ThroatIrritation,throat_irritation,,,needs_review,,,,Requires clinical review before approval.
+RednessOfEyes,redness_of_eyes,,,needs_review,,,,Requires clinical review before approval.
+SinusPressure,sinus_pressure,,,needs_review,,,,Requires clinical review before approval.
+RunnyNose,runny_nose,,,needs_review,,,,Requires clinical review before approval.
+Congestion,congestion,,,needs_review,,,,Requires clinical review before approval.
+ChestPain,chest_pain,,,needs_review,,,,Requires clinical review before approval.
+WeaknessInLimbs,weakness_in_limbs,,,needs_review,,,,Requires clinical review before approval.
+FastHeartRate,fast_heart_rate,,,needs_review,,,,Requires clinical review before approval.
+PainDuringBowelMovements,pain_during_bowel_movements,,,needs_review,,,,Requires clinical review before approval.
+PainInAnalRegion,pain_in_anal_region,,,needs_review,,,,Requires clinical review before approval.
+BloodyStool,bloody_stool,,,needs_review,,,,Requires clinical review before approval.
+IrritationInAnus,irritation_in_anus,,,needs_review,,,,Requires clinical review before approval.
+NeckPain,neck_pain,,,needs_review,,,,Requires clinical review before approval.
+Dizziness,dizziness,,,needs_review,,,,Requires clinical review before approval.
+Cramps,cramps,,,needs_review,,,,Requires clinical review before approval.
+Bruising,bruising,,,needs_review,,,,Requires clinical review before approval.
+Obesity,obesity,,,needs_review,,,,Requires clinical review before approval.
+SwollenLegs,swollen_legs,,,needs_review,,,,Requires clinical review before approval.
+SwollenBloodVessels,swollen_blood_vessels,,,needs_review,,,,Requires clinical review before approval.
+PuffyFaceAndEyes,puffy_face_and_eyes,,,needs_review,,,,Requires clinical review before approval.
+EnlargedThyroid,enlarged_thyroid,,,needs_review,,,,Requires clinical review before approval.
+BrittleNails,brittle_nails,,,needs_review,,,,Requires clinical review before approval.
+SwollenExtremeties,swollen_extremeties,,,needs_review,,,,Requires clinical review before approval.
+ExcessiveHunger,excessive_hunger,,,needs_review,,,,Requires clinical review before approval.
+DryingAndTinglingLips,drying_and_tingling_lips,,,needs_review,,,,Requires clinical review before approval.
+SlurredSpeech,slurred_speech,,,needs_review,,,,Requires clinical review before approval.
+KneePain,knee_pain,,,needs_review,,,,Requires clinical review before approval.
+HipJointPain,hip_joint_pain,,,needs_review,,,,Requires clinical review before approval.
+MuscleWeakness,muscle_weakness,,,needs_review,,,,Requires clinical review before approval.
+StiffNeck,stiff_neck,,,needs_review,,,,Requires clinical review before approval.
+SwellingJoints,swelling_joints,,,needs_review,,,,Requires clinical review before approval.
+MovementStiffness,movement_stiffness,,,needs_review,,,,Requires clinical review before approval.
+SpinningMovements,spinning_movements,,,needs_review,,,,Requires clinical review before approval.
+LossOfBalance,loss_of_balance,,,needs_review,,,,Requires clinical review before approval.
+Unsteadiness,unsteadiness,,,needs_review,,,,Requires clinical review before approval.
+WeaknessOfOneBodySide,weakness_of_one_body_side,,,needs_review,,,,Requires clinical review before approval.
+LossOfSmell,loss_of_smell,,,needs_review,,,,Requires clinical review before approval.
+BladderDiscomfort,bladder_discomfort,,,needs_review,,,,Requires clinical review before approval.
+FoulSmellOfUrine,foul_smell_of_urine,,,needs_review,,,,Requires clinical review before approval.
+ContinuousFeelOfUrine,continuous_feel_of_urine,,,needs_review,,,,Requires clinical review before approval.
+PassageOfGases,passage_of_gases,,,needs_review,,,,Requires clinical review before approval.
+InternalItching,internal_itching,,,needs_review,,,,Requires clinical review before approval.
+ToxicLook_Typhos,toxic_look_typhos,,,needs_review,,,,Requires clinical review before approval.
+Depression,depression,,,needs_review,,,,Requires clinical review before approval.
+Irritability,irritability,,,needs_review,,,,Requires clinical review before approval.
+MusclePain,muscle_pain,,,needs_review,,,,Requires clinical review before approval.
+AlteredSensorium,altered_sensorium,,,needs_review,,,,Requires clinical review before approval.
+RedSpotsOverBody,red_spots_over_body,,,needs_review,,,,Requires clinical review before approval.
+BellyPain,belly_pain,,,needs_review,,,,Requires clinical review before approval.
+AbnormalMenstruation,abnormal_menstruation,,,needs_review,,,,Requires clinical review before approval.
+DischromicPatches,dischromic_patches,,,needs_review,,,,Requires clinical review before approval.
+WateringFromEyes,watering_from_eyes,,,needs_review,,,,Requires clinical review before approval.
+IncreasedAppetite,increased_appetite,,,needs_review,,,,Requires clinical review before approval.
+Polyuria,polyuria,,,needs_review,,,,Requires clinical review before approval.
+MucoidSputum,mucoid_sputum,,,needs_review,,,,Requires clinical review before approval.
+RustySputum,rusty_sputum,,,needs_review,,,,Requires clinical review before approval.
+LackOfConcentration,lack_of_concentration,,,needs_review,,,,Requires clinical review before approval.
+VisualDisturbances,visual_disturbances,,,needs_review,,,,Requires clinical review before approval.
+Coma,coma,,,needs_review,,,,Requires clinical review before approval.
+StomachBleeding,stomach_bleeding,,,needs_review,,,,Requires clinical review before approval.
+DistentionOfAbdomen,distention_of_abdomen,,,needs_review,,,,Requires clinical review before approval.
+fluid_overload,fluid_overload,,,needs_review,,,,Requires clinical review before approval.
+BloodInSputum,blood_in_sputum,,,needs_review,,,,Requires clinical review before approval.
+ProminentVeinsOnCalf,prominent_veins_on_calf,,,needs_review,,,,Requires clinical review before approval.
+Palpitations,palpitations,,,needs_review,,,,Requires clinical review before approval.
+PainfulWalking,painful_walking,,,needs_review,,,,Requires clinical review before approval.
+PusFilledPimples,pus_filled_pimples,,,needs_review,,,,Requires clinical review before approval.
+Blackheads,blackheads,,,needs_review,,,,Requires clinical review before approval.
+Scurring,scurring,,,needs_review,,,,Requires clinical review before approval.
+SkinPeeling,skin_peeling,,,needs_review,,,,Requires clinical review before approval.
+SilverLikeDusting,silver_like_dusting,,,needs_review,,,,Requires clinical review before approval.
+SmallDentsInNails,small_dents_in_nails,,,needs_review,,,,Requires clinical review before approval.
+InflammatoryNails,inflammatory_nails,,,needs_review,,,,Requires clinical review before approval.
+Blister,blister,,,needs_review,,,,Requires clinical review before approval.
+RedSoreAroundNose,red_sore_around_nose,,,needs_review,,,,Requires clinical review before approval.
+YellowCrustOoze,yellow_crust_ooze,,,needs_review,,,,Requires clinical review before approval.

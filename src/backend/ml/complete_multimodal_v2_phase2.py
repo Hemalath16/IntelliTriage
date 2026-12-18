@@ -670,7 +670,7 @@ def finalize() -> int:
 
     write_csv(FINAL_DATASET, template_columns, final_rows)
 
-    # Invoke the approved project validator. It checks schema, required fields, numeric/binary values and JSON history.
+    # Invoke the project validator. It checks the symptoms-plus-vitals contract, required labels, and numeric/binary values.
     command = [sys.executable, str(PREPARE_SCRIPT), "--validate", str(FINAL_DATASET)]
     result = subprocess.run(command, cwd=str(BACKEND_ROOT), capture_output=True, text=True)
     validator_output = (result.stdout or "") + ("\n" + result.stderr if result.stderr else "")
@@ -685,7 +685,7 @@ def finalize() -> int:
         "primary_label_source": "coded_discharge_proxy",
         "multiple_diagnosis_policy": "One reviewer-selected primary target per encounter; remaining code rows are retained as secondary/excluded in the diagnosis source file; seq_num is never used to auto-select.",
         "temperature_conversion": "Per-row reviewer-approved F or C only; F to C formula (F - 32) * 5 / 9; no magnitude heuristic or silent default.",
-        "symptom_encoding": "Reviewed explicit complaint mappings set feature=1 only; unmentioned features remain blank/unknown.",
+        "symptom_encoding": "Reviewed chief-complaint phrase mappings are used only during preprocessing to set approved symptom indicators to 1; raw complaint text is not included in the final training CSV; unmentioned features remain blank/unknown.",
         "proxy_labels_separate_from_clinician_confirmed": True,
         "structural_validator_exit_code": result.returncode,
         "structural_validator_output": validator_output,

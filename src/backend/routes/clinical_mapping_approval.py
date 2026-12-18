@@ -100,6 +100,72 @@ def _doctor_context():
         )
 
 
+@clinical_mapping_approval_bp.get("/api/doctor/clinical-mapping-candidates")
+def list_clinical_mapping_candidates():
+    """Return model-supported disease labels to an approved doctor for review.
+
+    Catalogue labels are candidates only. This endpoint does not approve a
+    speciality mapping; approval still requires the separate doctor-reviewed
+    clinical source workflow below.
+    """
+    user, client, doctor_speciality, failure = _doctor_context()
+    if failure:
+        return failure
+
+    try:
+        candidate_result = (
+            client.table("ml_disease_candidate_catalogue")
+            .select(
+                "presentation_key, display_name, source_label, dataset_name, "
+                "model_version, is_supported_by_model, review_status"
+            )
+            .eq("is_supported_by_model", True)
+            .order("display_name")
+            .limit(250)
+            .execute()
+        )
+        candidates = candidate_result.data or []
+        keys = [
+            str(row.get("presentation_key") or "").strip().lower()
+            for row in candidates
+            if row.get("presentation_key")
+        ]
+
+        approved_keys = set()
+        if keys:
+            route_result = (
+                client.table("clinical_specialty_routes")
+                .select("presentation_key")
+                .in_("presentation_key", keys)
+                .eq("approval_status", "APPROVED")
+                .eq("is_active", True)
+                .execute()
+            )
+            approved_keys = {
+                str(row.get("presentation_key") or "").strip().lower()
+                for row in (route_result.data or [])
+            }
+
+        for candidate in candidates:
+            key = str(candidate.get("presentation_key") or "").strip().lower()
+            candidate["has_active_approved_mapping"] = key in approved_keys
+
+        return jsonify({
+            "candidates": candidates,
+            "total": len(candidates),
+            "already_mapped_count": len(approved_keys),
+            "doctor_speciality": doctor_speciality,
+            "note": (
+                "Model-supported labels are candidates only. Each new clinical "
+                "speciality mapping requires an approved doctor to review and "
+                "cite an appropriate clinical source."
+            ),
+        }), 200
+    except Exception as exc:
+        print("CLINICAL MAPPING CANDIDATE LIST ERROR:", repr(exc))
+        return jsonify({"error": "Unable to retrieve model-supported mapping candidates"}), 500
+
+
 @clinical_mapping_approval_bp.post("/api/doctor/clinical-routes")
 def approve_clinical_route():
     """Create an approved route after explicit review by a matching doctor."""
