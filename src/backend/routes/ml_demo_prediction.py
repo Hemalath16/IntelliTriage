@@ -184,6 +184,7 @@ def create_ml_demo_prediction():
                 .data
                 or []
             )
+            
             if not assessment_rows:
                 return jsonify({
                     "error": "Assessment does not belong to the selected patient and visit"

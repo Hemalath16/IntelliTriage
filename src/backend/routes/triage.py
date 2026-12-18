@@ -472,21 +472,26 @@ def get_triage_assessment(assessment_id):
         if role not in ALLOWED_ROLES:
             return jsonify({"error": "Clinical staff access required"}), 403
 
-        result = (
+        rows = (
             client.table("triage_assessments")
             .select("*")
             .eq("id", assessment_id)
-            .single()
+            .limit(1)
             .execute()
+            .data
+            or []
         )
 
-        return jsonify({"assessment": result.data}), 200
+        if not rows:
+            return jsonify({
+                "error": "No saved clinical triage assessment exists for this assessment session.",
+                "assessment_status": "NOT_SAVED"
+            }), 404
 
+        return jsonify({"assessment": rows[0]}), 200
     except Exception as error:
-        print("TRIAGE RETRIEVAL ERROR:", repr(error))
-        return jsonify({"error": "Unable to retrieve assessment"}), 500
-
-
+        print("TRIAGE RETRIEVE ERROR:", repr(error))
+        return jsonify({"error": "Unable to retrieve triage assessment"}), 500
 # 5. Submit or revise doctor feedback through the atomic database function
 @triage_bp.route(
     "/api/triage/assessments/<assessment_id>/feedback",
@@ -671,4 +676,101 @@ def get_doctor_feedback_history(assessment_id):
         print("FEEDBACK HISTORY ERROR:", repr(error))
         return jsonify({
             "error": "Unable to retrieve feedback history"
+        }), 500
+
+
+@triage_bp.route("/api/triage/assessment-sessions", methods=["POST"])
+def create_assessment_session():
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    data = request.get_json(silent=True) or {}
+
+    patient_id = data.get("patient_id")
+    visit_id = data.get("visit_id")
+    session_id = data.get("assessment_session_id")
+
+    if not all([
+        valid_uuid(patient_id),
+        valid_uuid(visit_id),
+        valid_uuid(session_id),
+    ]):
+        return jsonify({
+            "error": "Valid patient, visit and assessment session IDs are required"
+        }), 400
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication required"}), 401
+
+        if role not in ALLOWED_ROLES:
+            return jsonify({"error": "Clinical staff access required"}), 403
+
+        visit_rows = (
+            client.table("visits")
+            .select("id, patient_id")
+            .eq("id", visit_id)
+            .limit(1)
+            .execute()
+            .data or []
+        )
+
+        if not visit_rows:
+            return jsonify({"error": "Visit not found"}), 404
+
+        if str(visit_rows[0]["patient_id"]) != str(patient_id):
+            return jsonify({
+                "error": "Visit does not belong to this patient"
+            }), 400
+
+        existing = (
+            client.table("assessment_sessions")
+            .select("*")
+            .eq("id", session_id)
+            .limit(1)
+            .execute()
+            .data or []
+        )
+
+        if existing:
+            session = existing[0]
+
+            if (
+                str(session["patient_id"]) != str(patient_id)
+                or str(session["visit_id"]) != str(visit_id)
+            ):
+                return jsonify({
+                    "error": "Assessment session belongs to another patient or visit"
+                }), 409
+
+            return jsonify({
+                "message": "Assessment session already exists",
+                "assessment_session": session
+            }), 200
+
+        saved = (
+            client.table("assessment_sessions")
+            .insert({
+                "id": session_id,
+                "patient_id": patient_id,
+                "visit_id": visit_id,
+                "created_by": str(user.id),
+                "session_status": "OPEN",
+            })
+            .execute()
+        )
+
+        return jsonify({
+            "message": "Assessment session created",
+            "assessment_session": saved.data[0]
+        }), 201
+
+    except Exception as exc:
+        print("CREATE ASSESSMENT SESSION ERROR:", repr(exc))
+        return jsonify({
+            "error": "Unable to create assessment session"
         }), 500
