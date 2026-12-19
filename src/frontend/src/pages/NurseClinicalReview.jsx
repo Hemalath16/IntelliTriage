@@ -2,8 +2,9 @@ import { Navigate, useLocation } from "react-router-dom";
 
 /**
  * Compatibility route for existing nurse-dashboard links.
- * All nurse prediction requests must pass through the unified assessment page
- * so the draft clinical evaluator runs before the symptom ML prediction.
+ * All nurse prediction requests pass through the unified assessment page.
+ * Nurses save observations there, then generate a separate research-only
+ * symptom prediction. This route does not run a draft clinical evaluator.
  */
 export default function NurseClinicalReview() {
   const location = useLocation();

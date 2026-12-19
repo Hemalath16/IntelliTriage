@@ -214,6 +214,26 @@
   line-height: 1.65;
 }
 
+.nurse-prediction-prediction-placement {
+  margin-top: 11px;
+  padding: 11px 13px;
+  border: 1px solid #cfe3e0;
+  border-radius: 9px;
+  background: #f2f9f8;
+}
+
+.nurse-prediction-prediction-placement strong {
+  color: #175c59;
+  font-size: 12px;
+}
+
+.nurse-prediction-prediction-placement p {
+  margin: 5px 0 0;
+  color: #536d7b;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
 .nurse-prediction-triage-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -306,6 +326,89 @@
   border: 1px solid #b9dfca;
   background: #eff9f3;
   color: #176742;
+}
+
+.nurse-prediction-clinical-review {
+  padding: 14px;
+  border: 1px solid #ead69d;
+  border-radius: 11px;
+  background: #fffaf0;
+}
+
+.nurse-prediction-clinical-review-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.nurse-prediction-clinical-review-heading > div {
+  display: grid;
+  gap: 5px;
+}
+
+.nurse-prediction-clinical-review-heading strong {
+  color: #76550c;
+  font-size: 14px;
+}
+
+.nurse-prediction-clinical-review-heading span,
+.nurse-prediction-clinical-review-summary,
+.nurse-prediction-clinical-review-version,
+.nurse-prediction-clinical-review-notice {
+  color: #657b87;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.nurse-prediction-clinical-review-summary {
+  margin: 12px 0 6px;
+  color: #344f5d;
+}
+
+.nurse-prediction-clinical-review-version {
+  margin: 7px 0;
+}
+
+.nurse-prediction-draft-findings {
+  margin-top: 10px;
+  padding: 11px 12px;
+  border: 1px solid #f0dfb0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #4a5e68;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.nurse-prediction-draft-findings > strong {
+  color: #76550c;
+}
+
+.nurse-prediction-draft-findings ul {
+  margin: 7px 0 0;
+  padding-left: 19px;
+}
+
+.nurse-prediction-draft-findings li + li {
+  margin-top: 5px;
+}
+
+.nurse-prediction-clinical-review-notice {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #ead69d;
+}
+
+.nurse-prediction-mapping-next-step {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid #07877e;
+  border-radius: 5px;
+  background: #f1f9f8;
+  color: #526e79;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .nurse-prediction-doctor-list {
@@ -410,6 +513,9 @@
   }
   .nurse-prediction-doctor-controls {
     align-items: stretch;
+    flex-direction: column;
+  }
+  .nurse-prediction-clinical-review-heading {
     flex-direction: column;
   }
 }

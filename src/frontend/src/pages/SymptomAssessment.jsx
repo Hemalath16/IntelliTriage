@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   AlertCircle,
   ArrowLeft,
-  BrainCircuit,
   CalendarDays,
   CheckCircle2,
   FileText,
@@ -128,13 +127,15 @@ export default function SymptomAssessment() {
   const [patientId, setPatientId] = useState(initialPatient?.id || "");
   const [visitId, setVisitId] = useState(initialVisitId);
   const [assessmentId, setAssessmentId] = useState(location.state?.assessment_id || createAssessmentId());
+  const [sessionRegistered, setSessionRegistered] = useState(false);
+  const [sessionMetadata, setSessionMetadata] = useState(null);
+  const resumeAttemptRef = useRef("");
 
   const [observations, setObservations] = useState([]);
   const [savedObservationCount, setSavedObservationCount] = useState(0);
   const [draft, setDraft] = useState({ code: "", status: "NOT_ASSESSED", value: "", notes: "" });
 
-  const [triageResult, setTriageResult] = useState(null);
-  const [evaluationCompleted, setEvaluationCompleted] = useState(false);
+  const [observationsSaved, setObservationsSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -180,6 +181,69 @@ export default function SymptomAssessment() {
     return () => window.clearTimeout(timeoutId);
   }, [loadData]);
 
+  useEffect(() => {
+    const visitKey = `${patientId}:${visitId}`;
+    if (
+      !token || loading || !patientId || !visitId || location.state?.assessment_id ||
+      sessionRegistered || observations.length || resumeAttemptRef.current === visitKey
+    ) {
+      return undefined;
+    }
+
+    resumeAttemptRef.current = visitKey;
+    let active = true;
+
+    const resumeOpenSession = async () => {
+      try {
+        const response = await apiRequest(
+          `/api/triage/assessment-sessions/latest?patient_id=${encodeURIComponent(patientId)}&visit_id=${encodeURIComponent(visitId)}`,
+          { accessToken: token }
+        );
+        const session = response?.assessment_session;
+        if (!active || !session?.id) return;
+
+        const savedObservations = (Array.isArray(response?.observations) ? response.observations : [])
+          .filter((item) => item && item.observation_code)
+          .map((item) => ({
+            observation_code: item.observation_code,
+            observation_name: item.observation_name || item.observation_code,
+            value_type: item.value_type || "BOOLEAN",
+            status: item.status || "UNKNOWN",
+            boolean_value: item.boolean_value,
+            numeric_value: item.numeric_value,
+            text_value: item.text_value,
+            unit: item.unit || null,
+            notes: item.notes || null,
+          }));
+
+        setAssessmentId(session.id);
+        setSessionRegistered(true);
+        setSessionMetadata(session);
+        setObservations(savedObservations);
+        setSavedObservationCount(savedObservations.length);
+        setObservationsSaved(savedObservations.length > 0);
+        setMessage(savedObservations.length
+          ? "Resumed the open assessment session and restored its saved observations."
+          : "Resumed the open assessment session.");
+      } catch (err) {
+        if (active) {
+          setError(err?.message || "Unable to check for a saved assessment session.");
+        }
+      }
+    };
+
+    void resumeOpenSession();
+    return () => { active = false; };
+  }, [
+    token,
+    loading,
+    patientId,
+    visitId,
+    location.state?.assessment_id,
+    sessionRegistered,
+    observations.length,
+  ]);
+
   const patientVisits = useMemo(
     () => visits.filter((visit) => String(visit.patient_id) === String(patientId)),
     [visits, patientId]
@@ -189,13 +253,15 @@ export default function SymptomAssessment() {
   const selectedDefinition = OBSERVATION_CATALOG.find((item) => item.value === draft.code);
 
   const resetSession = (nextPatientId, nextVisitId) => {
+    resumeAttemptRef.current = "";
     setPatientId(nextPatientId);
     setVisitId(nextVisitId);
     setAssessmentId(createAssessmentId());
+    setSessionRegistered(false);
+    setSessionMetadata(null);
     setObservations([]);
     setSavedObservationCount(0);
-    setTriageResult(null);
-    setEvaluationCompleted(false);
+    setObservationsSaved(false);
     setError("");
     setMessage("");
     setDraft({ code: "", status: "NOT_ASSESSED", value: "", notes: "" });
@@ -237,13 +303,12 @@ export default function SymptomAssessment() {
 
     setObservations((current) => [...current, item]);
     setDraft({ code: "", status: "NOT_ASSESSED", value: "", notes: "" });
-    setTriageResult(null);
-    setEvaluationCompleted(false);
+    setObservationsSaved(false);
     setError("");
     setMessage("");
   };
 
-  const saveAndEvaluate = async () => {
+  const saveObservationsAndContinue = async () => {
     if (!token) {
       navigate("/login", { replace: true });
       return;
@@ -260,10 +325,23 @@ export default function SymptomAssessment() {
     setBusy(true);
     setError("");
     setMessage("");
-    setTriageResult(null);
-    setEvaluationCompleted(false);
+    setObservationsSaved(false);
 
     try {
+      if (!sessionRegistered) {
+        const sessionResponse = await apiRequest("/api/triage/assessment-sessions", {
+          method: "POST",
+          accessToken: token,
+          body: {
+            patient_id: patientId,
+            visit_id: visitId,
+            assessment_session_id: assessmentId,
+          },
+        });
+        setSessionRegistered(true);
+        setSessionMetadata(sessionResponse?.assessment_session || null);
+      }
+
       if (observations.length > savedObservationCount) {
         const unsaved = observations.slice(savedObservationCount);
         await apiRequest(`/api/nurse/visits/${encodeURIComponent(visitId)}/observations`, {
@@ -274,23 +352,11 @@ export default function SymptomAssessment() {
         setSavedObservationCount(observations.length);
       }
 
-      const evaluation = await apiRequest("/api/triage/evaluate-from-records", {
-        method: "POST",
-        accessToken: token,
-        body: { patient_id: patientId, visit_id: visitId, assessment_id: assessmentId },
-      });
-
-      const result = evaluation?.triage_result || null;
-      if (!result || typeof result !== "object") {
-        throw new Error("The clinical evaluator returned no structured result. Check the backend response before continuing.");
-      }
-
-      setTriageResult(result);
-      setEvaluationCompleted(true);
-      setMessage("Clinical observations saved and the draft clinical evaluator completed. Generate the disease prediction in the next section.");
+      setObservationsSaved(true);
+      setMessage("Clinical observations saved. Generate the research-only disease prediction below. This does not assign a clinical triage level.");
     } catch (err) {
-      console.error("CLINICAL EVALUATION ERROR:", err);
-      setError(err?.message || "Unable to save observations or run the clinical evaluator.");
+      console.error("SAVE CLINICAL OBSERVATIONS ERROR:", err);
+      setError(err?.message || "Unable to save clinical observations.");
     } finally {
       setBusy(false);
     }
@@ -303,7 +369,7 @@ export default function SymptomAssessment() {
           <div>
             <span>INTELLITRIAGE / NURSE WORKSPACE</span>
             <h1>Clinical Assessment & Disease Prediction</h1>
-            <p>Save structured clinical observations, review the draft clinical evaluator output, then generate the symptom-based ML prediction and doctor recommendations.</p>
+            <p>Save structured clinical observations to review draft rule findings, then generate the separate research-only disease prediction. Draft rules do not assign a final triage colour; doctor recommendations require approved clinical mappings.</p>
           </div>
           <button type="button" onClick={() => navigate("/dashboard")}>
             <ArrowLeft size={17} /> Dashboard
@@ -362,6 +428,7 @@ export default function SymptomAssessment() {
               <span>Patient ID</span><code>{patientId}</code>
               <span>Visit ID</span><code>{visitId}</code>
               <span>Assessment session ID</span><code>{assessmentId}</code>
+              {sessionRegistered && <><span>Session status</span><strong>{sessionMetadata?.session_status || "OPEN"}</strong><span>Created by</span><code>{sessionMetadata?.created_by || "Current staff user"}</code></>}
             </div>
           )}
           {!loading && patientId && patientVisits.length === 0 && (
@@ -467,8 +534,7 @@ export default function SymptomAssessment() {
                     disabled={index < savedObservationCount || busy}
                     onClick={() => {
                       setObservations((current) => current.filter((_, rowIndex) => rowIndex !== index));
-                      setEvaluationCompleted(false);
-                      setTriageResult(null);
+                      setObservationsSaved(false);
                     }}
                     aria-label="Remove unsaved observation"
                   >
@@ -481,14 +547,14 @@ export default function SymptomAssessment() {
 
           <div className="nurse-review-actions">
             <span>{savedObservationCount} of {observations.length} saved</span>
-            <button type="button" className="nurse-evaluate-button" onClick={saveAndEvaluate} disabled={busy || loading || !patientId || !visitId || observations.length === 0}>
-              {busy ? <RefreshCw size={17} /> : <BrainCircuit size={17} />}
-              {busy ? "Saving and evaluating..." : "Save observations and run clinical evaluator"}
+            <button type="button" className="nurse-evaluate-button" onClick={saveObservationsAndContinue} disabled={busy || loading || !patientId || !visitId || observations.length === 0}>
+              {busy ? <RefreshCw size={17} /> : <CheckCircle2 size={17} />}
+              {busy ? "Saving observations..." : "Save observations and continue"}
             </button>
           </div>
         </section>
 
-        {evaluationCompleted && selectedPatient && visitId && (
+        {observationsSaved && selectedPatient && visitId && (
           <NurseMlPredictionPanel
               key={`${patientId}-${visitId}-${assessmentId}`}
               patient={selectedPatient}
@@ -496,7 +562,7 @@ export default function SymptomAssessment() {
               patientId={patientId}
               visitId={visitId}
               assessmentId={assessmentId}
-              triageResult={triageResult}
+              observationRevision={savedObservationCount}
             />
         )}
       </div>

@@ -710,6 +710,8 @@ def request_doctor_assignment():
     doctor_user_id = _uuid(data.get("doctor_user_id"))
     raw_assessment_id = data.get("assessment_id")
     assessment_id = _uuid(raw_assessment_id) if raw_assessment_id else None
+    raw_session_id = data.get("assessment_session_id")
+    assessment_session_id = _uuid(raw_session_id) if raw_session_id else None
     raw_presentation_keys = data.get("presentation_keys")
     if raw_presentation_keys is None:
         raw_presentation_keys = [data.get("presentation_key")]
@@ -729,18 +731,23 @@ def request_doctor_assignment():
         return jsonify({"error": "Valid patient_id, visit_id and doctor_user_id are required"}), 400
     if raw_assessment_id and not assessment_id:
         return jsonify({"error": "A valid assessment_id is required when supplied"}), 400
+    if raw_session_id and not assessment_session_id:
+        return jsonify({"error": "A valid assessment_session_id is required when supplied"}), 400
+    if assessment_session_id and assessment_id and assessment_session_id != assessment_id:
+        return jsonify({"error": "assessment_id and assessment_session_id must identify the same assessment"}), 400
+    assessment_session_id = assessment_session_id or assessment_id
 
     try:
-        latest_prediction_rows = (
+        prediction_query = (
             client.table("disease_prediction_demo_results")
-            .select("id, prediction_output")
+            .select("id, prediction_output, assessment_session_id")
             .eq("patient_id", patient_id)
             .eq("visit_id", visit_id)
-            .order("created_at", desc=True)
-            .limit(1)
-            .execute()
-            .data
-            or []
+        )
+        if assessment_session_id:
+            prediction_query = prediction_query.eq("assessment_session_id", assessment_session_id)
+        latest_prediction_rows = (
+            prediction_query.order("created_at", desc=True).limit(1).execute().data or []
         )
         if not latest_prediction_rows:
             return jsonify({
@@ -807,7 +814,37 @@ def request_doctor_assignment():
         # If an assessment is supplied, it must belong to this exact patient
         # and visit. This prevents linking an assignment to another patient's
         # assessment or to a different visit belonging to the same patient.
-        if assessment_id:
+        if assessment_session_id:
+            session_result = (
+                client.table("assessment_sessions")
+                .select("id, patient_id, visit_id, session_status")
+                .eq("id", assessment_session_id)
+                .maybe_single()
+                .execute()
+            )
+            session = session_result.data
+            if session:
+                if (
+                    str(session.get("patient_id")) != patient_id
+                    or str(session.get("visit_id")) != visit_id
+                ):
+                    return jsonify({"error": "Assessment session does not belong to the selected patient and visit"}), 400
+                if session.get("session_status") != "OPEN":
+                    return jsonify({"error": "This assessment session is closed"}), 409
+            elif assessment_id:
+                # Backward compatibility for assignments linked to a saved
+                # triage assessment created before assessment_sessions existed.
+                assessment_result = (
+                    client.table("triage_assessments")
+                    .select("id, patient_id, visit_id")
+                    .eq("id", assessment_id)
+                    .maybe_single()
+                    .execute()
+                )
+                assessment = assessment_result.data
+                if not assessment or str(assessment.get("patient_id")) != patient_id or str(assessment.get("visit_id")) != visit_id:
+                    return jsonify({"error": "Assessment session does not belong to the selected patient and visit"}), 400
+        elif assessment_id:
             assessment_result = (
                 client.table("triage_assessments")
                 .select("id, patient_id, visit_id")
@@ -884,6 +921,7 @@ def request_doctor_assignment():
             "patient_id": patient_id,
             "visit_id": visit_id,
             "assessment_id": assessment_id,
+            "assessment_session_id": assessment_session_id,
             "prediction_result_id": str(latest_prediction_rows[0]["id"]),
             "doctor_user_id": doctor_user_id,
             "speciality": mapping["speciality"],
@@ -905,6 +943,10 @@ def request_doctor_assignment():
     except Exception as exc:
         print("DOCTOR ASSIGNMENT ERROR:", repr(exc))
         error_text = str(exc).lower()
+        if "assessment_sessions" in error_text and ("does not exist" in error_text or "schema cache" in error_text):
+            return jsonify({
+                "error": "Assessment-session database migration is not applied. Apply 20261218_create_assessment_sessions.sql first."
+            }), 503
         if "duplicate key value violates unique constraint" in error_text:
             return jsonify({
                 "error": "A duplicate assignment record already exists. Refresh the patient visit and try again."

@@ -3,7 +3,6 @@ import {
   Activity,
   CheckCircle2,
   ClipboardList,
-  FileText,
   RefreshCw,
   ShieldAlert,
   UserRound,
@@ -11,8 +10,8 @@ import {
 import { apiRequest } from "../services/api";
 import "./NursePredictionReadOnly.css";
 
-function display(value) {
-  return value === null || value === undefined || value === "" ? "Not recorded" : String(value);
+function display(value, fallback = "Not recorded") {
+  return value === null || value === undefined || value === "" ? fallback : String(value);
 }
 
 function formatDate(value) {
@@ -29,6 +28,21 @@ function formatDate(value) {
 
 function normalizeKey(value) {
   return String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function mappingStatusLabel(value) {
+  const labels = {
+    UNMAPPED: "No approved disease routes yet",
+    PARTIAL: "Some predicted conditions still need approved routes",
+    COMPLETE: "All predicted conditions have approved routes",
+    AWAITING_CLINICAL_MAPPING: "Waiting for clinician-approved disease routes",
+    PARTIALLY_MAPPED: "Some conditions are mapped; others need review",
+    ROUTES_READY: "Approved routes are ready for doctor matching",
+    INCOMPLETE_CANDIDATE_MAPPING_REQUIRES_REVIEW: "Review required before choosing a specialty",
+    APPROVED: "Approved route found",
+    INVALID_APPROVED_MAPPING: "The approved route needs correction",
+  };
+  return labels[value] || String(value || "Not available").replaceAll("_", " ");
 }
 
 function latestVital(records) {
@@ -173,7 +187,7 @@ export default function NurseMlPredictionPanel({
   patientId,
   visitId,
   assessmentId,
-  triageResult = null,
+  observationRevision = 0,
 }) {
   const token = sessionStorage.getItem("intellitriage_access_token") || "";
 
@@ -190,6 +204,9 @@ export default function NurseMlPredictionPanel({
 
   const [savedTriage, setSavedTriage] = useState(null);
   const [triageLoading, setTriageLoading] = useState(true);
+  const [draftTriage, setDraftTriage] = useState(null);
+  const [draftTriageLoading, setDraftTriageLoading] = useState(true);
+  const [draftTriageError, setDraftTriageError] = useState("");
 
   const [recommendations, setRecommendations] = useState([]);
   const [mappingMeta, setMappingMeta] = useState(null);
@@ -243,14 +260,14 @@ export default function NurseMlPredictionPanel({
       setObservations(Array.isArray(requests[2].value?.observations) ? requests[2].value.observations : []);
     } else {
       setObservations([]);
-      errors.push("Clinical observations could not be loaded.");
+      errors.push(requests[2].reason?.message || "Clinical observations could not be loaded.");
     }
 
     if (requests[3].status === "fulfilled") {
       setMedicalHistory(Array.isArray(requests[3].value?.medical_history) ? requests[3].value.medical_history : []);
     } else {
       setMedicalHistory([]);
-      errors.push("Medical history could not be loaded.");
+      errors.push(requests[3].reason?.message || "Medical history could not be loaded.");
     }
 
     setClinicalError(errors.join(" "));
@@ -280,13 +297,153 @@ export default function NurseMlPredictionPanel({
     }
   }, [token, assessmentId]);
 
+  const loadDraftTriage = useCallback(async () => {
+    if (!token || !patientId || !visitId || !assessmentId) {
+      setDraftTriage(null);
+      setDraftTriageLoading(false);
+      return;
+    }
+
+    setDraftTriageLoading(true);
+    setDraftTriageError("");
+    try {
+      const response = await apiRequest("/api/triage/evaluate-from-records", {
+        method: "POST",
+        accessToken: token,
+        body: {
+          patient_id: patientId,
+          visit_id: visitId,
+          assessment_id: assessmentId,
+        },
+      });
+      setDraftTriage(response?.triage_result || null);
+    } catch (error) {
+      setDraftTriage(null);
+      setDraftTriageError(error?.message || "Draft clinical review could not be loaded.");
+    } finally {
+      setDraftTriageLoading(false);
+    }
+  }, [token, patientId, visitId, assessmentId]);
+
+  const loadDoctorRecommendations = useCallback(async (candidates) => {
+    const normalizedCandidates = (Array.isArray(candidates) ? candidates : [])
+      .map((candidate) => {
+        const displayName = String(candidate?.condition || "").trim();
+        return {
+          presentation_key: displayName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "_")
+            .replace(/^_+|_+$/g, ""),
+          display_name: displayName,
+        };
+      })
+      .filter((candidate) => candidate.presentation_key);
+
+    setMappingError("");
+    setMappingMeta(null);
+    setRecommendations([]);
+    if (!normalizedCandidates.length || !token) {
+      setMappingLoading(false);
+      return;
+    }
+
+    setMappingLoading(true);
+    try {
+      // This is the clinical route registry API, not the Academic Demo API.
+      // It returns only active approved routes and eligible doctors.
+      const clinicalRouting = await apiRequest("/api/nurse/doctor-recommendations/batch", {
+        method: "POST",
+        accessToken: token,
+        body: { candidates: normalizedCandidates },
+      });
+
+      if (!Array.isArray(clinicalRouting?.recommendation_groups)) {
+        throw new Error(
+          "Clinical routing response is missing recommendation_groups. Check the backend doctor-recommendations/batch endpoint."
+        );
+      }
+
+      setMappingMeta({
+        recommendation_status: clinicalRouting.recommendation_status || "UNKNOWN",
+        mapping_completeness: clinicalRouting.mapping_completeness || "UNKNOWN",
+        candidate_results: Array.isArray(clinicalRouting.candidate_results)
+          ? clinicalRouting.candidate_results
+          : [],
+        primary_speciality: clinicalRouting.primary_speciality || null,
+        priority_decision: clinicalRouting.priority_decision || null,
+        priority_review_groups: Array.isArray(clinicalRouting.priority_review_groups)
+          ? clinicalRouting.priority_review_groups
+          : [],
+      });
+      setRecommendations(splitBySpecialityAndDepartment(clinicalRouting.recommendation_groups));
+    } catch (error) {
+      setMappingMeta(null);
+      setRecommendations([]);
+      setMappingError(error.message || "Approved clinical doctor recommendations could not be loaded.");
+    } finally {
+      setMappingLoading(false);
+    }
+  }, [token]);
+
+  const loadSavedPrediction = useCallback(async () => {
+    if (!token || !patientId || !visitId) {
+      setPrediction(null);
+      setPredictionLoading(false);
+      return;
+    }
+
+    setPredictionLoading(true);
+    setPredictionError("");
+    setMappingError("");
+    setMappingLoading(false);
+    setPrediction(null);
+    setRecommendations([]);
+    setMappingMeta(null);
+    setAssignmentStatuses({});
+    setAssignmentIds({});
+    setPredictionLinkErrors({});
+    setLinkingPredictionKey("");
+    setSelectedDoctors({});
+
+    try {
+      const query = new URLSearchParams({
+        patient_id: patientId,
+        visit_id: visitId,
+      });
+      if (assessmentId) query.set("assessment_id", assessmentId);
+      const response = await apiRequest(
+        `/api/ml-demo/predictions/latest?${query.toString()}`,
+        { accessToken: token }
+      );
+      const savedPrediction = response?.prediction;
+      if (!savedPrediction) return;
+
+      const restoredPrediction = {
+        ...savedPrediction,
+        saved_record: savedPrediction.saved_record || savedPrediction,
+        prediction_output: Array.isArray(savedPrediction.prediction_output)
+          ? savedPrediction.prediction_output
+          : [],
+        restored_from_history: true,
+      };
+      setPrediction(restoredPrediction);
+      await loadDoctorRecommendations(restoredPrediction.prediction_output);
+    } catch (error) {
+      setPredictionError(error.message || "Saved prediction could not be restored for this visit.");
+    } finally {
+      setPredictionLoading(false);
+    }
+  }, [token, patientId, visitId, assessmentId, loadDoctorRecommendations]);
+
   useEffect(() => {
     const timerId = window.setTimeout(() => {
       void loadClinicalInformation();
       void loadSavedTriage();
+      void loadDraftTriage();
+      void loadSavedPrediction();
     }, 0);
     return () => window.clearTimeout(timerId);
-  }, [loadClinicalInformation, loadSavedTriage]);
+  }, [loadClinicalInformation, loadSavedTriage, loadDraftTriage, loadSavedPrediction, observationRevision]);
 
   const generatePrediction = async () => {
     if (!token || !patientId || !visitId) {
@@ -318,70 +475,13 @@ export default function NurseMlPredictionPanel({
           patient_id: patientId,
           visit_id: visitId,
           assessment_id: assessmentId || null,
+          assessment_session_id: assessmentId || null,
         },
       });
 
       setPrediction(response);
       const candidates = Array.isArray(response?.prediction_output) ? response.prediction_output : [];
-
-      if (!candidates.length) {
-        setRecommendations([]);
-        setMappingMeta(null);
-        return;
-      }
-
-      setMappingLoading(true);
-      try {
-        // This is the clinical route registry API, not the Academic Demo API.
-        // The backend returns only active, approved disease-to-speciality routes
-        // and doctors who are approved, available, and on an active schedule.
-        const clinicalRouting = await apiRequest("/api/nurse/doctor-recommendations/batch", {
-          method: "POST",
-          accessToken: token,
-          body: {
-            candidates: candidates
-              .map((candidate) => {
-                const displayName = String(candidate.condition || "").trim();
-                return {
-                  presentation_key: displayName
-                    .toLowerCase()
-                    .replace(/[^a-z0-9]+/g, "_")
-                    .replace(/^_+|_+$/g, ""),
-                  display_name: displayName,
-                };
-              })
-              .filter((candidate) => candidate.presentation_key),
-          },
-        });
-
-        if (!Array.isArray(clinicalRouting?.recommendation_groups)) {
-          throw new Error(
-            "Clinical routing response is missing recommendation_groups. Check the backend doctor-recommendations/batch endpoint."
-          );
-        }
-
-        setMappingMeta({
-          recommendation_status: clinicalRouting.recommendation_status || "UNKNOWN",
-          mapping_completeness: clinicalRouting.mapping_completeness || "UNKNOWN",
-          candidate_results: Array.isArray(clinicalRouting.candidate_results)
-            ? clinicalRouting.candidate_results
-            : [],
-          primary_speciality: clinicalRouting.primary_speciality || null,
-          priority_decision: clinicalRouting.priority_decision || null,
-          priority_review_groups: Array.isArray(clinicalRouting.priority_review_groups)
-            ? clinicalRouting.priority_review_groups
-            : [],
-        });
-        setRecommendations(
-          splitBySpecialityAndDepartment(clinicalRouting.recommendation_groups)
-        );
-      } catch (error) {
-        setMappingMeta(null);
-        setRecommendations([]);
-        setMappingError(error.message || "Approved clinical doctor recommendations could not be loaded.");
-      } finally {
-        setMappingLoading(false);
-      }
+      await loadDoctorRecommendations(candidates);
     } catch (error) {
       setPredictionError(error.message || "Disease prediction could not be generated.");
     } finally {
@@ -464,6 +564,7 @@ export default function NurseMlPredictionPanel({
           patient_id: patientId,
           visit_id: visitId,
           assessment_id: assessmentId || null,
+          assessment_session_id: assessmentId || null,
           doctor_user_id: doctorUserId,
           presentation_keys: candidateKeys,
         },
@@ -604,31 +705,7 @@ export default function NurseMlPredictionPanel({
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="3" icon={FileText} title="Draft Clinical Evaluator Findings" />
-        <div className="nurse-prediction-muted" role="note">
-          Draft/shadow clinical evaluator output only. It is separate from the saved triage classification and must not be treated as a final diagnosis or urgency decision.
-        </div>
-        {triageResult && typeof triageResult === "object" ? (
-          <pre className="nurse-prediction-evaluator-output" style={{
-            margin: 0,
-            padding: "14px",
-            borderRadius: "10px",
-            background: "#f5f8fa",
-            color: "#263746",
-            fontSize: "12px",
-            lineHeight: 1.5,
-            whiteSpace: "pre-wrap",
-            overflowWrap: "anywhere",
-            maxHeight: "320px",
-            overflowY: "auto",
-          }}>{JSON.stringify(triageResult, null, 2)}</pre>
-        ) : (
-          <p className="nurse-prediction-muted">No draft evaluator findings were supplied by the assessment workflow.</p>
-        )}
-      </section>
-
-      <section className="nurse-prediction-section">
-        <SectionTitle number="4" icon={Activity} title="Disease Prediction" />
+        <SectionTitle number="3" icon={Activity} title="Disease Prediction" />
         {predictionError && <p className="nurse-prediction-inline-error">{predictionError}</p>}
         {!prediction ? (
           <div className="nurse-prediction-generate">
@@ -637,8 +714,9 @@ export default function NurseMlPredictionPanel({
               onClick={generatePrediction}
               disabled={predictionLoading || clinicalLoading || symptoms.length === 0}
             >
-              {predictionLoading ? "Generating prediction..." : "Generate Disease Prediction"}
+              {predictionLoading ? "Checking saved prediction..." : "Generate Disease Prediction"}
             </button>
+            {predictionLoading && <p className="nurse-prediction-muted">Checking this assessment for an existing saved prediction before generating a new one.</p>}
           </div>
         ) : (
           <>
@@ -654,60 +732,136 @@ export default function NurseMlPredictionPanel({
                 ))}
               </div>
             ) : <p className="nurse-prediction-muted">No disease candidates were returned.</p>}
+            <div className="nurse-prediction-prediction-placement" role="status">
+              <strong>Where this prediction appears</strong>
+              <p>This saved research prediction is linked to this patient visit and appears in Nurse Prediction History. The assigned doctor can see the same result after an approved clinical route exists, the nurse requests assignment, and the doctor accepts it.</p>
+            </div>
           </>
         )}
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="5" icon={ShieldAlert} title="Triage" />
-        <div className="nurse-prediction-triage-grid">
-          <article className={`nurse-prediction-triage red ${triageColour === "red" ? "active" : ""}`}>
-            <span className="nurse-prediction-triage-dot" />
-            <strong>RED</strong>
-            <small>Emergency</small>
-            {triageColour === "red" && <b>Current status</b>}
-          </article>
-          <article className={`nurse-prediction-triage yellow ${triageColour === "yellow" ? "active" : ""}`}>
-            <span className="nurse-prediction-triage-dot" />
-            <strong>YELLOW</strong>
-            <small>Urgent</small>
-            {triageColour === "yellow" && <b>Current status</b>}
-          </article>
-          <article className={`nurse-prediction-triage green ${triageColour === "green" ? "active" : ""}`}>
-            <span className="nurse-prediction-triage-dot" />
-            <strong>GREEN</strong>
-            <small>Routine</small>
-            {triageColour === "green" && <b>Current status</b>}
-          </article>
-        </div>
-        {triageLoading ? (
-          <p className="nurse-prediction-muted">Checking saved triage assessment...</p>
-        ) : triageColour ? (
-          <p className={`nurse-prediction-triage-current ${triageColour}`}>
-            Saved triage status: {triageColour.toUpperCase()} ({display(savedTriage?.urgency_level)})
-          </p>
+        <SectionTitle number="4" icon={ShieldAlert} title="Clinical Triage" />
+        {triageColour ? (
+          <>
+            <div className="nurse-prediction-triage-grid">
+              <article className={`nurse-prediction-triage red ${triageColour === "red" ? "active" : ""}`}>
+                <span className="nurse-prediction-triage-dot" />
+                <strong>RED</strong>
+                <small>Emergency</small>
+                {triageColour === "red" && <b>Current status</b>}
+              </article>
+              <article className={`nurse-prediction-triage yellow ${triageColour === "yellow" ? "active" : ""}`}>
+                <span className="nurse-prediction-triage-dot" />
+                <strong>YELLOW</strong>
+                <small>Urgent</small>
+                {triageColour === "yellow" && <b>Current status</b>}
+              </article>
+              <article className={`nurse-prediction-triage green ${triageColour === "green" ? "active" : ""}`}>
+                <span className="nurse-prediction-triage-dot" />
+                <strong>GREEN</strong>
+                <small>Routine</small>
+                {triageColour === "green" && <b>Current status</b>}
+              </article>
+            </div>
+            <p className={`nurse-prediction-triage-current ${triageColour}`}>
+              Saved triage status: {triageColour.toUpperCase()} ({display(savedTriage?.urgency_level)})
+            </p>
+          </>
         ) : (
-          <p className="nurse-prediction-muted">
-            No completed triage assessment is saved for this visit. No triage colour has been assigned.
-          </p>
+          <div className="nurse-prediction-clinical-review" role="status" aria-live="polite">
+            <div className="nurse-prediction-clinical-review-heading">
+              <div>
+                <strong>{triageLoading ? "Checking saved clinical triage" : "No final triage colour assigned"}</strong>
+                <span>The automated rules engine checks each visit. The current ruleset is in draft mode and needs one-time clinical approval before it can assign a final RED, YELLOW or GREEN colour.</span>
+              </div>
+              <button
+                type="button"
+                className="nurse-prediction-refresh"
+                onClick={loadDraftTriage}
+                disabled={draftTriageLoading || triageLoading}
+              >
+                <RefreshCw size={14} /> {draftTriageLoading ? "Reviewing..." : "Refresh review"}
+              </button>
+            </div>
+
+            {draftTriageError && <p className="nurse-prediction-inline-error" role="alert">{draftTriageError}</p>}
+            {draftTriageLoading && <p className="nurse-prediction-muted">Checking saved observations against draft review rules...</p>}
+
+            {!draftTriageLoading && draftTriage && (
+              <>
+                <p className="nurse-prediction-clinical-review-summary">
+                  {display(draftTriage.explanation?.summary, "Clinical review is pending.")}
+                </p>
+                {draftTriage.clinical_rule_review && (
+                  <>
+                    <p className="nurse-prediction-clinical-review-version">
+                      Draft ruleset: {display(draftTriage.clinical_rule_review.ruleset_version)} · Review status: {display(draftTriage.clinical_rule_review.clinical_approval_status, "PENDING")}
+                    </p>
+                    {draftTriage.clinical_rule_review.candidate_matches?.length > 0 && (
+                      <div className="nurse-prediction-draft-findings">
+                        <strong>Automated rule matches — draft only</strong>
+                        <ul>
+                          {draftTriage.clinical_rule_review.candidate_matches.map((item, index) => (
+                            <li key={`${item.rule_id || item.observation_name}-${index}`}>
+                              <b>{display(item.source_category)} · {display(item.rule_id)}</b>: {display(item.description)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {draftTriage.clinical_rule_review.high_risk_vital_signs?.length > 0 && (
+                      <div className="nurse-prediction-draft-findings">
+                        <strong>Automated vital-sign rule matches — draft only</strong>
+                        <ul>
+                          {draftTriage.clinical_rule_review.high_risk_vital_signs.map((item, index) => (
+                            <li key={`${item.rule_id || item.vital_sign}-${index}`}>
+                              <b>{display(item.vital_sign)}</b>: {display(item.value)} · {display(item.threshold)}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {draftTriage.clinical_rule_review.unassessed_observations?.length > 0 && (
+                      <p className="nurse-prediction-clinical-review-version">
+                        Unassessed or unknown findings: {draftTriage.clinical_rule_review.unassessed_observations.join(", ")}
+                      </p>
+                    )}
+                    {draftTriage.clinical_rule_review.candidate_matches?.length === 0 && draftTriage.clinical_rule_review.high_risk_vital_signs?.length === 0 && (
+                      <p className="nurse-prediction-muted">No draft candidate was returned. This does not establish low acuity or assign a routine status.</p>
+                    )}
+                  </>
+                )}
+                {draftTriage.missing_information?.length > 0 && (
+                  <p className="nurse-prediction-clinical-review-version">
+                    Missing information: {draftTriage.missing_information.join(", ")}
+                  </p>
+                )}
+              </>
+            )}
+
+            <p className="nurse-prediction-clinical-review-notice">
+              Approval applies to the ruleset, not to each patient's classification. The rules engine evaluates each saved visit automatically; while this ruleset remains DRAFT, its matches are shown for review only and no final colour is assigned. The separate disease prediction does not set urgency.
+            </p>
+          </div>
         )}
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="6" icon={UserRound} title="Doctor Mapped Result" />
+        <SectionTitle number="5" icon={UserRound} title="Doctor Mapped Result" />
         <p className="nurse-prediction-muted">
           Disease-to-speciality mapping uses active, clinically approved route records. Eligible doctors must have an approved profile, current availability and an active duty schedule. The nurse confirms the selected doctor; ML scores do not determine speciality priority.
         </p>
         {mappingError && <p className="nurse-prediction-inline-error">{mappingError}</p>}
         {mappingMeta && (
           <div className="nurse-prediction-mapping-summary" role="status">
-            <p><strong>Mapping completeness:</strong> {display(mappingMeta.mapping_completeness)}</p>
-            <p><strong>Recommendation status:</strong> {display(mappingMeta.recommendation_status)}</p>
+            <p><strong>Mapping completeness:</strong> {mappingStatusLabel(mappingMeta.mapping_completeness)}</p>
+            <p><strong>Recommendation status:</strong> {mappingStatusLabel(mappingMeta.recommendation_status)}</p>
             {mappingMeta.primary_speciality && (
               <p><strong>Clinician-prioritised speciality:</strong> {mappingMeta.primary_speciality}</p>
             )}
             {mappingMeta.priority_decision && (
-              <p><strong>Priority decision:</strong> {String(mappingMeta.priority_decision).replaceAll("_", " ")}</p>
+              <p><strong>Priority decision:</strong> {mappingStatusLabel(mappingMeta.priority_decision)}</p>
             )}
             {mappingMeta.candidate_results.some((item) => item.mapping_status !== "APPROVED") && (
               <div>
@@ -717,17 +871,17 @@ export default function NurseMlPredictionPanel({
                     .filter((item) => item.mapping_status !== "APPROVED")
                     .map((item) => (
                       <li key={item.presentation_key}>
-                        {display(item.display_name)} — {String(item.mapping_status || "UNKNOWN").replaceAll("_", " ")}
+                        {display(item.display_name)} — {mappingStatusLabel(item.mapping_status)}
                       </li>
                     ))}
                 </ul>
-                <p>Assignment requests are disabled until every returned prediction candidate has an active approved speciality mapping.</p>
+                <p className="nurse-prediction-mapping-next-step">A registered doctor profile alone does not create a disease route. An approved doctor must review each condition against a clinical source and save its department and specialty from Doctor Dashboard → Clinical Routing. Once every candidate has an approved route, the system can match doctors by their registered specialty, availability, and active schedule.</p>
               </div>
             )}
           </div>
         )}
         {!prediction ? (
-          <p className="nurse-prediction-muted">Generate the disease prediction to display mapped doctors.</p>
+          <p className="nurse-prediction-muted">{predictionLoading ? "Checking this visit for a saved prediction..." : "No saved prediction is available for this assessment yet. Generate a disease prediction to load its approved doctor routes."}</p>
         ) : mappingLoading ? (
           <p className="nurse-prediction-muted">Loading mapped doctors...</p>
         ) : recommendations.length ? (

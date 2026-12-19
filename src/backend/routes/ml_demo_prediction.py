@@ -7,6 +7,7 @@ model was not trained with vital-sign inputs.
 from __future__ import annotations
 
 import traceback
+import re
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
@@ -160,7 +161,7 @@ def create_ml_demo_prediction():
 
     patient_id = _uuid(data.get("patient_id"))
     visit_id = _uuid(data.get("visit_id"))
-    raw_assessment_id = data.get("assessment_id")
+    raw_assessment_id = data.get("assessment_id") or data.get("assessment_session_id")
     assessment_id = _uuid(raw_assessment_id) if raw_assessment_id else None
     if not patient_id or not visit_id:
         return jsonify({"error": "Valid patient_id and visit_id are required"}), 400
@@ -172,10 +173,11 @@ def create_ml_demo_prediction():
         if ownership_error:
             return ownership_error
 
+        session = None
         if assessment_id:
-            assessment_rows = (
-                admin.table("triage_assessments")
-                .select("id, patient_id, visit_id")
+            session_rows = (
+                admin.table("assessment_sessions")
+                .select("id, patient_id, visit_id, session_status")
                 .eq("id", assessment_id)
                 .eq("patient_id", patient_id)
                 .eq("visit_id", visit_id)
@@ -184,11 +186,28 @@ def create_ml_demo_prediction():
                 .data
                 or []
             )
-            
-            if not assessment_rows:
-                return jsonify({
-                    "error": "Assessment does not belong to the selected patient and visit"
-                }), 400
+            if session_rows:
+                session = session_rows[0]
+                if session.get("session_status") != "OPEN":
+                    return jsonify({"error": "This assessment session is closed."}), 409
+            else:
+                # Keep compatibility with completed assessments created before
+                # assessment_sessions was introduced.
+                assessment_rows = (
+                    admin.table("triage_assessments")
+                    .select("id, patient_id, visit_id")
+                    .eq("id", assessment_id)
+                    .eq("patient_id", patient_id)
+                    .eq("visit_id", visit_id)
+                    .limit(1)
+                    .execute()
+                    .data
+                    or []
+                )
+                if not assessment_rows:
+                    return jsonify({
+                        "error": "Assessment session does not belong to the selected patient and visit. Confirm the assessment-session migration is applied and retry."
+                    }), 400
 
         symptom_rows = (
             admin.table("patient_symptoms")
@@ -260,6 +279,7 @@ def create_ml_demo_prediction():
         record = {
             "patient_id": patient_id,
             "visit_id": visit_id,
+            "assessment_session_id": assessment_id if session else None,
             "created_by": str(user.id),
             "model_version": prediction["model_version"],
             "feature_schema_version": prediction["feature_schema_version"],
@@ -286,6 +306,7 @@ def create_ml_demo_prediction():
             "patient_id": patient_id,
             "visit_id": visit_id,
             "assessment_id": assessment_id,
+            "assessment_session_id": assessment_id if session else None,
             "model_version": metadata["model_version"],
             "feature_schema_version": metadata["feature_schema_version"],
             "input_snapshot_version": input_snapshot["snapshot_version"],
@@ -310,11 +331,191 @@ def create_ml_demo_prediction():
         print("CREATE ML DEMO PREDICTION ERROR:", repr(exc))
         traceback.print_exc()
         error_text = str(exc).lower()
+        error_code = str(getattr(exc, "code", "") or "").strip()
+        if "assessment_sessions" in error_text and any(
+            marker in error_text
+            for marker in (
+                "permission denied",
+                "row-level security",
+                "violates row-level security",
+            )
+        ):
+            return jsonify({
+                "error": (
+                    "Flask cannot read assessment_sessions with its service-role key. "
+                    "Apply the service_role SELECT grant from "
+                    "20261218_create_assessment_sessions.sql, then restart Flask."
+                ),
+                "error_code": error_code or "ASSESSMENT_SESSION_PERMISSION_DENIED",
+            }), 403
+        if "assessment_sessions" in error_text and ("does not exist" in error_text or "schema cache" in error_text):
+            return jsonify({
+                "error": "Assessment-session database migration is not applied. Apply 20261218_create_assessment_sessions.sql first."
+            }), 503
         if "input_snapshot" in error_text or "input_snapshot_version" in error_text:
             return jsonify({
                 "error": "Prediction snapshot database migration is not applied. Apply 20261217_prediction_snapshot_exact_assignment_link.sql first."
             }), 503
-        return jsonify({"error": "Unable to generate or save the research prediction"}), 500
+        if "assessment_session_id" in error_text and any(
+            marker in error_text
+            for marker in ("does not exist", "schema cache", "could not find")
+        ):
+            return jsonify({
+                "error": "Prediction session link is missing from Supabase. Apply 20261218_create_assessment_sessions.sql, then restart the backend."
+            }), 503
+        if any(marker in error_text for marker in ("permission denied", "row-level security", "violates row-level security")):
+            return jsonify({
+                "error": (
+                    "Supabase rejected the prediction write. The prediction table and "
+                    "service_role INSERT grant are present in this project. Restart Flask "
+                    "from the updated IntelliTriage workspace so it loads the secret-key "
+                    "header fix, and confirm its SUPABASE_URL and server key target this project."
+                ),
+                "error_code": error_code or "SUPABASE_PERMISSION_DENIED",
+            }), 403
+        if "disease_prediction_demo_results" in error_text and any(
+            marker in error_text
+            for marker in ("does not exist", "schema cache", "could not find")
+        ):
+            return jsonify({
+                "error": "The research prediction results table is missing. Apply 20261212_create_disease_prediction_demo_results.sql, then the related prediction migrations."
+            }), 503
+        if error_code == "42703" or "column" in error_text and ("does not exist" in error_text or "schema cache" in error_text):
+            return jsonify({
+                "error": "The Supabase prediction schema is missing a required column. Apply the prediction migrations from src/backend/migrations in date order, then restart Flask."
+            }), 503
+        if error_code == "23503" or "foreign key constraint" in error_text:
+            return jsonify({
+                "error": "Prediction data references a patient, visit, staff account, or assessment session that is missing or does not match. Refresh the selection and verify the related records."
+            }), 409
+
+        message = str(getattr(exc, "message", "") or exc).strip()
+        message = re.sub(
+            r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b",
+            "[record id]",
+            message,
+        )
+        message = re.sub(r"\s+", " ", message)[:240]
+        return jsonify({
+            "error": f"Unable to save the research prediction. Backend detail: {message or 'check the Flask prediction error log'}",
+            "error_code": error_code or "PREDICTION_SAVE_FAILED",
+        }), 500
+
+
+@ml_demo_prediction_bp.get("/api/ml-demo/predictions/latest")
+def get_latest_ml_demo_prediction():
+    """Restore the saved research prediction for the selected visit/session."""
+    _user, _role, clients, failure = _staff_context({"nurse"})
+    if failure:
+        return failure
+    admin, _user_client = clients
+
+    patient_id = _uuid(request.args.get("patient_id"))
+    visit_id = _uuid(request.args.get("visit_id"))
+    raw_assessment_id = request.args.get("assessment_id") or request.args.get(
+        "assessment_session_id"
+    )
+    assessment_id = _uuid(raw_assessment_id) if raw_assessment_id else None
+    if not patient_id or not visit_id:
+        return jsonify({"error": "Valid patient_id and visit_id are required"}), 400
+    if raw_assessment_id and not assessment_id:
+        return jsonify({"error": "assessment_id must be a valid UUID"}), 400
+
+    try:
+        _patient, _visit, ownership_error = _load_patient_visit(
+            admin, patient_id, visit_id
+        )
+        if ownership_error:
+            return ownership_error
+
+        if assessment_id:
+            session_rows = (
+                admin.table("assessment_sessions")
+                .select("id")
+                .eq("id", assessment_id)
+                .eq("patient_id", patient_id)
+                .eq("visit_id", visit_id)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+            legacy_assessments = []
+            if not session_rows:
+                legacy_assessments = (
+                    admin.table("triage_assessments")
+                    .select("id")
+                    .eq("id", assessment_id)
+                    .eq("patient_id", patient_id)
+                    .eq("visit_id", visit_id)
+                    .limit(1)
+                    .execute()
+                    .data
+                    or []
+                )
+            if not session_rows and not legacy_assessments:
+                return jsonify({
+                    "error": "Assessment session does not belong to the selected patient and visit."
+                }), 400
+
+        query = (
+            admin.table("disease_prediction_demo_results")
+            .select(
+                "id, patient_id, visit_id, assessment_session_id, prediction_output, "
+                "model_version, feature_schema_version, mode, score_type, created_at, "
+                "input_snapshot"
+            )
+            .eq("patient_id", patient_id)
+            .eq("visit_id", visit_id)
+            .order("created_at", desc=True)
+        )
+        if assessment_id:
+            # Prefer the explicit foreign key. The snapshot fallback restores
+            # records created before assessment_session_id was added, while
+            # still preventing a previous assessment's prediction from leaking
+            # into the currently selected session.
+            rows = query.limit(100).execute().data or []
+            record = next((
+                row for row in rows
+                if str(row.get("assessment_session_id") or "") == assessment_id
+                or str((row.get("input_snapshot") or {}).get("assessment_id") or "")
+                == assessment_id
+            ), None)
+        else:
+            rows = query.limit(1).execute().data or []
+            record = rows[0] if rows else None
+
+        if not record:
+            return jsonify({"prediction": None}), 200
+
+        # Do not return the private prediction-time symptom/vital snapshot from
+        # this restore endpoint; the panel only needs candidate and model data.
+        public_record = {
+            key: record.get(key)
+            for key in (
+                "id", "patient_id", "visit_id", "assessment_session_id",
+                "model_version", "feature_schema_version", "mode", "score_type",
+                "created_at",
+            )
+        }
+        return jsonify({
+            "prediction": {
+                **public_record,
+                "saved_record": public_record,
+                "prediction_output": record.get("prediction_output") or [],
+            }
+        }), 200
+    except Exception as exc:
+        print("GET LATEST ML DEMO PREDICTION ERROR:", repr(exc))
+        traceback.print_exc()
+        error_text = str(exc).lower()
+        if "assessment_sessions" in error_text and (
+            "does not exist" in error_text or "schema cache" in error_text
+        ):
+            return jsonify({
+                "error": "Assessment-session database migration is not applied. Apply 20261218_create_assessment_sessions.sql first."
+            }), 503
+        return jsonify({"error": "Unable to restore the saved prediction for this visit."}), 500
 
 
 @ml_demo_prediction_bp.get("/api/nurse/dashboard/ml-predictions")

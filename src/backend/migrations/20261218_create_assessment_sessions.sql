@@ -25,6 +25,14 @@ CREATE INDEX IF NOT EXISTS idx_assessment_sessions_visit
 ALTER TABLE public.assessment_sessions
     ENABLE ROW LEVEL SECURITY;
 
+-- SQL-created tables may not inherit the API role grants configured for
+-- Supabase's public schema. RLS policies alone do not grant table access.
+REVOKE ALL ON TABLE public.assessment_sessions FROM anon;
+GRANT SELECT, INSERT ON TABLE public.assessment_sessions TO authenticated;
+-- Flask's service-role client checks an existing open session before it saves
+-- a research prediction. It only needs SELECT on this table.
+GRANT SELECT ON TABLE public.assessment_sessions TO service_role;
+
 DROP POLICY IF EXISTS assessment_sessions_staff_read
     ON public.assessment_sessions;
 

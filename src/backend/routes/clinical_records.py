@@ -6,6 +6,7 @@ import re
 from services.auth_service import verify_user
 from config.supabase_client import get_authenticated_client
 from services.missing_info_service import check_missing_information
+from services.database_error_service import describe_database_error
 
 
 clinical_records_bp = Blueprint(
@@ -300,11 +301,18 @@ def record_medical_history():
         }), 201
 
     except Exception as error:
-        print("MEDICAL HISTORY INSERT ERROR:", repr(error))
-
-        return jsonify({
-            "error": "Unable to record medical history"
-        }), 500
+        print(
+            "MEDICAL HISTORY INSERT ERROR:",
+            type(error).__name__,
+            getattr(error, "code", ""),
+        )
+        message, status, code = describe_database_error(
+            error,
+            resource="medical history",
+            operation="save",
+            migration="20261212_create_medical_history.sql",
+        )
+        return jsonify({"error": message, "code": code}), status
 
 
 # 4. View medical history for a patient
@@ -336,11 +344,18 @@ def get_medical_history(patient_id):
         }), 200
 
     except Exception as error:
-        print("MEDICAL HISTORY RETRIEVAL ERROR:", repr(error))
-
-        return jsonify({
-            "error": "Unable to retrieve patient medical history"
-        }), 500
+        print(
+            "MEDICAL HISTORY RETRIEVAL ERROR:",
+            type(error).__name__,
+            getattr(error, "code", ""),
+        )
+        message, status, code = describe_database_error(
+            error,
+            resource="medical history",
+            operation="load",
+            migration="20261212_create_medical_history.sql",
+        )
+        return jsonify({"error": message, "code": code}), status
 
 
 # 5. Check completeness of a patient assessment

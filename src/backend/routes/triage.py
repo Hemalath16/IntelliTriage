@@ -679,6 +679,74 @@ def get_doctor_feedback_history(assessment_id):
         }), 500
 
 
+@triage_bp.route("/api/triage/assessment-sessions/latest", methods=["GET"])
+def resume_latest_assessment_session():
+    """Resume the current staff member's latest open visit assessment."""
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    patient_id = request.args.get("patient_id")
+    visit_id = request.args.get("visit_id")
+    if not valid_uuid(patient_id) or not valid_uuid(visit_id):
+        return jsonify({"error": "Valid patient_id and visit_id are required"}), 400
+
+    try:
+        client, role = get_user_client(user)
+        if not client:
+            return jsonify({"error": "Authentication required"}), 401
+        if role not in ALLOWED_ROLES:
+            return jsonify({"error": "Clinical staff access required"}), 403
+
+        visit_rows = (
+            client.table("visits")
+            .select("id, patient_id")
+            .eq("id", visit_id)
+            .limit(1)
+            .execute()
+            .data or []
+        )
+        if not visit_rows:
+            return jsonify({"error": "Visit not found"}), 404
+        if str(visit_rows[0].get("patient_id")) != str(patient_id):
+            return jsonify({"error": "Visit does not belong to this patient"}), 403
+
+        session_rows = (
+            client.table("assessment_sessions")
+            .select("id, patient_id, visit_id, created_by, session_status, created_at, updated_at")
+            .eq("patient_id", patient_id)
+            .eq("visit_id", visit_id)
+            .eq("created_by", str(user.id))
+            .eq("session_status", "OPEN")
+            .order("created_at", desc=True)
+            .limit(1)
+            .execute()
+            .data or []
+        )
+        if not session_rows:
+            return jsonify({"assessment_session": None, "observations": []}), 200
+
+        session = session_rows[0]
+        observations = (
+            client.table("clinical_observations")
+            .select(
+                "observation_id, visit_id, assessment_id, observation_code, "
+                "observation_name, value_type, status, boolean_value, "
+                "numeric_value, text_value, unit, notes, recorded_at, recorded_by"
+            )
+            .eq("visit_id", visit_id)
+            .eq("assessment_id", session["id"])
+            .order("recorded_at", desc=True)
+            .execute()
+            .data or []
+        )
+        return jsonify({"assessment_session": session, "observations": observations}), 200
+    except Exception as exc:
+        print("RESUME ASSESSMENT SESSION ERROR:", type(exc).__name__, getattr(exc, "code", ""))
+        return jsonify({"error": "Unable to resume the open assessment session"}), 500
+
+
 @triage_bp.route("/api/triage/assessment-sessions", methods=["POST"])
 def create_assessment_session():
     user, error = verify_user()
@@ -771,6 +839,26 @@ def create_assessment_session():
 
     except Exception as exc:
         print("CREATE ASSESSMENT SESSION ERROR:", repr(exc))
+        error_text = str(exc).lower()
+        if "assessment_sessions" in error_text and any(
+            marker in error_text
+            for marker in ("does not exist", "schema cache", "could not find the table")
+        ):
+            return jsonify({
+                "error": "The assessment-session database setup is missing. In Supabase SQL Editor, apply or rerun src/backend/migrations/20261218_create_assessment_sessions.sql, then restart the backend and retry."
+            }), 503
+        if any(marker in error_text for marker in ("permission denied", "row-level security", "violates row-level security")):
+            return jsonify({
+                "error": "Supabase denied access to the assessment session. Apply the session table grants and policies from 20261218_create_assessment_sessions.sql, and confirm this signed-in user has the nurse role in user_roles."
+            }), 403
+        if "foreign key" in error_text:
+            return jsonify({
+                "error": "The patient, visit, or staff account is missing from Supabase. Confirm the selected visit belongs to this patient and the staff account exists in Supabase Auth."
+            }), 400
+        if "duplicate key" in error_text:
+            return jsonify({
+                "error": "This assessment session ID already exists with different data. Refresh the page and start a new assessment session."
+            }), 409
         return jsonify({
-            "error": "Unable to create assessment session"
+            "error": "Unable to create assessment session. Check the backend log for CREATE ASSESSMENT SESSION ERROR and confirm the Supabase migration is applied."
         }), 500

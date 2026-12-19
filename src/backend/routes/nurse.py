@@ -7,6 +7,7 @@ from flask import Blueprint, request, jsonify
 
 from services.auth_service import verify_user
 from config.supabase_client import get_authenticated_client
+from services.database_error_service import describe_database_error
 
 
 nurse_bp = Blueprint("nurse", __name__)
@@ -918,11 +919,21 @@ def save_clinical_observations(visit_id):
         }), 201
 
     except Exception as error:
-        print("SAVE CLINICAL OBSERVATIONS ERROR:", repr(error))
-
-        return jsonify({
-            "error": "Failed to save clinical observations"
-        }), 500
+        print(
+            "SAVE CLINICAL OBSERVATIONS ERROR:",
+            type(error).__name__,
+            getattr(error, "code", ""),
+        )
+        message, status, code = describe_database_error(
+            error,
+            resource="clinical observations",
+            operation="save",
+            migration="20261209_add_assessment_scoped_observations.sql",
+            schema_prerequisite=(
+                "Confirm public.clinical_observations exists before applying that migration."
+            ),
+        )
+        return jsonify({"error": message, "code": code}), status
 
 
 # ==================================================
@@ -987,11 +998,21 @@ def get_clinical_observations(visit_id):
         }), 200
 
     except Exception as error:
-        print("GET CLINICAL OBSERVATIONS ERROR:", repr(error))
-
-        return jsonify({
-            "error": "Failed to retrieve clinical observations"
-        }), 500
+        print(
+            "GET CLINICAL OBSERVATIONS ERROR:",
+            type(error).__name__,
+            getattr(error, "code", ""),
+        )
+        message, status, code = describe_database_error(
+            error,
+            resource="clinical observations",
+            operation="load",
+            migration="20261209_add_assessment_scoped_observations.sql",
+            schema_prerequisite=(
+                "Confirm public.clinical_observations exists before applying that migration."
+            ),
+        )
+        return jsonify({"error": message, "code": code}), status
 
 
 # ==================================================

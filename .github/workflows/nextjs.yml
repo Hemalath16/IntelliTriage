@@ -41,7 +41,14 @@ jobs:
 
       - name: Build React application with Vite
         working-directory: src/frontend
-        run: npm run build -- --base=/IntelliTriage/
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+        run: |
+          if [ -z "$VITE_API_BASE_URL" ]; then
+            echo "Set the VITE_API_BASE_URL Actions variable to the deployed Flask API origin."
+            exit 1
+          fi
+          npm run build -- --base=/IntelliTriage/
 
       - name: Upload production build
         uses: actions/upload-pages-artifact@v3

@@ -28,6 +28,12 @@ ALTER TABLE public.visits
     ADD COLUMN IF NOT EXISTS pregnancy_assessed_at timestamptz,
     ADD COLUMN IF NOT EXISTS pregnancy_assessed_by uuid;
 
+-- PostgREST table privileges are separate from RLS policies. Preserve the
+-- existing row policies while ensuring clinical staff can issue the API calls.
+REVOKE ALL ON TABLE public.clinical_observations FROM anon;
+GRANT SELECT, INSERT ON TABLE public.clinical_observations TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.clinical_observations TO service_role;
+
 COMMENT ON COLUMN public.clinical_observations.assessment_id IS
     'UUID identifying the assessment session; repeated observation_code values are allowed.';
 COMMENT ON COLUMN public.visits.pregnancy_status IS
