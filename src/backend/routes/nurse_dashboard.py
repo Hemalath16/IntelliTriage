@@ -7,6 +7,11 @@ from flask import Blueprint, jsonify, request
 
 from services.auth_service import verify_user
 from config.supabase_client import get_authenticated_client
+from services.triage_result_visibility_service import (
+    CLASSIFICATION_ENABLED,
+    is_approved_final_classification,
+    prepare_triage_result_for_display,
+)
 
 
 nurse_dashboard_bp = Blueprint("nurse_dashboard", __name__)
@@ -215,27 +220,31 @@ def nurse_dashboard_overview():
 
         emergency_cases = []
         assessments_available = True
-        assessment_message = None
+        assessment_message = (
+            None if CLASSIFICATION_ENABLED else
+            "Final triage classifications are hidden while clinical approval is pending."
+        )
 
         try:
-            triage_result = (
-                client.table("triage_assessments")
-                .select(
-                    "id, patient_id, visit_id, "
-                    "urgency_level, created_at"
+            if CLASSIFICATION_ENABLED:
+                triage_result = (
+                    client.table("triage_assessments")
+                    .select("*")
+                    .eq("urgency_level", "Emergency")
+                    .order("created_at", desc=True)
+                    .limit(50)
+                    .execute()
                 )
-                .eq("urgency_level", "Emergency")
-                .order("created_at", desc=True)
-                .limit(50)
-                .execute()
-            )
 
-            emergency_cases = triage_result.data or []
-
-            emergency_cases = attach_patient_and_visit(
-                client,
-                emergency_cases
-            )
+                emergency_cases = [
+                    prepare_triage_result_for_display(row)
+                    for row in (triage_result.data or [])
+                    if is_approved_final_classification(row)
+                ]
+                emergency_cases = attach_patient_and_visit(
+                    client,
+                    emergency_cases
+                )
 
         except Exception as exc:
             assessments_available = False
@@ -253,11 +262,11 @@ def nurse_dashboard_overview():
 
         try:
             prediction_result = (
-                client.table("disease_prediction_results")
+                client.table("disease_prediction_demo_results")
                 .select(
-                    "id, patient_id, visit_id, assessment_id, "
+                    "id, patient_id, visit_id, assessment_session_id, "
                     "model_version, feature_schema_version, "
-                    "prediction_output, created_at"
+                    "prediction_output, mode, score_type, created_at"
                 )
                 .order("created_at", desc=True)
                 .limit(100)
@@ -318,6 +327,11 @@ def nurse_dashboard_overview():
 
             "predictions_available": predictions_available,
             "prediction_message": prediction_message,
+            "clinical_classification_status": (
+                "PENDING_CLINICAL_APPROVAL"
+                if not CLASSIFICATION_ENABLED
+                else "APPROVAL_REVIEW_REQUIRED"
+            ),
 
         }), 200
 

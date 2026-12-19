@@ -70,6 +70,12 @@
   font-size: 19px;
 }
 
+.doctor-review-card > h3 {
+  margin: 18px 0 8px;
+  color: #475569;
+  font-size: 14px;
+}
+
 .doctor-review-details {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -343,4 +349,37 @@
   .history-item-top {
     flex-direction: column;
   }
+}
+
+.doctor-vitals-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 10px;
+}
+
+.doctor-vitals-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #edf1f6;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.doctor-vitals-summary span,
+.doctor-vitals-recorded {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.doctor-vitals-summary strong {
+  color: #24334b;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.doctor-vitals-recorded {
+  margin: 12px 0 0;
 }

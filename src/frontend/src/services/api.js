@@ -16,6 +16,7 @@ function toApiError(data, status) {
   const error = new Error(
     data?.error ||
     data?.message ||
+    data?.details ||
     `Request failed with status ${status}`
   );
   error.status = status;

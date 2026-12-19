@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../services/api";
 
 import {
   Activity,
@@ -56,19 +57,26 @@ function getAssessmentId(item) {
 
 // Get evaluation status without inventing a result.
 function getEvaluationStatus(item) {
-  return item.evaluation_status || "Not available";
+  return item.classification_status || "PENDING_CLINICAL_APPROVAL";
 }
 
-// Get urgency only when supplied by the backend.
+// Never display an urgency without verified approval metadata.
 function getUrgencyLevel(item) {
+  if (
+    item.classification_status !== "APPROVED"
+    || !item.protocol_version
+    || !item.approval_reference
+  ) return "Pending clinical approval";
   return item.urgency_level || "Not available";
 }
 
 function AITriageResults() {
   const navigate = useNavigate();
+  const token = sessionStorage.getItem("intellitriage_access_token");
 
-  // Backend integration will populate these records.
-  const [assessments] = useState([]);
+  const [assessments, setAssessments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedAssessment, setSelectedAssessment] = useState(null);
@@ -77,10 +85,42 @@ function AITriageResults() {
   const totalAssessments = assessments.length;
 
   const completedAssessments = assessments.filter(
-    (item) =>
-      String(item.evaluation_status || "").toLowerCase() ===
-      "completed"
+    (item) => getUrgencyLevel(item) !== "Pending clinical approval"
   ).length;
+
+  useEffect(() => {
+    if (!token) {
+      navigate("/login", { replace: true });
+      return;
+    }
+
+    let active = true;
+    apiRequest("/api/nurse/assessment-history", { accessToken: token })
+      .then((response) => {
+        if (active) {
+          setAssessments(
+            Array.isArray(response?.assessment_history)
+              ? response.assessment_history
+              : []
+          );
+        }
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (error?.status === 401 || error?.status === 403) {
+          navigate("/login", { replace: true });
+          return;
+        }
+        setLoadError(error?.message || "Unable to retrieve saved triage assessments.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token, navigate]);
 
   // Search assessment records.
   const filteredAssessments = useMemo(() => {
@@ -229,7 +269,7 @@ function AITriageResults() {
             </div>
 
             <div>
-              <span>Completed Evaluations</span>
+              <span>Approved Classifications</span>
               <h2>{completedAssessments}</h2>
             </div>
 
@@ -290,7 +330,7 @@ function AITriageResults() {
                   <th>Patient Code</th>
                   <th>Patient ID</th>
                   <th>Visit ID</th>
-                  <th>Evaluation Status</th>
+                  <th>Classification Status</th>
                   <th>Urgency Level</th>
                   <th>Action</th>
                 </tr>
@@ -298,7 +338,15 @@ function AITriageResults() {
 
               <tbody>
 
-                {filteredAssessments.length > 0 ? (
+        {loadError ? (
+          <tr>
+            <td colSpan="7"><div className="ai-results-empty" role="alert">{loadError}</div></td>
+          </tr>
+        ) : loading ? (
+          <tr>
+            <td colSpan="7"><div className="ai-results-empty" role="status">Loading saved triage assessments...</div></td>
+          </tr>
+        ) : filteredAssessments.length > 0 ? (
 
                   filteredAssessments.map((item, index) => (
 
@@ -371,7 +419,7 @@ function AITriageResults() {
                         <p>
                           {searchTerm
                             ? "Try another search term or clear your search."
-                            : "Triage assessment records will appear here after backend integration."}
+                            : "No saved final triage assessments are available. Draft reviews remain pending clinical approval and do not appear as final classifications."}
                         </p>
 
                         {searchTerm && (

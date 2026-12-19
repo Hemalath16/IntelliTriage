@@ -22,6 +22,7 @@ import "./AdminDashboard.css";
 
 const menu = [
   { name: "Doctor Availability", icon: ShieldCheck, path: "/admin/doctor-availability" },
+  { name: "Academic Demo Mappings", icon: Stethoscope, path: "/admin/academic-demo-mappings" },
   { name: "Overview", icon: Activity },
   { name: "Staff Management", icon: Users, path: "/staff-management" },
   { name: "Registered Patients", icon: ClipboardList, path: "/registered-patients" },

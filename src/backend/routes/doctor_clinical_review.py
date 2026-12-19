@@ -4,6 +4,9 @@ from uuid import UUID
 
 from config.supabase_client import get_admin_client
 from services.auth_service import verify_user
+from services.triage_result_visibility_service import (
+    prepare_triage_result_for_display,
+)
 
 
 doctor_clinical_review_bp = Blueprint("doctor_clinical_review", __name__)
@@ -119,6 +122,27 @@ def get_assigned_clinical_record(assignment_id):
         patient_id = assignment.get("patient_id")
         visit_id = assignment.get("visit_id")
         assessment_id = assignment.get("assessment_id")
+        prediction = None
+        prediction_status = "NOT_LINKED"
+
+        prediction_id = assignment.get("prediction_result_id")
+        if prediction_id:
+            prediction_result = (
+                client.table("disease_prediction_demo_results")
+                .select(
+                    "id, patient_id, visit_id, model_version, feature_schema_version, "
+                    "prediction_output, input_features, input_snapshot, "
+                    "input_snapshot_version, mode, score_type, created_at"
+                )
+                .eq("id", str(prediction_id))
+                .eq("patient_id", patient_id)
+                .eq("visit_id", visit_id)
+                .limit(1)
+                .execute()
+            )
+            prediction_rows = prediction_result.data
+            prediction = prediction_rows[0] if prediction_rows else None
+            prediction_status = "AVAILABLE" if prediction else "LINKED_RECORD_MISSING"
 
         # Patient information
         patient_result = (
@@ -215,11 +239,18 @@ def get_assigned_clinical_record(assignment_id):
                 .eq("id", assessment_id)
                 .eq("patient_id", patient_id)
                 .eq("visit_id", visit_id)
-                .maybe_single()
+                # The Supabase client's maybe_single() can return None (rather
+                # than an empty response with data=None) when no row matches.
+                # This record is optional, so use a list response and unwrap it.
+                .limit(1)
                 .execute()
             )
 
-            triage_assessment = saved_assessment_result.data
+            saved_assessments = saved_assessment_result.data
+            triage_assessment = saved_assessments[0] if saved_assessments else None
+            triage_assessment = prepare_triage_result_for_display(
+                triage_assessment
+            )
 
         # Patient medical history is scoped to the assigned patient only.
         # These columns are used by the existing clinical_records.py API.
@@ -237,33 +268,72 @@ def get_assigned_clinical_record(assignment_id):
 
         # Feedback history is read from the existing triage urgency table.
         feedback_history = []
+        feedback_history_status = "NOT_APPLICABLE"
+        optional_warnings = []
 
         if assessment_id:
-            history_result = (
-                client.table("doctor_feedback_history")
-                .select(
-                    "id, assessment_id, doctor_id, "
-                    "doctor_feedback, corrected_urgency, "
-                    "correction_reason, reviewed_at"
+            try:
+                history_result = (
+                    client.table("doctor_feedback_history")
+                    .select(
+                        "id, assessment_id, doctor_id, "
+                        "doctor_feedback, corrected_urgency, "
+                        "correction_reason, reviewed_at"
+                    )
+                    .eq("assessment_id", assessment_id)
+                    .eq("doctor_id", str(user.id))
+                    .order("reviewed_at", desc=True)
+                    .execute()
                 )
-                .eq("assessment_id", assessment_id)
-                .order("reviewed_at", desc=True)
-                .execute()
-            )
-
-            feedback_history = history_result.data or []
+                feedback_history = history_result.data or []
+                if feedback_history:
+                    doctor_profile_rows = (
+                        client.table("staff_profiles")
+                        .select("full_name")
+                        .eq("user_id", str(user.id))
+                        .eq("role", "doctor")
+                        .limit(1)
+                        .execute()
+                        .data
+                        or []
+                    )
+                    doctor_name = (
+                        doctor_profile_rows[0].get("full_name")
+                        if doctor_profile_rows
+                        else None
+                    ) or "Assigned doctor"
+                    for item in feedback_history:
+                        item["doctor_name"] = doctor_name
+                feedback_history_status = "AVAILABLE"
+            except Exception as history_error:
+                # Prior triage feedback is optional context. A missing SELECT
+                # grant on this legacy table must not hide the assigned patient,
+                # visit, observations, or separate research prediction.
+                print("DOCTOR OPTIONAL FEEDBACK HISTORY UNAVAILABLE:", repr(history_error))
+                feedback_history_status = "UNAVAILABLE"
+                optional_warnings.append(
+                    "Earlier clinical triage feedback history could not be loaded. "
+                    "This does not prevent the assigned patient, visit, symptoms, vitals, or observations from loading."
+                )
 
         return jsonify({
             "assignment": assignment,
             "patient": patient,
             "visit": visit,
+            "prediction": prediction,
+            "prediction_status": prediction_status,
             "symptoms": symptoms,
             "vital_signs": vital_signs,
             "assessment_id": assessment_id,
             "clinical_observations": observations,
             "triage_assessment": triage_assessment,
+            "triage_assessment_status": (
+                "AVAILABLE" if triage_assessment is not None else "NOT_SAVED"
+            ),
             "medical_history": medical_history,
             "feedback_history": feedback_history,
+            "feedback_history_status": feedback_history_status,
+            "optional_warnings": optional_warnings,
             "ai_assessment_saved": triage_assessment is not None,
             "message": (
                 "Saved clinical assessment retrieved"

@@ -14,6 +14,8 @@
 .doctor-prediction-feedback-empty{padding:18px;text-align:center;color:#81949e;font-size:11px;line-height:1.6}
 .doctor-prediction-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin:14px 0;color:#718994;font-size:10px}
 .doctor-prediction-meta strong{color:#31566a}
+.doctor-prediction-model{margin:14px 0;color:#718994;font-size:11px}
+.doctor-prediction-model strong{color:#31566a}
 .doctor-prediction-candidates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
 .doctor-prediction-candidates article{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid #e7e1f1;border-radius:9px;background:#fbf9ff}
 .doctor-prediction-candidates small{color:#86749e;font-size:9px;font-weight:800;text-transform:uppercase}
@@ -21,7 +23,7 @@
 .doctor-prediction-candidates span{color:#827493;font-size:10px}
 .doctor-prediction-feedback-form{display:flex;flex-direction:column;gap:12px;margin-top:18px}
 .doctor-prediction-feedback-form h3{margin:0;color:#173d55;font-size:14px}
-.doctor-prediction-decision{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.doctor-prediction-decision{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .doctor-prediction-decision button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;border:1px solid #d9e5e7;border-radius:9px;background:#fff;color:#476473;font-size:12px;font-weight:800;cursor:pointer}
 .doctor-prediction-decision button.selected.agree{border-color:#16805b;background:#eaf7f0;color:#176b54}
 .doctor-prediction-decision button.selected.disagree{border-color:#bd5555;background:#fff0f0;color:#a33d43}
@@ -37,6 +39,7 @@
 .doctor-prediction-history strong{color:#08776f;font-size:10px}
 .doctor-prediction-history span,.doctor-prediction-history p{color:#718994;font-size:10px}
 .doctor-prediction-history p{margin:6px 0 0;line-height:1.5}
+.doctor-prediction-history p b{color:#345568}
 @media(max-width:650px){.doctor-prediction-candidates{grid-template-columns:1fr}.doctor-prediction-feedback-heading{align-items:flex-start;flex-wrap:wrap}.doctor-prediction-feedback-heading>button{margin-left:52px}.doctor-prediction-decision{grid-template-columns:1fr}}
 
 .doctor-prediction-decision button.selected.partial{border-color:#4d78a4;background:#edf4fb;color:#315f88}

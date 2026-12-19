@@ -407,7 +407,7 @@ export default function AssessmentHistory() {
                   <th>Patient ID</th>
                   <th>Visit ID</th>
                   <th>Possible Conditions</th>
-                  <th>Original Urgency</th>
+                  <th>Classification Status</th>
                   <th>Assessment Date</th>
                   <th>Action</th>
                 </tr>
@@ -459,7 +459,7 @@ export default function AssessmentHistory() {
 
                       <td>
                         <span className="history-status">
-                          {formatValue(item.urgency_level)}
+                          {formatValue(item.classification_status || "PENDING_CLINICAL_APPROVAL")}
                         </span>
                       </td>
 
@@ -633,11 +633,11 @@ export default function AssessmentHistory() {
 
                 <div className="assessment-detail-grid">
                   <div>
-                    <span>Original Urgency</span>
+                    <span>Classification Status</span>
 
                     <strong>
                       {formatValue(
-                        selectedAssessment.urgency_level
+                        selectedAssessment.classification_status || "PENDING_CLINICAL_APPROVAL"
                       )}
                     </strong>
                   </div>

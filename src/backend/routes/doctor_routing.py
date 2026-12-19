@@ -8,6 +8,9 @@ from flask import Blueprint, jsonify, request
 from config.supabase_client import get_admin_client
 from services.auth_service import verify_user
 from services.doctor_availability_service import availability_label, schedule_is_active
+from services.triage_result_visibility_service import (
+    is_approved_final_classification,
+)
 
 
 doctor_routing_bp = Blueprint("doctor_routing", __name__)
@@ -1109,13 +1112,15 @@ def my_assignment_requests():
         if assigned_assessment_ids:
             saved_assessments = (
                 client.table("triage_assessments")
-                .select("id, patient_id, visit_id, urgency_level")
+                .select("*")
                 .in_("id", assigned_assessment_ids)
                 .execute()
                 .data
                 or []
             )
             for saved in saved_assessments:
+                if not is_approved_final_classification(saved):
+                    continue
                 pair = (str(saved.get("patient_id")), str(saved.get("visit_id")))
                 urgency = str(saved.get("urgency_level") or "")
                 if pair in visit_pairs and urgency.casefold() == "emergency":

@@ -25,6 +25,12 @@ const URGENCY_LEVELS = [
   "Routine"
 ];
 
+const RESEARCH_FEEDBACK_LABELS = {
+  CORRECT: "Agree",
+  PARTIALLY_CORRECT: "Partially correct",
+  INCORRECT: "Disagree",
+};
+
 
 function formatValue(value) {
   if (value === null || value === undefined || value === "") {
@@ -61,6 +67,15 @@ function formatDate(value) {
   return date.toLocaleString("en-IN");
 }
 
+function vitalValue(value, unit) {
+  if (value === null || value === undefined || value === "") return "Not recorded";
+  return `${value} ${unit}`;
+}
+
+function isMeaningfulAvpu(value) {
+  return typeof value === "string" && ["A", "V", "P", "U"].includes(value.trim().toUpperCase());
+}
+
 
 export default function DoctorReview() {
   const navigate = useNavigate();
@@ -71,6 +86,7 @@ export default function DoctorReview() {
   );
 
   const [record, setRecord] = useState(null);
+  const [researchFeedbackData, setResearchFeedbackData] = useState(null);
 
   const [feedback, setFeedback] = useState("");
   const [correctedUrgency, setCorrectedUrgency] = useState("");
@@ -228,7 +244,6 @@ export default function DoctorReview() {
 
 
   const patient = record?.patient || {};
-  const visit = record?.visit || {};
   const assignment = record?.assignment || {};
   const triage = record?.triage_assessment || null;
 
@@ -241,7 +256,9 @@ export default function DoctorReview() {
     `${patient.first_name || ""} ${patient.last_name || ""}`.trim()
     || "Patient name unavailable"
   );
-
+  const bloodPressure = vitals?.systolic_bp == null && vitals?.diastolic_bp == null
+    ? "Not recorded"
+    : `${vitals?.systolic_bp ?? "--"}/${vitals?.diastolic_bp ?? "--"} mmHg`;
 
   return (
     <div className="doctor-review-page">
@@ -290,6 +307,13 @@ export default function DoctorReview() {
           </div>
         )}
 
+        {record?.optional_warnings?.map((warning, index) => (
+          <div className="doctor-review-alert" role="status" key={`${warning}-${index}`}>
+            <AlertCircle size={19} />
+            <span>{warning}</span>
+          </div>
+        ))}
+
 
         <section className="doctor-review-card">
 
@@ -311,11 +335,6 @@ export default function DoctorReview() {
             </div>
 
             <div>
-              <span>Patient ID</span>
-              <strong>{formatValue(patient.id)}</strong>
-            </div>
-
-            <div>
               <span>Date of birth</span>
               <strong>{formatValue(patient.date_of_birth)}</strong>
             </div>
@@ -323,11 +342,6 @@ export default function DoctorReview() {
             <div>
               <span>Gender</span>
               <strong>{formatValue(patient.gender)}</strong>
-            </div>
-
-            <div>
-              <span>Visit ID</span>
-              <strong>{formatValue(visit.id)}</strong>
             </div>
 
           </div>
@@ -345,11 +359,6 @@ export default function DoctorReview() {
           <div className="doctor-review-details">
 
             <div>
-              <span>Assignment ID</span>
-              <strong>{formatValue(assignment.id)}</strong>
-            </div>
-
-            <div>
               <span>Assignment status</span>
               <strong>{formatValue(assignment.assignment_status)}</strong>
             </div>
@@ -362,11 +371,6 @@ export default function DoctorReview() {
             <div>
               <span>Speciality</span>
               <strong>{formatValue(assignment.speciality)}</strong>
-            </div>
-
-            <div>
-              <span>Assessment ID</span>
-              <strong>{formatValue(record?.assessment_id)}</strong>
             </div>
 
             <div>
@@ -424,19 +428,20 @@ export default function DoctorReview() {
             <h2>Vital Signs</h2>
           </div>
 
-          {vitals ? (
-            <pre className="doctor-review-data">
-              {JSON.stringify(vitals, null, 2)}
-            </pre>
-          ) : (
-            <p className="doctor-review-empty">
-              No vital-sign record was found for this visit.
-            </p>
-          )}
+          {vitals ? <div className="doctor-vitals-summary">
+            <div><span>Heart rate</span><strong>{vitalValue(vitals.heart_rate, "bpm")}</strong></div>
+            <div><span>Blood pressure</span><strong>{bloodPressure}</strong></div>
+            <div><span>Temperature</span><strong>{vitalValue(vitals.temperature, "\u00b0C")}</strong></div>
+            <div><span>Respiratory rate</span><strong>{vitalValue(vitals.respiratory_rate, "/min")}</strong></div>
+            <div><span>Oxygen saturation</span><strong>{vitalValue(vitals.oxygen_saturation, "%")}</strong></div>
+            {isMeaningfulAvpu(vitals.avpu) && <div><span>AVPU</span><strong>{vitals.avpu.trim().toUpperCase()}</strong></div>}
+          </div> : <p className="doctor-review-empty">No vital-sign record was found for this visit.</p>}
+          {vitals?.recorded_at && <p className="doctor-vitals-recorded">Latest record | {formatDate(vitals.recorded_at)}</p>}
 
         </section>
 
 
+        {observations.length > 0 && (
         <section className="doctor-review-card">
 
           <div className="doctor-review-card-heading">
@@ -444,12 +449,7 @@ export default function DoctorReview() {
             <h2>Structured Clinical Observations</h2>
           </div>
 
-          {observations.length === 0 ? (
-            <p className="doctor-review-empty">
-              No structured observations were recorded for this assessment session.
-            </p>
-          ) : (
-            <div className="doctor-review-findings">
+          <div className="doctor-review-findings">
 
               {observations.map((item, index) => (
                 <article key={item.observation_id || index}>
@@ -481,12 +481,13 @@ export default function DoctorReview() {
                 </article>
               ))}
 
-            </div>
-          )}
+          </div>
 
         </section>
+        )}
 
 
+        {triage && (
         <section className="doctor-review-card">
 
           <div className="doctor-review-card-heading">
@@ -494,59 +495,38 @@ export default function DoctorReview() {
             <h2>AI Assessment Findings</h2>
           </div>
 
-          {!triage ? (
-            <div className="doctor-review-empty">
-              <strong>No saved AI assessment is available.</strong>
-              <p>
-                The current evaluator may return draft/shadow findings
-                without creating a saved triage assessment.
-                Review the clinical observations and patient records.
-                Do not treat missing AI output as a clinical finding.
-              </p>
-            </div>
-          ) : (
-            <div className="doctor-review-findings">
+          <div className="doctor-review-findings">
 
               <article>
-                <h3>Urgency level stored in assessment</h3>
-                <p>{formatValue(triage.urgency_level)}</p>
+                <h3>Clinical classification status</h3>
+                <p>{["DRAFT", "PENDING", "PENDING_CLINICAL_APPROVAL"].includes(String(triage.classification_status || "").toUpperCase())
+                  ? "Draft — awaiting clinical approval"
+                  : formatValue(triage.classification_status || "Status not recorded")}</p>
+                <small>
+                  {triage.classification_status === "APPROVED"
+                    && triage.protocol_version
+                    && triage.approval_reference
+                    ? `Protocol ${triage.protocol_version} · Final urgency: ${formatValue(triage.urgency_level)}`
+                    : "No final urgency is shown because this record has no verified protocol approval metadata."}
+                </small>
               </article>
 
-              <article>
-                <h3>Possible conditions</h3>
-                <pre className="doctor-review-data">
-                  {formatValue(triage.possible_conditions)}
-                </pre>
-              </article>
+              {triage.possible_conditions && <article><h3>Possible conditions</h3><p>{formatValue(triage.possible_conditions)}</p></article>}
 
-              <article>
-                <h3>Red flags</h3>
-                <pre className="doctor-review-data">
-                  {formatValue(triage.red_flags)}
-                </pre>
-              </article>
+              {triage.red_flags && <article><h3>Red flags</h3><p>{formatValue(triage.red_flags)}</p></article>}
 
-              <article>
-                <h3>Explanation</h3>
-                <pre className="doctor-review-data">
-                  {formatValue(triage.explanation)}
-                </pre>
-              </article>
+              {triage.explanation && <article><h3>Explanation</h3><p>{formatValue(triage.explanation)}</p></article>}
 
-              <article>
-                <h3>Missing information</h3>
-                <pre className="doctor-review-data">
-                  {formatValue(triage.missing_information)}
-                </pre>
-              </article>
+              {triage.missing_information && <article><h3>Missing information</h3><p>{formatValue(triage.missing_information)}</p></article>}
 
-            </div>
-          )}
+          </div>
 
         </section>
+        )}
         <DoctorDiseasePredictionFeedback
-  assignmentId={assignmentId}
-/>
+          assignmentId={assignmentId}
+          onDataLoaded={setResearchFeedbackData}
+        />
 
 
         {triage && (
@@ -689,45 +669,48 @@ export default function DoctorReview() {
             <h2>Previous Doctor Feedback</h2>
           </div>
 
-          {history.length === 0 ? (
-            <p className="doctor-review-empty">
-              No previous feedback records available.
-            </p>
+          <h3>Research prediction feedback</h3>
+          {researchFeedbackData?.error ? (
+            <p className="doctor-review-empty" role="status">Research feedback history could not be loaded.</p>
+          ) : !researchFeedbackData ? (
+            <p className="doctor-review-empty">Loading feedback history…</p>
+          ) : (researchFeedbackData.feedback_history || []).length === 0 ? (
+            <p className="doctor-review-empty">No research prediction feedback is recorded for this assignment.</p>
           ) : (
             <div className="feedback-history-list">
-
-              {history.map(item => (
-                <article
-                  className="feedback-history-item"
-                  key={item.id}
-                >
-
+              {(researchFeedbackData.feedback_history || []).map(item => (
+                <article className="feedback-history-item" key={item.id}>
                   <div className="history-item-top">
-                    <strong>
-                      {formatValue(item.doctor_feedback).toUpperCase()}
-                    </strong>
-
-                    <span>{formatDate(item.reviewed_at)}</span>
+                    <strong>{RESEARCH_FEEDBACK_LABELS[item.feedback_status] || "Feedback recorded"}</strong>
+                    <span>{formatDate(item.created_at)}</span>
                   </div>
-
-                  <p>
-                    <b>Corrected urgency:</b>{" "}
-                    {formatValue(item.corrected_urgency)}
-                  </p>
-
-                  <p>
-                    <b>Correction reason:</b>{" "}
-                    {formatValue(item.correction_reason)}
-                  </p>
-
-                  <p>
-                    <b>Doctor ID:</b>{" "}
-                    {formatValue(item.doctor_id)}
-                  </p>
-
+                  <p><b>Doctor:</b> {item.doctor_name || "Assigned doctor"}</p>
+                  <p><b>Predicted condition:</b> {(researchFeedbackData.prediction?.prediction_output || []).map(candidate => candidate.condition).filter(Boolean).join(", ") || "Not recorded"}</p>
+                  <p><b>Demonstration reference label:</b> {item.confirmed_diagnosis || "Not recorded"}</p>
+                  {item.feedback_notes && <p><b>Comments:</b> {item.feedback_notes}</p>}
                 </article>
               ))}
+            </div>
+          )}
 
+          <h3>Clinical triage review feedback</h3>
+          {record?.feedback_history_status === "UNAVAILABLE" ? (
+            <p className="doctor-review-empty" role="status">Clinical triage feedback history could not be loaded.</p>
+          ) : history.length === 0 ? (
+            <p className="doctor-review-empty">No clinical triage feedback is recorded for this assessment.</p>
+          ) : (
+            <div className="feedback-history-list">
+              {history.map(item => (
+                <article className="feedback-history-item" key={item.id}>
+                  <div className="history-item-top">
+                    <strong>{formatValue(item.doctor_feedback).toUpperCase()}</strong>
+                    <span>{formatDate(item.reviewed_at)}</span>
+                  </div>
+                  <p><b>Doctor:</b> {item.doctor_name || "Assigned doctor"}</p>
+                  {item.corrected_urgency && <p><b>Corrected urgency:</b> {item.corrected_urgency}</p>}
+                  {item.correction_reason && <p><b>Correction reason:</b> {item.correction_reason}</p>}
+                </article>
+              ))}
             </div>
           )}
 

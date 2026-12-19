@@ -24,6 +24,7 @@ import NurseClinicalReview from "./pages/NurseClinicalReview";
 import DoctorAvailability from "./pages/DoctorAvailability";
 import DoctorClinicalMappingApproval from "./pages/DoctorClinicalMappingApproval";
 import AdminDoctorAvailability from "./pages/AdminDoctorAvailability";
+import AdminAcademicDemoMappings from "./pages/AdminAcademicDemoMappings";
 import DoctorPatients from "./pages/dashboards/DoctorPatients";
 
 export default function App() {
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/doctor/availability" element={<DoctorAvailability />} />
         <Route path="/doctor/clinical-mappings" element={<DoctorClinicalMappingApproval />} />
         <Route path="/admin/doctor-availability" element={<AdminRoute><AdminDoctorAvailability /></AdminRoute>} />
+        <Route path="/admin/academic-demo-mappings" element={<AdminRoute><AdminAcademicDemoMappings /></AdminRoute>} />
         <Route path="/doctor-review/:assessmentId" element={<DoctorReview />} />
         <Route path="/doctor/assignments/:assignmentId/review" element={<DoctorReview />} />
         <Route path="/doctor/patients" element={<DoctorPatients />} />

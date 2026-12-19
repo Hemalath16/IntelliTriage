@@ -59,6 +59,15 @@ def get_sparse_model_metadata() -> dict[str, Any]:
     }
 
 
+def get_supported_disease_labels() -> list[str]:
+    """Return the complete, unique disease-label vocabulary of the active model."""
+    labels = _load_artifact().get("class_labels", [])
+    return sorted(
+        {str(label).strip() for label in labels if str(label).strip()},
+        key=str.casefold,
+    )
+
+
 def _top_class_feature_contributions(
     artifact: dict[str, Any],
     vector: Any,

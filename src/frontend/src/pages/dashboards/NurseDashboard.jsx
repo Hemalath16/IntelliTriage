@@ -180,7 +180,7 @@ export default function NurseDashboard({ staffName = "Nurse" }) {
           <Metric icon={Users} label="Registered Patients" value={loading ? "—" : patientCount} helper="Search and open patient records" tone="teal" onClick={() => navigate("/registered-patients")} />
           <Metric icon={CalendarDays} label="Create Visit" value={loading ? "—" : visitCount} helper="Continue an open visit or create once" tone="blue" onClick={() => navigate("/create-visit")} />
           <Metric icon={BrainCircuit} label="Prediction History" value={loading ? "—" : predictionCount} helper="Saved research-only predictions" tone="purple" onClick={() => scrollTo("nurse-prediction-history")} />
-          <Metric icon={AlertTriangle} label="Emergency Cases" value={loading ? "—" : emergencyCount} helper="Saved original Emergency assessments" tone="red" onClick={() => scrollTo("nurse-emergency-cases")} />
+          <Metric icon={AlertTriangle} label="Emergency Cases" value={loading ? "—" : emergencyCount} helper="Approved saved urgency classifications" tone="red" onClick={() => scrollTo("nurse-emergency-cases")} />
           <Metric icon={Stethoscope} label="Mapped Doctors" value={loading ? "—" : availableDoctors.length} helper="Approved routes and available doctors" tone="amber" onClick={() => scrollTo("nurse-mapped-doctors")} />
         </section>
 
@@ -197,8 +197,13 @@ export default function NurseDashboard({ staffName = "Nurse" }) {
           </section>
 
           <section className="nurse-complete-section" id="nurse-emergency-cases">
-            <PanelHeading eyebrow="CLINICAL ATTENTION" title="Emergency Cases" description="Original saved assessment urgency records." />
-            {errors.emergencies ? <EmptyState icon={AlertTriangle} title="Emergency records unavailable" detail={errors.emergencies} /> : emergencyCases.length === 0 ? <EmptyState icon={CheckCircle2} title="No saved Emergency assessments" detail="Saved Emergency assessments will appear here. This is not a live emergency alerting system." /> : <div className="nurse-complete-emergency-list">{emergencyCases.slice(0, 5).map((item) => <article key={item.id}><span><AlertTriangle size={17} /></span><div><strong>{fullName(item.patient)}</strong><small>{item.visit?.chief_complaint || "Complaint not recorded"}</small><em>{formatDate(item.created_at)}</em></div><button type="button" onClick={() => navigate("/nurse/clinical-review", { state: { patient: item.patient, visit_id: item.visit_id, visit: item.visit, assessment_id: item.id } })}>Review</button></article>)}</div>}
+            <PanelHeading eyebrow="CLINICAL ATTENTION" title="Emergency Cases" description="Only verified, approved triage classifications appear here." />
+            {overview?.clinical_classification_status === "PENDING_CLINICAL_APPROVAL" && (
+              <p className="nurse-complete-disclaimer" role="note">
+                Automated triage classification is pending clinical approval. Historical urgency values without approval evidence are not shown as final emergency cases.
+              </p>
+            )}
+            {errors.emergencies ? <EmptyState icon={AlertTriangle} title="Emergency records unavailable" detail={errors.emergencies} /> : emergencyCases.length === 0 ? <EmptyState icon={CheckCircle2} title="No approved Emergency classifications" detail="Unapproved or historical urgency values are withheld. This panel is not a live emergency alerting system." /> : <div className="nurse-complete-emergency-list">{emergencyCases.slice(0, 5).map((item) => <article key={item.id}><span><AlertTriangle size={17} /></span><div><strong>{fullName(item.patient)}</strong><small>{item.visit?.chief_complaint || "Complaint not recorded"}</small><em>{formatDate(item.created_at)}</em></div><button type="button" onClick={() => navigate("/nurse/clinical-review", { state: { patient: item.patient, visit_id: item.visit_id, visit: item.visit, assessment_id: item.id } })}>Review</button></article>)}</div>}
             <p className="nurse-complete-emergency-note">A suspected emergency requires immediate care under facility protocol. Do not wait for dashboard updates.</p>
           </section>
         </div>

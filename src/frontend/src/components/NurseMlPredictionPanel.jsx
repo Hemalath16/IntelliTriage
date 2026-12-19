@@ -32,12 +32,16 @@ function normalizeKey(value) {
 
 function mappingStatusLabel(value) {
   const labels = {
-    UNMAPPED: "No approved disease routes yet",
-    PARTIAL: "Some predicted conditions still need approved routes",
-    COMPLETE: "All predicted conditions have approved routes",
-    AWAITING_CLINICAL_MAPPING: "Waiting for clinician-approved disease routes",
-    PARTIALLY_MAPPED: "Some conditions are mapped; others need review",
-    ROUTES_READY: "Approved routes are ready for doctor matching",
+    UNMAPPED: "No academic demo mapping matches these candidates",
+    PARTIAL: "Some predicted conditions have no demo mapping yet",
+    COMPLETE: "All predicted conditions have demo mappings",
+    AWAITING_DEMO_MAPPING: "Academic demonstration mapping not configured.",
+    DEMO_CONFIGURED: "Academic demo mapping found",
+    DEMO_ROUTES_READY: "Academic demo mappings are ready for doctor matching",
+    PARTIALLY_CONFIGURED: "Some conditions are mapped; others need demo configuration",
+    AWAITING_CLINICAL_MAPPING: "Clinician review needed for clinical routing",
+    PARTIALLY_MAPPED: "Some conditions are mapped; others need clinical review",
+    ROUTES_READY: "Approved clinical routes are ready for doctor matching",
     INCOMPLETE_CANDIDATE_MAPPING_REQUIRES_REVIEW: "Review required before choosing a specialty",
     APPROVED: "Approved route found",
     INVALID_APPROVED_MAPPING: "The approved route needs correction",
@@ -216,6 +220,7 @@ export default function NurseMlPredictionPanel({
   const [assigningKey, setAssigningKey] = useState("");
   const [assignmentStatuses, setAssignmentStatuses] = useState({});
   const [assignmentIds, setAssignmentIds] = useState({});
+  const [existingAssignments, setExistingAssignments] = useState([]);
   const [predictionLinkErrors, setPredictionLinkErrors] = useState({});
   const [linkingPredictionKey, setLinkingPredictionKey] = useState("");
 
@@ -349,33 +354,47 @@ export default function NurseMlPredictionPanel({
 
     setMappingLoading(true);
     try {
-      // This is the clinical route registry API, not the Academic Demo API.
-      // It returns only active approved routes and eligible doctors.
-      const clinicalRouting = await apiRequest("/api/nurse/doctor-recommendations/batch", {
+      // This nurse workflow is explicitly the academic demo path. Clinical
+      // routing remains separate and continues to use the approved registry.
+      const demoRouting = await apiRequest("/api/nurse/demo-routing/recommendations/batch", {
         method: "POST",
         accessToken: token,
         body: { candidates: normalizedCandidates },
       });
 
-      if (!Array.isArray(clinicalRouting?.recommendation_groups)) {
+      if (!Array.isArray(demoRouting?.recommendation_groups)) {
         throw new Error(
-          "Clinical routing response is missing recommendation_groups. Check the backend doctor-recommendations/batch endpoint."
+          "Academic demo routing response is missing recommendation_groups. Check the backend demo-routing endpoint."
         );
       }
 
       setMappingMeta({
-        recommendation_status: clinicalRouting.recommendation_status || "UNKNOWN",
-        mapping_completeness: clinicalRouting.mapping_completeness || "UNKNOWN",
-        candidate_results: Array.isArray(clinicalRouting.candidate_results)
-          ? clinicalRouting.candidate_results
+        routing_mode: demoRouting.routing_mode || "ACADEMIC_DEMO_ONLY",
+        notice: demoRouting.notice || "ACADEMIC DEMONSTRATION ONLY. Not clinically validated.",
+        recommendation_status: demoRouting.recommendation_status || "UNKNOWN",
+        mapping_completeness: demoRouting.mapping_completeness || "UNKNOWN",
+        candidate_results: Array.isArray(demoRouting.candidate_results)
+          ? demoRouting.candidate_results
           : [],
-        primary_speciality: clinicalRouting.primary_speciality || null,
-        priority_decision: clinicalRouting.priority_decision || null,
-        priority_review_groups: Array.isArray(clinicalRouting.priority_review_groups)
-          ? clinicalRouting.priority_review_groups
-          : [],
+        primary_speciality: null,
+        priority_decision: null,
+        priority_review_groups: [],
       });
-      setRecommendations(splitBySpecialityAndDepartment(clinicalRouting.recommendation_groups));
+      setRecommendations(splitBySpecialityAndDepartment(demoRouting.recommendation_groups));
+
+      if (patientId && visitId) {
+        const params = new URLSearchParams({ patient_id: patientId, visit_id: visitId });
+        if (assessmentId) params.set("assessment_session_id", assessmentId);
+        try {
+          const savedAssignments = await apiRequest(
+            `/api/nurse/demo-routing/assignments?${params.toString()}`,
+            { accessToken: token }
+          );
+          setExistingAssignments(Array.isArray(savedAssignments?.assignments) ? savedAssignments.assignments : []);
+        } catch {
+          setExistingAssignments([]);
+        }
+      }
     } catch (error) {
       setMappingMeta(null);
       setRecommendations([]);
@@ -383,7 +402,7 @@ export default function NurseMlPredictionPanel({
     } finally {
       setMappingLoading(false);
     }
-  }, [token]);
+  }, [token, patientId, visitId, assessmentId]);
 
   const loadSavedPrediction = useCallback(async () => {
     if (!token || !patientId || !visitId) {
@@ -401,6 +420,7 @@ export default function NurseMlPredictionPanel({
     setMappingMeta(null);
     setAssignmentStatuses({});
     setAssignmentIds({});
+    setExistingAssignments([]);
     setPredictionLinkErrors({});
     setLinkingPredictionKey("");
     setSelectedDoctors({});
@@ -463,6 +483,7 @@ export default function NurseMlPredictionPanel({
     setMappingMeta(null);
     setAssignmentStatuses({});
     setAssignmentIds({});
+    setExistingAssignments([]);
     setPredictionLinkErrors({});
     setLinkingPredictionKey("");
     setSelectedDoctors({});
@@ -536,7 +557,8 @@ export default function NurseMlPredictionPanel({
     const candidateKeys = group.candidate_keys || [];
     const firstCandidateKey = candidateKeys[0];
 
-    if (mappingMeta?.mapping_completeness !== "COMPLETE") {
+    const isAcademicDemo = mappingMeta?.routing_mode === "ACADEMIC_DEMO_ONLY";
+    if (!isAcademicDemo && mappingMeta?.mapping_completeness !== "COMPLETE") {
       setMappingError("Doctor assignment is blocked because one or more predicted diseases do not have an active approved speciality mapping.");
       return;
     }
@@ -557,7 +579,9 @@ export default function NurseMlPredictionPanel({
     setAssigningKey(groupKey);
     setMappingError("");
     try {
-      const response = await apiRequest("/api/nurse/doctor-assignments", {
+      const response = await apiRequest(isAcademicDemo
+        ? "/api/nurse/demo-routing/assignments"
+        : "/api/nurse/doctor-assignments", {
         method: "POST",
         accessToken: token,
         body: {
@@ -567,6 +591,8 @@ export default function NurseMlPredictionPanel({
           assessment_session_id: assessmentId || null,
           doctor_user_id: doctorUserId,
           presentation_keys: candidateKeys,
+          speciality: group.speciality,
+          department: group.department,
         },
       });
 
@@ -579,6 +605,7 @@ export default function NurseMlPredictionPanel({
 
       setAssignmentIds((current) => ({ ...current, [groupKey]: assignmentId }));
       setAssignmentStatuses((current) => ({ ...current, [groupKey]: status }));
+      setExistingAssignments((current) => [response.assignment, ...current.filter((item) => item.id !== assignmentId)]);
 
       try {
         await linkSavedPredictionToAssignment(assignmentId, groupKey);
@@ -734,7 +761,7 @@ export default function NurseMlPredictionPanel({
             ) : <p className="nurse-prediction-muted">No disease candidates were returned.</p>}
             <div className="nurse-prediction-prediction-placement" role="status">
               <strong>Where this prediction appears</strong>
-              <p>This saved research prediction is linked to this patient visit and appears in Nurse Prediction History. The assigned doctor can see the same result after an approved clinical route exists, the nurse requests assignment, and the doctor accepts it.</p>
+              <p>This saved research prediction is linked to this patient visit and appears in Nurse Prediction History. In academic demo mode, the assigned test doctor can review the same result after the nurse requests an assignment and the doctor accepts it.</p>
             </div>
           </>
         )}
@@ -773,7 +800,7 @@ export default function NurseMlPredictionPanel({
             <div className="nurse-prediction-clinical-review-heading">
               <div>
                 <strong>{triageLoading ? "Checking saved clinical triage" : "No final triage colour assigned"}</strong>
-                <span>The automated rules engine checks each visit. The current ruleset is in draft mode and needs one-time clinical approval before it can assign a final RED, YELLOW or GREEN colour.</span>
+                <span>Draft clinical rules are available for clinician review. No urgency category is assigned while the protocol and rules await clinical approval.</span>
               </div>
               <button
                 type="button"
@@ -841,56 +868,107 @@ export default function NurseMlPredictionPanel({
             )}
 
             <p className="nurse-prediction-clinical-review-notice">
-              Approval applies to the ruleset, not to each patient's classification. The rules engine evaluates each saved visit automatically; while this ruleset remains DRAFT, its matches are shown for review only and no final colour is assigned. The separate disease prediction does not set urgency.
+              This is a draft comparison of saved observations for clinician review. It does not assign urgency or a final triage colour. Disease prediction is separate and does not set urgency.
             </p>
           </div>
         )}
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="5" icon={UserRound} title="Doctor Mapped Result" />
+        <SectionTitle number="5" icon={UserRound} title="Academic Demo Doctor Matching" />
         <p className="nurse-prediction-muted">
-          Disease-to-speciality mapping uses active, clinically approved route records. Eligible doctors must have an approved profile, current availability and an active duty schedule. The nurse confirms the selected doctor; ML scores do not determine speciality priority.
+          Academic demonstration mapping only — not clinically validated. Matching doctors come from the separate demo registry; clinical route approvals are not changed or bypassed.
         </p>
-        {mappingError && <p className="nurse-prediction-inline-error">{mappingError}</p>}
+        {mappingError && (
+          <div className="nurse-prediction-inline-error" role="alert">
+            <p>Could not check academic demo mappings: {mappingError}</p>
+            <button
+              type="button"
+              className="nurse-prediction-refresh"
+              onClick={() => loadDoctorRecommendations(prediction?.prediction_output)}
+              disabled={mappingLoading || !prediction?.prediction_output?.length}
+            >
+              <RefreshCw size={14} /> {mappingLoading ? "Checking..." : "Retry route check"}
+            </button>
+          </div>
+        )}
         {mappingMeta && (
           <div className="nurse-prediction-mapping-summary" role="status">
-            <p><strong>Mapping completeness:</strong> {mappingStatusLabel(mappingMeta.mapping_completeness)}</p>
-            <p><strong>Recommendation status:</strong> {mappingStatusLabel(mappingMeta.recommendation_status)}</p>
-            {mappingMeta.primary_speciality && (
-              <p><strong>Clinician-prioritised speciality:</strong> {mappingMeta.primary_speciality}</p>
-            )}
-            {mappingMeta.priority_decision && (
-              <p><strong>Priority decision:</strong> {mappingStatusLabel(mappingMeta.priority_decision)}</p>
-            )}
-            {mappingMeta.candidate_results.some((item) => item.mapping_status !== "APPROVED") && (
+            <div className="nurse-prediction-mapping-summary-heading">
               <div>
-                <strong>Predicted diseases requiring mapping review</strong>
+                <strong>Demo mapping lookup: {mappingStatusLabel(mappingMeta.mapping_completeness)}</strong>
+                <span>{mappingMeta.mapping_completeness === "UNMAPPED"
+                  ? "No active academic demo mapping matches these predicted conditions yet."
+                  : mappingMeta.mapping_completeness === "PARTIAL"
+                    ? "Configured demo conditions can still show a matching doctor; unmapped candidates are listed separately."
+                    : "Checking approved test-doctor profiles, availability and schedules."}</span>
+              </div>
+              <button
+                type="button"
+                className="nurse-prediction-refresh"
+                onClick={() => loadDoctorRecommendations(prediction?.prediction_output)}
+                disabled={mappingLoading || !prediction?.prediction_output?.length}
+              >
+                <RefreshCw size={14} /> {mappingLoading ? "Checking..." : "Refresh demo matches"}
+              </button>
+            </div>
+            <p><strong>Mode:</strong> ACADEMIC DEMONSTRATION ONLY · NOT CLINICALLY VALIDATED</p>
+            <p><strong>Doctor match:</strong> {mappingStatusLabel(mappingMeta.recommendation_status)}</p>
+            {mappingMeta.candidate_results.some((item) =>
+              item.mapping_status !== "DEMO_CONFIGURED"
+              || item.recommendation_status === "NO_ELIGIBLE_DOCTOR"
+            ) && (
+              <div>
+                <strong>Predicted condition routing status</strong>
                 <ul>
                   {mappingMeta.candidate_results
-                    .filter((item) => item.mapping_status !== "APPROVED")
+                    .filter((item) =>
+                      item.mapping_status !== "DEMO_CONFIGURED"
+                      || item.recommendation_status === "NO_ELIGIBLE_DOCTOR"
+                    )
                     .map((item) => (
                       <li key={item.presentation_key}>
-                        {display(item.display_name)} — {mappingStatusLabel(item.mapping_status)}
+                        {display(item.display_name)}: {item.status_message || mappingStatusLabel(item.mapping_status)}
                       </li>
                     ))}
                 </ul>
-                <p className="nurse-prediction-mapping-next-step">A registered doctor profile alone does not create a disease route. An approved doctor must review each condition against a clinical source and save its department and specialty from Doctor Dashboard → Clinical Routing. Once every candidate has an approved route, the system can match doctors by their registered specialty, availability, and active schedule.</p>
+                {mappingMeta.candidate_results.some((item) => item.mapping_status !== "DEMO_CONFIGURED") && (
+                  <div className="nurse-prediction-mapping-next-step" role="note">
+                    <strong>Next steps</strong>
+                    <ol>
+                      <li>Ask an administrator to open <b>Academic Demo Mappings</b>.</li>
+                      <li>Configure the condition, department, and an existing approved test-doctor specialty after the academic association is confirmed.</li>
+                      <li>Return here and choose <b>Refresh demo matches</b>. Clinical routing remains separate.</li>
+                    </ol>
+                    <span>Demo mappings do not establish clinical validity or change the clinical route registry.</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
         {!prediction ? (
-          <p className="nurse-prediction-muted">{predictionLoading ? "Checking this visit for a saved prediction..." : "No saved prediction is available for this assessment yet. Generate a disease prediction to load its approved doctor routes."}</p>
+          <p className="nurse-prediction-muted">{predictionLoading ? "Checking this visit for a saved prediction..." : "No saved prediction is available for this assessment yet. Generate or load a saved prediction to check academic demo mappings."}</p>
         ) : mappingLoading ? (
-          <p className="nurse-prediction-muted">Loading mapped doctors...</p>
+          <p className="nurse-prediction-muted">Loading academic demo matches...</p>
         ) : recommendations.length ? (
           <div className="nurse-prediction-doctor-list">
             {recommendations.map((group) => {
               const groupKey = group.group_key;
               const doctors = Array.isArray(group.available_doctors) ? group.available_doctors : [];
-              const requestedStatus = assignmentStatuses[groupKey];
-              const canRequest = mappingMeta?.mapping_completeness === "COMPLETE" && Boolean(group.candidate_keys?.length) && Boolean(group.department) && doctors.length > 0;
+              const otherDoctors = Array.isArray(group.other_doctors) ? group.other_doctors : [];
+              const existingAssignment = existingAssignments.find((item) =>
+                group.candidate_keys?.includes(item.presentation_key)
+                && normalizeKey(item.speciality) === normalizeKey(group.speciality)
+                && normalizeKey(item.department) === normalizeKey(group.department)
+                && ["REQUESTED", "ACCEPTED", "COMPLETED"].includes(item.assignment_status)
+              );
+              const requestedStatus = assignmentStatuses[groupKey] || existingAssignment?.assignment_status;
+              const canRequest = mappingMeta?.routing_mode === "ACADEMIC_DEMO_ONLY"
+                && Boolean(group.candidate_keys?.length)
+                && Boolean(group.department)
+                && doctors.length > 0
+                && !requestedStatus;
               return (
                 <article className="nurse-prediction-doctor-card" key={groupKey}>
                   <div className="nurse-prediction-doctor-header">
@@ -908,8 +986,11 @@ export default function NurseMlPredictionPanel({
                   </div>
                   {group.presentations?.length > 0 && (
                     <p className="nurse-prediction-mapped-candidates">
-                      Mapped conditions: {group.presentations.map((item) => item.display_name).filter(Boolean).join(", ")}
+                      Demo-mapped conditions: {group.presentations.map((item) => item.display_name).filter(Boolean).join(", ")}
                     </p>
+                  )}
+                  {group.demo_only && (
+                    <p className="nurse-prediction-clinical-review-notice">Academic demonstration mapping — not clinically validated.</p>
                   )}
                   {requestedStatus ? (
                     <div className="nurse-prediction-requested">
@@ -961,19 +1042,29 @@ export default function NurseMlPredictionPanel({
                     </div>
                   ) : (
                     <p className="nurse-prediction-muted">
-                      {mappingMeta?.mapping_completeness !== "COMPLETE"
-                        ? "Doctor selection is disabled until all predicted diseases have approved speciality mappings."
-                        : group.department
-                          ? "No approved doctor is currently available on an active schedule for this speciality."
-                          : "The approved mapping response did not identify one department for this group."}
+                      {group.department
+                        ? "Matching specialty exists, but no eligible doctor is currently available."
+                        : "The academic demo mapping did not identify a department."}
                     </p>
+                  )}
+                  {otherDoctors.length > 0 && (
+                    <div className="nurse-prediction-mapping-next-step" role="note">
+                      <strong>Matching test doctors (not currently eligible)</strong>
+                      <ul>
+                        {otherDoctors.map((doctor) => (
+                          <li key={doctor.user_id}>
+                            {display(doctor.full_name)} — {display(doctor.specialization)} · {display(doctor.availability_status)} · {doctor.schedule_active_now ? "On shift" : "No active shift now"}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   )}
                 </article>
               );
             })}
           </div>
         ) : (
-          <p className="nurse-prediction-muted">No mapped speciality and doctor results were returned.</p>
+          <p className="nurse-prediction-muted">No doctor recommendations are available yet. Check the route status above, then refresh after any route review.</p>
         )}
       </section>
     </main>
@@ -981,6 +1072,11 @@ export default function NurseMlPredictionPanel({
 }
 
 function triageColourFromSavedRecord(record) {
+  if (
+    record?.classification_status !== "APPROVED"
+    || !record?.protocol_version
+    || !record?.approval_reference
+  ) return "";
   const urgency = normalizeKey(record?.urgency_level);
   if (urgency === "emergency") return "red";
   if (urgency === "urgent") return "yellow";

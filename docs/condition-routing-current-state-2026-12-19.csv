@@ -1,0 +1,10 @@
+predicted_condition,canonical_condition,department,specialty,route_status,approval_status,clinical_reference,matching_eligible_doctors,missing_configuration
+AIDS,aids,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"
+Alcoholic Hepatitis,alcoholic_hepatitis,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"
+Bronchial Asthma,bronchial_asthma,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"
+GERD,gerd,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"
+Heart Attack,heart_attack,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"
+Hepatitis C,hepatitis_c,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"
+Hypertension,hypertension,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"
+Jaundice,jaundice,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"
+Pneumonia,pneumonia,,,,,,0,"No approved clinical route; candidate requires qualified clinical review; no currently eligible doctor"

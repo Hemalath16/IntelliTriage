@@ -4,7 +4,7 @@ from uuid import UUID
 import re
 
 from services.auth_service import verify_user
-from config.supabase_client import get_authenticated_client
+from config.supabase_client import get_admin_client, get_authenticated_client
 from services.triage_engine_service import (
     run_triage_engine,
     validate_engine_output
@@ -12,6 +12,10 @@ from services.triage_engine_service import (
 
 from services.clinical_observation_contract_service import (
     build_current_observation_snapshot_from_database_rows,
+)
+from services.triage_result_visibility_service import (
+    CLASSIFICATION_ENABLED,
+    prepare_triage_result_for_display,
 )
 
 triage_bp = Blueprint("triage", __name__)
@@ -404,6 +408,15 @@ def save_triage_assessment():
             assessment_id,
         )
 
+        if not CLASSIFICATION_ENABLED:
+            return jsonify({
+                "error": "Final clinical classification is disabled pending approved protocol and release evidence.",
+                "evaluation_status": engine_result.get("evaluation_status"),
+                "classification_status": "PENDING_CLINICAL_APPROVAL",
+                "urgency_level": None,
+                "triage_result": prepare_triage_result_for_display(engine_result),
+            }), 409
+
         if engine_result.get("evaluation_status") != "completed":
             return jsonify({
                 "error": "Clinical evaluation is not completed. Assessment was not saved.",
@@ -488,7 +501,9 @@ def get_triage_assessment(assessment_id):
                 "assessment_status": "NOT_SAVED"
             }), 404
 
-        return jsonify({"assessment": rows[0]}), 200
+        return jsonify({
+            "assessment": prepare_triage_result_for_display(rows[0])
+        }), 200
     except Exception as error:
         print("TRIAGE RETRIEVE ERROR:", repr(error))
         return jsonify({"error": "Unable to retrieve triage assessment"}), 500
@@ -621,11 +636,80 @@ def get_patient_assessment_history(patient_id):
 
         return jsonify({
             "patient_id": patient_id,
-            "assessment_history": result.data
+            "assessment_history": [
+                prepare_triage_result_for_display(row)
+                for row in (result.data or [])
+            ]
         }), 200
 
     except Exception as error:
         print("ASSESSMENT HISTORY ERROR:", repr(error))
+        return jsonify({
+            "error": "Unable to retrieve assessment history"
+        }), 500
+
+
+# Nurse history list used by the assessment-history and triage-results pages.
+@triage_bp.route("/api/nurse/assessment-history", methods=["GET"])
+def get_nurse_assessment_history():
+    user, error = verify_user()
+
+    if error:
+        return jsonify({"error": error}), 401
+
+    try:
+        client, role = get_user_client(user)
+
+        if not client:
+            return jsonify({"error": "Authentication token is required"}), 401
+
+        if role != "nurse":
+            return jsonify({"error": "Nurse access required"}), 403
+
+        assessments = (
+            client.table("triage_assessments")
+            .select(
+                "id, patient_id, visit_id, urgency_level, possible_conditions, "
+                "red_flags, explanation, missing_information, created_at"
+            )
+            .order("created_at", desc=True)
+            .execute()
+            .data
+            or []
+        )
+
+        patient_ids = list({
+            row.get("patient_id")
+            for row in assessments
+            if row.get("patient_id")
+        })
+        patients_by_id = {}
+
+        if patient_ids:
+            patient_rows = (
+                client.table("patients")
+                .select("id, first_name, last_name, patient_code")
+                .in_("id", patient_ids)
+                .execute()
+                .data
+                or []
+            )
+            patients_by_id = {
+                row["id"]: row
+                for row in patient_rows
+                if row.get("id")
+            }
+
+        history = []
+        for row in assessments:
+            item = dict(row)
+            item["patient"] = patients_by_id.get(item.get("patient_id"))
+            history.append(prepare_triage_result_for_display(item))
+
+        return jsonify({"assessment_history": history}), 200
+
+    except Exception as error:
+        print("NURSE ASSESSMENT HISTORY ERROR:", repr(error))
         return jsonify({
             "error": "Unable to retrieve assessment history"
         }), 500
@@ -656,6 +740,21 @@ def get_doctor_feedback_history(assessment_id):
                 "error": "Only doctors can access feedback history"
             }), 403
 
+        authorized_assignments = (
+            get_admin_client()
+            .table("doctor_assignments")
+            .select("id")
+            .eq("assessment_id", assessment_id)
+            .eq("doctor_user_id", str(user.id))
+            .in_("assignment_status", ["ACCEPTED", "COMPLETED"])
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not authorized_assignments:
+            return jsonify({"error": "Assessment not found for this doctor"}), 404
+
         result = (
             client.table("doctor_feedback_history")
             .select(
@@ -663,6 +762,7 @@ def get_doctor_feedback_history(assessment_id):
                 "corrected_urgency, correction_reason, reviewed_at"
             )
             .eq("assessment_id", assessment_id)
+            .eq("doctor_id", str(user.id))
             .order("reviewed_at", desc=True)
             .execute()
         )

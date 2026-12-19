@@ -747,9 +747,24 @@ def get_assigned_doctor_prediction(assignment_id: str):
             }), 409
 
         prediction = prediction_rows[0]
+        doctor_profile_rows = (
+            admin.table("staff_profiles")
+            .select("full_name")
+            .eq("user_id", str(user.id))
+            .eq("role", "doctor")
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        doctor_name = (
+            doctor_profile_rows[0].get("full_name")
+            if doctor_profile_rows
+            else None
+        ) or "Assigned doctor"
         feedback = (
             admin.table("disease_prediction_feedback")
-            .select("id, feedback_status, confirmed_diagnosis, feedback_notes, doctor_user_id, created_at")
+            .select("id, feedback_status, confirmed_diagnosis, feedback_notes, created_at")
             .eq("prediction_result_id", str(prediction["id"]))
             .eq("assignment_id", assignment_id)
             .eq("doctor_user_id", str(user.id))
@@ -758,6 +773,8 @@ def get_assigned_doctor_prediction(assignment_id: str):
             .data
             or []
         )
+        for item in feedback:
+            item["doctor_name"] = doctor_name
         return jsonify({
             "assignment": assignment,
             "prediction": prediction,

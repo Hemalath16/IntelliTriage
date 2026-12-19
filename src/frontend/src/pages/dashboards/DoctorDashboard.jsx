@@ -39,7 +39,13 @@ function statusClass(status) {
 }
 
 function isEmergency(record) {
-  const urgency = record?.triage_assessment?.urgency_level;
+  const triage = record?.triage_assessment;
+  if (
+    triage?.classification_status !== "APPROVED"
+    || !triage?.protocol_version
+    || !triage?.approval_reference
+  ) return false;
+  const urgency = triage.urgency_level;
   return String(urgency || "").trim().toLowerCase() === "emergency";
 }
 
