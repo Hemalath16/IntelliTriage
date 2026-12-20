@@ -544,10 +544,20 @@ def _get_pregnancy_red_matches(observations, patient, vital_signs):
     return matches
 
 
-def _get_yellow_observation_matches(observations):
+def _get_yellow_observation_matches(observations, patient=None):
     matches = []
 
     for name, (rule_id, description) in YELLOW_OBSERVATION_RULES.items():
+
+        if (
+            name == "pregnancy_referred_for_complications"
+            and (
+                not isinstance(patient, dict)
+                or str(patient.get("pregnancy_status") or "").strip().upper()
+                != "PREGNANT"
+            )
+        ):
+            continue
 
         if _is_yes(observations, name):
             matches.append(
@@ -652,13 +662,42 @@ def evaluate_adult_iitt_rules(
         )
         return result
 
+    # Evaluate observation-only criteria before validating unrelated patient,
+    # symptom and vital-sign fields. A missing measurement must not erase a
+    # separately recorded RED observation. These remain draft candidates only.
+    observation_map = _observation_map(observations)
+    observation_red_matches, observation_unresolved = (
+        _get_red_observation_matches(observation_map)
+    )
+    observation_yellow_matches = (
+        [] if observation_red_matches
+        else _get_yellow_observation_matches(observation_map, patient)
+    )
+
     context_values = [patient, symptoms, vital_signs]
     context_supplied = any(value is not None for value in context_values)
 
     if context_supplied and not all(
         value is not None for value in context_values
     ):
-        return _empty_result(
+        if isinstance(patient, dict):
+            observation_red_matches.extend(
+                _get_red_measurement_matches(
+                    observation_map,
+                    patient,
+                    vital_signs if isinstance(vital_signs, dict) else {},
+                )
+            )
+            observation_red_matches.extend(
+                _get_pregnancy_red_matches(
+                    observation_map,
+                    patient,
+                    vital_signs if isinstance(vital_signs, dict) else {},
+                )
+            )
+            if observation_red_matches:
+                observation_yellow_matches = []
+        result = _empty_result(
             status="incomplete",
             reason="The complete assessment context was not supplied.",
             validation_errors=[
@@ -667,6 +706,11 @@ def evaluate_adult_iitt_rules(
             observations=observations,
             unresolved_context=["incomplete_assessment_context"],
         )
+        result["candidate_matches"] = (
+            observation_red_matches or observation_yellow_matches
+        )
+        result["unresolved_criteria"] = observation_unresolved
+        return result
 
     unassessed = [
         item["observation_name"]
@@ -684,6 +728,8 @@ def evaluate_adult_iitt_rules(
             ],
         )
         result["unassessed_observations"] = unassessed
+        result["candidate_matches"] = observation_red_matches or observation_yellow_matches
+        result["unresolved_criteria"] = observation_unresolved
         return result
 
     context_validation = validate_adult_iitt_input(
@@ -706,6 +752,19 @@ def evaluate_adult_iitt_rules(
         )
         result["unassessed_observations"] = unassessed
         result["assessment_context_received"] = True
+        contextual_red = []
+        if isinstance(patient, dict):
+            contextual_red = _get_red_measurement_matches(
+                observation_map, patient,
+                vital_signs if isinstance(vital_signs, dict) else {},
+            )
+            contextual_red.extend(_get_pregnancy_red_matches(
+                observation_map, patient,
+                vital_signs if isinstance(vital_signs, dict) else {},
+            ))
+        all_red_matches = observation_red_matches + contextual_red
+        result["candidate_matches"] = all_red_matches or observation_yellow_matches
+        result["unresolved_criteria"] = observation_unresolved
         return result
 
     normalized_patient = dict(patient)
@@ -723,17 +782,14 @@ def evaluate_adult_iitt_rules(
     if isinstance(avpu, str):
         normalized_vitals["avpu"] = avpu.strip().upper()
 
-    observation_map = _observation_map(observations)
-
     unresolved_context = []
 
     if normalized_patient.get("pregnancy_status") in (None, "UNKNOWN"):
         unresolved_context.append("pregnancy_status_unknown")
 
     # Step 1: RED candidate matches.
-    red_matches, unresolved_criteria = _get_red_observation_matches(
-        observation_map
-    )
+    red_matches = observation_red_matches
+    unresolved_criteria = observation_unresolved
 
     red_matches.extend(
         _get_red_measurement_matches(
@@ -758,7 +814,7 @@ def evaluate_adult_iitt_rules(
 
     if not red_matches:
         yellow_matches = _get_yellow_observation_matches(
-            observation_map
+            observation_map, normalized_patient
         )
         candidate_matches.extend(yellow_matches)
 

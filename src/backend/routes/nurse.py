@@ -8,6 +8,7 @@ from flask import Blueprint, request, jsonify
 from services.auth_service import verify_user
 from config.supabase_client import get_authenticated_client
 from services.database_error_service import describe_database_error
+from services.assessment_session_context_service import find_assessment_session
 
 
 nurse_bp = Blueprint("nurse", __name__)
@@ -481,6 +482,10 @@ def record_vital_signs(visit_id):
             "error": "Valid JSON data is required"
         }), 400
 
+    assessment_session_id = data.get("assessment_session_id")
+    if assessment_session_id and not validate_uuid(assessment_session_id):
+        return jsonify({"error": "Invalid assessment session ID"}), 400
+
     fields = [
         "temperature",
         "heart_rate",
@@ -567,6 +572,8 @@ def record_vital_signs(visit_id):
             "recorded_by": user.id,
             **values
         }
+        if assessment_session_id:
+            vital_record["assessment_session_id"] = assessment_session_id
 
         result = (
             client.table("vital_signs")
@@ -611,6 +618,10 @@ def get_vital_signs(visit_id):
             "error": "Invalid visit ID"
         }), 400
 
+    assessment_session_id = request.args.get("assessment_session_id")
+    if assessment_session_id and not validate_uuid(assessment_session_id):
+        return jsonify({"error": "Invalid assessment session ID"}), 400
+
     try:
         visit = get_visit(client, visit_id)
 
@@ -619,12 +630,19 @@ def get_vital_signs(visit_id):
                 "error": "Visit not found"
             }), 404
 
-        result = (
+        if assessment_session_id and not find_assessment_session(
+            client, assessment_session_id, visit_id, visit.get("patient_id")
+        ):
+            return jsonify({"error": "Assessment session does not belong to this patient and visit"}), 400
+
+        query = (
             client.table("vital_signs")
             .select("*")
             .eq("visit_id", visit_id)
-            .execute()
         )
+        if assessment_session_id:
+            query = query.eq("assessment_session_id", assessment_session_id)
+        result = query.execute()
 
         return jsonify({
             "message": "Vital signs retrieved successfully",

@@ -100,7 +100,9 @@ function createAssessmentId() {
   // Fallback for older browsers; modern supported browsers use randomUUID().
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
     const random = Math.floor(Math.random() * 16);
-    return (char === "x" ? random : (random & 0x3) | 0x8).toString(16);
+
+
+  return (char === "x" ? random : (random & 0x3) | 0x8).toString(16);
   });
 }
 
@@ -112,6 +114,10 @@ function formatDate(value) {
 
 function getPatientName(patient) {
   return `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim() || "Patient name unavailable";
+}
+
+function displayStatus(value) {
+  return value ? String(value).replaceAll("_", " ") : "Not provided";
 }
 
 
@@ -126,9 +132,11 @@ export default function SymptomAssessment() {
   const [visits, setVisits] = useState([]);
   const [patientId, setPatientId] = useState(initialPatient?.id || "");
   const [visitId, setVisitId] = useState(initialVisitId);
-  const [assessmentId, setAssessmentId] = useState(location.state?.assessment_id || createAssessmentId());
-  const [sessionRegistered, setSessionRegistered] = useState(false);
+  const routeSessionId = location.state?.assessment_session_id || location.state?.assessment_id;
+  const [assessmentId, setAssessmentId] = useState(routeSessionId || createAssessmentId());
+  const [sessionRegistered, setSessionRegistered] = useState(Boolean(routeSessionId));
   const [sessionMetadata, setSessionMetadata] = useState(null);
+  const [sessionResolved, setSessionResolved] = useState(Boolean(routeSessionId));
   const resumeAttemptRef = useRef("");
 
   const [observations, setObservations] = useState([]);
@@ -182,15 +190,73 @@ export default function SymptomAssessment() {
   }, [loadData]);
 
   useEffect(() => {
-    const visitKey = `${patientId}:${visitId}`;
+    const routeAssessmentId = location.state?.assessment_session_id || location.state?.assessment_id;
     if (
-      !token || loading || !patientId || !visitId || location.state?.assessment_id ||
-      sessionRegistered || observations.length || resumeAttemptRef.current === visitKey
+      !token || loading || !patientId || !visitId || !routeAssessmentId
+      || assessmentId !== routeAssessmentId
     ) {
       return undefined;
     }
 
+    let active = true;
+    const restoreAssessmentObservations = async () => {
+      try {
+        const response = await apiRequest(
+          `/api/nurse/visits/${encodeURIComponent(visitId)}/observations?assessment_id=${encodeURIComponent(assessmentId)}`,
+          { accessToken: token }
+        );
+        if (!active) return;
+        if (
+          String(response?.visit_id || "").toLowerCase() !== String(visitId).toLowerCase()
+          || String(response?.assessment_id || "").toLowerCase() !== String(assessmentId).toLowerCase()
+        ) {
+          throw new Error("Saved observations did not match the selected visit and assessment session.");
+        }
+
+        const savedObservations = (Array.isArray(response?.observations) ? response.observations : [])
+          .filter((item) => (
+            item?.observation_code
+            && String(item.visit_id || "").toLowerCase() === String(visitId).toLowerCase()
+            && String(item.assessment_id || "").toLowerCase() === String(assessmentId).toLowerCase()
+          ))
+          .map((item) => ({
+            observation_code: item.observation_code,
+            observation_name: item.observation_name || item.observation_code,
+            value_type: item.value_type || "BOOLEAN",
+            status: item.status || "UNKNOWN",
+            boolean_value: item.boolean_value,
+            numeric_value: item.numeric_value,
+            text_value: item.text_value,
+            unit: item.unit || null,
+            notes: item.notes || null,
+          }));
+
+        setObservations(savedObservations);
+        setSavedObservationCount(savedObservations.length);
+        setObservationsSaved(savedObservations.length > 0);
+      } catch (err) {
+        if (active) setError(err?.message || "Unable to restore observations for this assessment session.");
+      }
+    };
+
+    void restoreAssessmentObservations();
+    return () => { active = false; };
+  }, [token, loading, patientId, visitId, assessmentId, location.state?.assessment_id, location.state?.assessment_session_id]);
+
+  useEffect(() => {
+    const visitKey = `${patientId}:${visitId}`;
+    if (!token || loading || !patientId || !visitId) {
+      return undefined;
+    }
+    if ((location.state?.assessment_session_id || location.state?.assessment_id) && assessmentId === (location.state.assessment_session_id || location.state.assessment_id)) {
+      return undefined;
+    }
+    if (sessionRegistered || observations.length || resumeAttemptRef.current === visitKey) {
+      return undefined;
+    }
+
     resumeAttemptRef.current = visitKey;
+    setSessionResolved(false);
     let active = true;
 
     const resumeOpenSession = async () => {
@@ -229,6 +295,8 @@ export default function SymptomAssessment() {
         if (active) {
           setError(err?.message || "Unable to check for a saved assessment session.");
         }
+      } finally {
+        if (active) setSessionResolved(true);
       }
     };
 
@@ -239,7 +307,9 @@ export default function SymptomAssessment() {
     loading,
     patientId,
     visitId,
+    assessmentId,
     location.state?.assessment_id,
+    location.state?.assessment_session_id,
     sessionRegistered,
     observations.length,
   ]);
@@ -259,6 +329,7 @@ export default function SymptomAssessment() {
     setAssessmentId(createAssessmentId());
     setSessionRegistered(false);
     setSessionMetadata(null);
+    setSessionResolved(false);
     setObservations([]);
     setSavedObservationCount(0);
     setObservationsSaved(false);
@@ -302,6 +373,7 @@ export default function SymptomAssessment() {
     }
 
     setObservations((current) => [...current, item]);
+    setSessionResolved(true);
     setDraft({ code: "", status: "NOT_ASSESSED", value: "", notes: "" });
     setObservationsSaved(false);
     setError("");
@@ -339,6 +411,7 @@ export default function SymptomAssessment() {
           },
         });
         setSessionRegistered(true);
+        setSessionResolved(true);
         setSessionMetadata(sessionResponse?.assessment_session || null);
       }
 
@@ -353,7 +426,7 @@ export default function SymptomAssessment() {
       }
 
       setObservationsSaved(true);
-      setMessage("Clinical observations saved. Generate the research-only disease prediction below. This does not assign a clinical triage level.");
+      setMessage("Observations saved to this assessment session. Disease prediction remains separate from provisional triage review.");
     } catch (err) {
       console.error("SAVE CLINICAL OBSERVATIONS ERROR:", err);
       setError(err?.message || "Unable to save clinical observations.");
@@ -362,83 +435,10 @@ export default function SymptomAssessment() {
     }
   };
 
-  return (
-    <DashboardLayout role="Nurse" staffName="Nurse" menuItems={MENU}>
-      <div className="nurse-review-page">
-        <header className="nurse-review-hero">
-          <div>
-            <span>INTELLITRIAGE / NURSE WORKSPACE</span>
-            <h1>Clinical Assessment & Disease Prediction</h1>
-            <p>Save structured clinical observations to review draft rule findings, then generate the separate research-only disease prediction. Draft rules do not assign a final triage colour; doctor recommendations require approved clinical mappings.</p>
-          </div>
-          <button type="button" onClick={() => navigate("/dashboard")}>
-            <ArrowLeft size={17} /> Dashboard
-          </button>
-        </header>
-
-        {error && (
-          <div className="nurse-review-alert error" role="alert">
-            <AlertCircle size={18} /><span>{error}</span>
-          </div>
-        )}
-        {message && (
-          <div className="nurse-review-alert success" role="status">
-            <CheckCircle2 size={18} /><span>{message}</span>
-          </div>
-        )}
-
+    const structuredObservationsSection = (
         <section className="nurse-review-panel">
           <div className="nurse-review-panel-heading">
-            <span className="nurse-step">01</span>
-            <div>
-              <h2>Patient and visit</h2>
-              <p>All observations and predictions are linked to this patient, visit and assessment session.</p>
-            </div>
-          </div>
-
-          <div className="nurse-review-select-grid">
-            <label>
-              Patient
-              <select value={patientId} onChange={(event) => resetSession(event.target.value, "")} disabled={loading}>
-                <option value="">Select patient</option>
-                {patients.map((patient) => (
-                  <option key={patient.id} value={patient.id}>
-                    {patient.patient_code || "No code"} — {getPatientName(patient)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Visit
-              <select value={visitId} onChange={(event) => resetSession(patientId, event.target.value)} disabled={!patientId || loading}>
-                <option value="">Select visit</option>
-                {patientVisits.map((visit) => (
-                  <option key={visit.id} value={visit.id}>
-                    {visit.chief_complaint || "Visit"} — {formatDate(visit.created_at)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {loading && <p className="nurse-review-muted">Loading patients and visits...</p>}
-          {selectedPatient && visitId && (
-            <div className="nurse-review-session">
-              <span>Patient</span><strong>{getPatientName(selectedPatient)}</strong>
-              <span>Patient ID</span><code>{patientId}</code>
-              <span>Visit ID</span><code>{visitId}</code>
-              <span>Assessment session ID</span><code>{assessmentId}</code>
-              {sessionRegistered && <><span>Session status</span><strong>{sessionMetadata?.session_status || "OPEN"}</strong><span>Created by</span><code>{sessionMetadata?.created_by || "Current staff user"}</code></>}
-            </div>
-          )}
-          {!loading && patientId && patientVisits.length === 0 && (
-            <p className="nurse-review-inline-warning">This patient has no visit in the returned visit list. Verify the selected visit before continuing.</p>
-          )}
-        </section>
-
-        <section className="nurse-review-panel">
-          <div className="nurse-review-panel-heading">
-            <span className="nurse-step">02</span>
+            <span className="nurse-step">03</span>
             <div>
               <h2>Structured clinical observations</h2>
               <p>Record factual findings. Unknown and Not assessed remain separate states.</p>
@@ -553,8 +553,87 @@ export default function SymptomAssessment() {
             </button>
           </div>
         </section>
+  );
 
-        {observationsSaved && selectedPatient && visitId && (
+  return (
+    <DashboardLayout role="Nurse" staffName="Nurse" menuItems={MENU}>
+      <div className="nurse-review-page">
+        <header className="nurse-review-hero">
+          <div>
+            <span>INTELLITRIAGE / NURSE WORKSPACE</span>
+            <h1>Clinical Assessment & Disease Prediction</h1>
+            <p>Save structured clinical observations to review draft rule findings, then generate the separate research-only disease prediction. Draft rules do not assign a final triage colour; doctor recommendations require approved clinical mappings.</p>
+          </div>
+          <button type="button" onClick={() => navigate("/dashboard")}>
+            <ArrowLeft size={17} /> Dashboard
+          </button>
+        </header>
+
+        {error && (
+          <div className="nurse-review-alert error" role="alert">
+            <AlertCircle size={18} /><span>{error}</span>
+          </div>
+        )}
+        {message && (
+          <div className="nurse-review-alert success" role="status">
+            <CheckCircle2 size={18} /><span>{message}</span>
+          </div>
+        )}
+
+        <section className="nurse-review-panel">
+          <div className="nurse-review-panel-heading">
+            <span className="nurse-step">02</span>
+            <div>
+              <h2>Patient and visit</h2>
+              <p>All observations and predictions are linked to this patient, visit and assessment session.</p>
+            </div>
+          </div>
+
+          <div className="nurse-review-select-grid">
+            <label>
+              Patient
+              <select value={patientId} onChange={(event) => resetSession(event.target.value, "")} disabled={loading}>
+                <option value="">Select patient</option>
+                {patients.map((patient) => (
+                  <option key={patient.id} value={patient.id}>
+                    {patient.patient_code || "No code"} — {getPatientName(patient)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Visit
+              <select value={visitId} onChange={(event) => resetSession(patientId, event.target.value)} disabled={!patientId || loading}>
+                <option value="">Select visit</option>
+                {patientVisits.map((visit) => (
+                  <option key={visit.id} value={visit.id}>
+                    {visit.chief_complaint || "Visit"} — {formatDate(visit.created_at)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {loading && <p className="nurse-review-muted">Loading patients and visits...</p>}
+          {selectedPatient && visitId && (
+            <div className="nurse-review-session">
+              <span>Patient status</span><strong>{displayStatus(selectedPatient.status)}</strong>
+              <span>Visit status</span><strong>{displayStatus(selectedVisit?.status)}</strong>
+              <span>Patient</span><strong>{getPatientName(selectedPatient)}</strong>
+              <span>Patient ID</span><code>{patientId}</code>
+              <span>Visit ID</span><code>{visitId}</code>
+              <span>Assessment session ID</span><code>{assessmentId}</code>
+              {sessionRegistered && <><span>Session status</span><strong>{sessionMetadata?.session_status || "OPEN"}</strong><span>Created by</span><code>{sessionMetadata?.created_by || "Current staff user"}</code></>}
+            </div>
+          )}
+          {!loading && patientId && patientVisits.length === 0 && (
+            <p className="nurse-review-inline-warning">This patient has no visit in the returned visit list. Verify the selected visit before continuing.</p>
+          )}
+        </section>
+
+
+
+        {sessionResolved && selectedPatient && visitId && (
           <NurseMlPredictionPanel
               key={`${patientId}-${visitId}-${assessmentId}`}
               patient={selectedPatient}
@@ -562,7 +641,10 @@ export default function SymptomAssessment() {
               patientId={patientId}
               visitId={visitId}
               assessmentId={assessmentId}
+              assessmentSessionReady={sessionRegistered}
               observationRevision={savedObservationCount}
+              observationsSaved={observationsSaved}
+              structuredObservationsSection={structuredObservationsSection}
             />
         )}
       </div>

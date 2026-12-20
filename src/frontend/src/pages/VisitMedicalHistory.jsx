@@ -18,6 +18,7 @@ export default function VisitMedicalHistory() {
   const patient = location.state?.patient || null;
   const visit = location.state?.visit || null;
   const visitId = location.state?.visit_id || visit?.id || "";
+  const assessmentSessionId = location.state?.assessment_session_id || "";
   const accessToken = sessionStorage.getItem("intellitriage_access_token");
 
   const [history, setHistory] = useState([]);
@@ -75,6 +76,7 @@ export default function VisitMedicalHistory() {
         patient,
         visit_id: visitId,
         visit,
+        assessment_session_id: assessmentSessionId,
       },
     });
   };
@@ -84,7 +86,7 @@ export default function VisitMedicalHistory() {
       <header className="visit-history-header">
         <button
           type="button"
-          onClick={() => navigate("/vital-signs", { state: { patient, visit_id: visitId, visit } })}
+          onClick={() => navigate("/vital-signs", { state: { patient, visit_id: visitId, visit, assessment_session_id: assessmentSessionId } })}
         >
           <ArrowLeft size={16} /> Back to Vitals
         </button>

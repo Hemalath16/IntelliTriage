@@ -19,6 +19,7 @@ from services.department_recommendation_service import (
 from services.triage_rules_service import (
     evaluate_triage_assessment,
 )
+from services.adult_iitt_provisional_service import build_provisional_result
 
 
 ALLOWED_URGENCY_LEVELS = [
@@ -227,7 +228,11 @@ def run_triage_engine(
         clinical_observations,
     )
 
-    if not validation["is_valid"]:
+    # When structured observations are present, let the Adult IITT draft
+    # evaluator preserve any independently recorded RED candidate while it
+    # reports incomplete unrelated inputs. The legacy path still short-circuits
+    # on invalid input as before.
+    if not validation["is_valid"] and clinical_observations is None:
 
         missing_information = list(
             validation["missing_information"]
@@ -237,7 +242,7 @@ def run_triage_engine(
             validation["validation_errors"]
         )
 
-        return _pending_result(
+        result = _pending_result(
             evaluation_status="incomplete",
             evaluated_at=evaluated_at,
             missing_information=missing_information,
@@ -249,6 +254,7 @@ def run_triage_engine(
                 "adult IITT input validation failed."
             ),
         )
+        return result
 
     if clinical_observations is not None:
 
@@ -272,15 +278,24 @@ def run_triage_engine(
                 adult_iitt_result.get("validation_errors") or []
             )
 
-            return _pending_result(
+            reference_card_result = evaluate_adult_iitt_reference_card(
+                clinical_observations,
+                patient=patient,
+            ) if not adult_iitt_result.get("validation_errors") else {}
+            partial_candidates = _merge_candidates(
+                adult_iitt_result.get("candidate_matches", []),
+                reference_card_result.get("candidate_matches", []),
+            )
+            partial_unresolved = list(
+                adult_iitt_result.get("unresolved_criteria") or []
+            ) + list(reference_card_result.get("unresolved_criteria") or [])
+            result = _pending_result(
                 evaluation_status=adult_iitt_result.get(
                     "evaluation_status", "incomplete"
                 ),
                 evaluated_at=evaluated_at,
                 missing_information=missing_information,
-                clinical_observations=adult_iitt_result.get(
-                    "observations", []
-                ),
+                clinical_observations=adult_iitt_result.get("observations", []),
                 explanation_summary=(
                     "Clinical observations require correction."
                 ),
@@ -289,6 +304,24 @@ def run_triage_engine(
                     "Observation evaluation did not complete.",
                 ),
             )
+            result["clinical_rule_review"] = {
+                "mode": "draft_shadow_only",
+                "classification_enabled": False,
+                "ruleset_version": adult_iitt_result.get("ruleset_version"),
+                "candidate_matches": partial_candidates,
+                "high_risk_vital_signs": adult_iitt_result.get("high_risk_vital_signs", []),
+                "unassessed_observations": adult_iitt_result.get("unassessed_observations", []),
+                "unresolved_criteria": partial_unresolved,
+                "unresolved_context": adult_iitt_result.get("unresolved_context", []),
+                "clinical_approval_status": "PENDING",
+            }
+            provisional_source = dict(adult_iitt_result)
+            provisional_source["candidate_matches"] = partial_candidates
+            provisional_source["unresolved_criteria"] = partial_unresolved
+            result["provisional_triage"] = build_provisional_result(
+                provisional_source, patient, vital_signs
+            )
+            return result
 
         # Evaluate reference-card supporting observations.
         reference_card_result = (
@@ -373,7 +406,7 @@ def run_triage_engine(
             "clinical_approval_status": "PENDING",
         }
 
-        return _pending_result(
+        result = _pending_result(
             evaluation_status="awaiting_clinical_approval",
             evaluated_at=evaluated_at,
             clinical_observations=adult_iitt_result.get(
@@ -390,6 +423,18 @@ def run_triage_engine(
             is_complete=True,
             clinical_rule_review=clinical_rule_review,
         )
+        provisional_source = dict(adult_iitt_result)
+        provisional_source["candidate_matches"] = combined_candidates
+        provisional_source["high_risk_vital_signs"] = list(
+            adult_iitt_result.get("high_risk_vital_signs", [])
+        ) + list(reference_card_result.get("high_risk_findings", []))
+        provisional_source["unresolved_criteria"] = list(
+            adult_iitt_result.get("unresolved_criteria", [])
+        ) + reference_unresolved
+        result["provisional_triage"] = build_provisional_result(
+            provisional_source, patient, vital_signs
+        )
+        return result
 
     # Preserve the existing three-argument evaluation path.
     assessment = evaluate_triage_assessment(

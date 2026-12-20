@@ -7,6 +7,7 @@ from services.auth_service import verify_user
 from config.supabase_client import get_authenticated_client
 from services.missing_info_service import check_missing_information
 from services.database_error_service import describe_database_error
+from services.assessment_session_context_service import find_assessment_session
 
 
 clinical_records_bp = Blueprint(
@@ -121,6 +122,7 @@ def record_symptoms():
         return jsonify({"error": "Request data is required"}), 400
 
     visit_id = data.get("visit_id")
+    assessment_session_id = data.get("assessment_session_id")
     raw_symptom_name = data.get("symptom_name")
 
     if not visit_id or not raw_symptom_name:
@@ -130,6 +132,8 @@ def record_symptoms():
 
     if not valid_uuid(visit_id):
         return jsonify({"error": "Invalid visit ID"}), 400
+    if assessment_session_id and not valid_uuid(assessment_session_id):
+        return jsonify({"error": "Invalid assessment session ID"}), 400
 
     if not isinstance(raw_symptom_name, str):
         return jsonify({"error": "Invalid symptom name"}), 400
@@ -171,6 +175,14 @@ def record_symptoms():
         if not visit_result.data:
             return jsonify({"error": "Visit not found"}), 404
 
+        visit = visit_result.data[0]
+        if assessment_session_id:
+            session = find_assessment_session(
+                client, assessment_session_id, visit_id, visit.get("patient_id")
+            )
+            if not session:
+                return jsonify({"error": "Assessment session does not belong to this patient and visit"}), 400
+
         symptom_data = {
             "visit_id": visit_id,
             "symptom_name": symptom_name,
@@ -180,6 +192,8 @@ def record_symptoms():
             "onset_date": data.get("onset_date"),
             "recorded_by": user.id
         }
+        if assessment_session_id:
+            symptom_data["assessment_session_id"] = assessment_session_id
 
         # Do not accept created_at, recorded_date or patient_id from the
         # frontend. PostgreSQL assigns the actual recording timestamp and
@@ -227,14 +241,24 @@ def get_symptoms(visit_id):
     if not valid_uuid(visit_id):
         return jsonify({"error": "Invalid visit ID"}), 400
 
+    assessment_session_id = request.args.get("assessment_session_id")
+    if assessment_session_id and not valid_uuid(assessment_session_id):
+        return jsonify({"error": "Invalid assessment session ID"}), 400
+
     try:
-        result = (
+        if assessment_session_id:
+            visit_rows = (client.table("visits").select("id, patient_id").eq("id", visit_id).limit(1).execute().data or [])
+            if not visit_rows or not find_assessment_session(client, assessment_session_id, visit_id, visit_rows[0].get("patient_id")):
+                return jsonify({"error": "Assessment session does not belong to this patient and visit"}), 400
+
+        query = (
             client.table("patient_symptoms")
             .select("*")
             .eq("visit_id", visit_id)
-            .order("created_at", desc=True)
-            .execute()
         )
+        if assessment_session_id:
+            query = query.eq("assessment_session_id", assessment_session_id)
+        result = query.order("created_at", desc=True).execute()
 
         return jsonify({
             "symptoms": result.data

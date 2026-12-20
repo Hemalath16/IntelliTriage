@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   CheckCircle2,
@@ -8,6 +8,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { apiRequest } from "../services/api";
+import ProvisionalTriageResult from "./ProvisionalTriageResult";
 import "./NursePredictionReadOnly.css";
 
 function display(value, fallback = "Not recorded") {
@@ -24,6 +25,12 @@ function formatDate(value) {
         month: "short",
         year: "numeric",
       });
+}
+
+function formatTimestamp(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString("en-IN");
 }
 
 function normalizeKey(value) {
@@ -56,19 +63,18 @@ function latestVital(records) {
   )[0];
 }
 
-function getPatientName(patient) {
-  return `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim() || "Patient";
+function vitalDisplay(vitals, name) {
+  if (name === "blood_pressure") {
+    const systolic = vitals?.systolic_bp;
+    const diastolic = vitals?.diastolic_bp;
+    if (systolic == null && diastolic == null) return null;
+    return `${systolic ?? "—"}/${diastolic ?? "—"}`;
+  }
+  return vitals?.[name];
 }
 
-function observationValue(item) {
-  if (item.numeric_value !== null && item.numeric_value !== undefined) {
-    return `${item.numeric_value}${item.unit ? ` ${item.unit}` : ""}`;
-  }
-  if (item.text_value) return item.text_value;
-  if (item.boolean_value !== null && item.boolean_value !== undefined) {
-    return item.boolean_value ? "Yes" : "No";
-  }
-  return display(item.status);
+function getPatientName(patient) {
+  return `${patient?.first_name || ""} ${patient?.last_name || ""}`.trim() || "Patient";
 }
 
 function explainCandidate(candidate) {
@@ -175,28 +181,20 @@ function SectionTitle({ number, icon: Icon, title }) {
   );
 }
 
-function VitalItem({ label, value, unit }) {
-  const hasValue = value !== null && value !== undefined && value !== "";
-  return (
-    <article className="nurse-prediction-vital-item">
-      <span>{label}</span>
-      <strong>{hasValue ? `${value}${unit ? ` ${unit}` : ""}` : "Not recorded"}</strong>
-    </article>
-  );
-}
-
 export default function NurseMlPredictionPanel({
   patient,
   visit,
   patientId,
   visitId,
   assessmentId,
+  assessmentSessionReady = false,
+  structuredObservationsSection,
+  observationsSaved = false,
   observationRevision = 0,
 }) {
   const token = sessionStorage.getItem("intellitriage_access_token") || "";
 
   const [symptoms, setSymptoms] = useState([]);
-  const [observations, setObservations] = useState([]);
   const [medicalHistory, setMedicalHistory] = useState([]);
   const [vitals, setVitals] = useState(null);
   const [clinicalLoading, setClinicalLoading] = useState(true);
@@ -209,8 +207,9 @@ export default function NurseMlPredictionPanel({
   const [savedTriage, setSavedTriage] = useState(null);
   const [triageLoading, setTriageLoading] = useState(true);
   const [draftTriage, setDraftTriage] = useState(null);
-  const [draftTriageLoading, setDraftTriageLoading] = useState(true);
+  const [draftTriageLoading, setDraftTriageLoading] = useState(false);
   const [draftTriageError, setDraftTriageError] = useState("");
+  const draftTriageRequestRef = useRef(0);
 
   const [recommendations, setRecommendations] = useState([]);
   const [mappingMeta, setMappingMeta] = useState(null);
@@ -227,7 +226,6 @@ export default function NurseMlPredictionPanel({
   const loadClinicalInformation = useCallback(async () => {
     if (!token || !patientId || !visitId) {
       setSymptoms([]);
-      setObservations([]);
       setMedicalHistory([]);
       setVitals(null);
       setClinicalLoading(false);
@@ -236,12 +234,24 @@ export default function NurseMlPredictionPanel({
 
     setClinicalLoading(true);
     setClinicalError("");
-    const observationUrl = `/api/nurse/visits/${encodeURIComponent(visitId)}/observations${assessmentId ? `?assessment_id=${encodeURIComponent(assessmentId)}` : ""}`;
-
+    if (!assessmentSessionReady) {
+      setSymptoms([]);
+      setVitals(null);
+      const historyResult = await Promise.allSettled([
+        apiRequest(`/api/clinical/patients/${encodeURIComponent(patientId)}/medical-history`, { accessToken: token }),
+      ]);
+      if (historyResult[0].status === "fulfilled") {
+        setMedicalHistory(Array.isArray(historyResult[0].value?.medical_history) ? historyResult[0].value.medical_history : []);
+      } else {
+        setMedicalHistory([]);
+        setClinicalError(historyResult[0].reason?.message || "Medical history could not be loaded.");
+      }
+      setClinicalLoading(false);
+      return;
+    }
     const requests = await Promise.allSettled([
-      apiRequest(`/api/clinical/visits/${encodeURIComponent(visitId)}/symptoms`, { accessToken: token }),
-      apiRequest(`/api/nurse/visits/${encodeURIComponent(visitId)}/vitals`, { accessToken: token }),
-      apiRequest(observationUrl, { accessToken: token }),
+      apiRequest(`/api/clinical/visits/${encodeURIComponent(visitId)}/symptoms?assessment_session_id=${encodeURIComponent(assessmentId)}`, { accessToken: token }),
+      apiRequest(`/api/nurse/visits/${encodeURIComponent(visitId)}/vitals?assessment_session_id=${encodeURIComponent(assessmentId)}`, { accessToken: token }),
       apiRequest(`/api/clinical/patients/${encodeURIComponent(patientId)}/medical-history`, { accessToken: token }),
     ]);
 
@@ -262,22 +272,15 @@ export default function NurseMlPredictionPanel({
     }
 
     if (requests[2].status === "fulfilled") {
-      setObservations(Array.isArray(requests[2].value?.observations) ? requests[2].value.observations : []);
-    } else {
-      setObservations([]);
-      errors.push(requests[2].reason?.message || "Clinical observations could not be loaded.");
-    }
-
-    if (requests[3].status === "fulfilled") {
-      setMedicalHistory(Array.isArray(requests[3].value?.medical_history) ? requests[3].value.medical_history : []);
+      setMedicalHistory(Array.isArray(requests[2].value?.medical_history) ? requests[2].value.medical_history : []);
     } else {
       setMedicalHistory([]);
-      errors.push(requests[3].reason?.message || "Medical history could not be loaded.");
+      errors.push(requests[2].reason?.message || "Medical history could not be loaded.");
     }
 
     setClinicalError(errors.join(" "));
     setClinicalLoading(false);
-  }, [token, patientId, visitId, assessmentId]);
+  }, [token, patientId, visitId, assessmentId, assessmentSessionReady]);
 
   const loadSavedTriage = useCallback(async () => {
     if (!token || !assessmentId) {
@@ -292,7 +295,7 @@ export default function NurseMlPredictionPanel({
         `/api/triage/assessments/${encodeURIComponent(assessmentId)}`,
         { accessToken: token }
       );
-      setSavedTriage(response?.assessment || null);
+      setSavedTriage({ assessmentId, record: response?.assessment || null });
     } catch {
       // No saved completed assessment is a normal state. The draft evaluator
       // result is intentionally not used to select a triage colour.
@@ -303,12 +306,14 @@ export default function NurseMlPredictionPanel({
   }, [token, assessmentId]);
 
   const loadDraftTriage = useCallback(async () => {
-    if (!token || !patientId || !visitId || !assessmentId) {
+    if (!observationsSaved || !token || !patientId || !visitId || !assessmentId) {
+      draftTriageRequestRef.current += 1;
       setDraftTriage(null);
       setDraftTriageLoading(false);
       return;
     }
 
+    const requestId = ++draftTriageRequestRef.current;
     setDraftTriageLoading(true);
     setDraftTriageError("");
     try {
@@ -321,14 +326,24 @@ export default function NurseMlPredictionPanel({
           assessment_id: assessmentId,
         },
       });
-      setDraftTriage(response?.triage_result || null);
+      if (requestId === draftTriageRequestRef.current) {
+        setDraftTriage({
+          contextKey: `${patientId}:${visitId}:${assessmentId}`,
+          result: response?.triage_result || null,
+        });
+      }
     } catch (error) {
-      setDraftTriage(null);
-      setDraftTriageError(error?.message || "Draft clinical review could not be loaded.");
+      if (requestId === draftTriageRequestRef.current) {
+        const requestId = error?.data?.request_id;
+        setDraftTriageError([
+          error?.message || "Clinical triage evaluation could not be loaded.",
+          requestId ? `Request ID: ${requestId}` : null,
+        ].filter(Boolean).join(" "));
+      }
     } finally {
-      setDraftTriageLoading(false);
+      if (requestId === draftTriageRequestRef.current) setDraftTriageLoading(false);
     }
-  }, [token, patientId, visitId, assessmentId]);
+  }, [token, patientId, visitId, assessmentId, observationsSaved]);
 
   const loadDoctorRecommendations = useCallback(async (candidates) => {
     const normalizedCandidates = (Array.isArray(candidates) ? candidates : [])
@@ -459,11 +474,20 @@ export default function NurseMlPredictionPanel({
     const timerId = window.setTimeout(() => {
       void loadClinicalInformation();
       void loadSavedTriage();
-      void loadDraftTriage();
       void loadSavedPrediction();
     }, 0);
     return () => window.clearTimeout(timerId);
-  }, [loadClinicalInformation, loadSavedTriage, loadDraftTriage, loadSavedPrediction, observationRevision]);
+  }, [loadClinicalInformation, loadSavedTriage, loadSavedPrediction]);
+
+  useEffect(() => {
+    if (!observationsSaved) {
+      draftTriageRequestRef.current += 1;
+      setDraftTriageLoading(false);
+      return undefined;
+    }
+    const timerId = window.setTimeout(() => void loadDraftTriage(), 0);
+    return () => window.clearTimeout(timerId);
+  }, [loadDraftTriage, observationsSaved, observationRevision]);
 
   const generatePrediction = async () => {
     if (!token || !patientId || !visitId) {
@@ -627,24 +651,21 @@ export default function NurseMlPredictionPanel({
 
 
 
-  const triageColour = triageColourFromSavedRecord(savedTriage);
-  const vitalItems = useMemo(() => [
-    ["Temperature", vitals?.temperature, "°C"],
-    ["Heart rate", vitals?.heart_rate, "bpm"],
-    ["Respiratory rate", vitals?.respiratory_rate, "/min"],
-    ["Blood pressure",
-      vitals?.systolic_bp != null || vitals?.diastolic_bp != null
-        ? `${display(vitals?.systolic_bp)}/${display(vitals?.diastolic_bp)}`
-        : null,
-      "mmHg"],
-    ["Oxygen saturation", vitals?.oxygen_saturation, "%"],
-    ["AVPU", vitals?.avpu, ""],
-  ], [vitals]);
-
+  const currentSavedTriage = savedTriage?.assessmentId === assessmentId
+    ? savedTriage.record
+    : null;
+  const triageColour = triageColourFromSavedRecord(currentSavedTriage);
+  const currentAssessmentKey = `${patientId}:${visitId}:${assessmentId}`;
+  const currentDraftTriage = draftTriage?.contextKey === currentAssessmentKey
+    ? draftTriage.result
+    : null;
+  const provisionalTriage = currentDraftTriage?.provisional_triage;
   return (
     <main className="nurse-prediction-page">
+      {structuredObservationsSection}
+
       <section className="nurse-prediction-section">
-        <SectionTitle number="1" icon={UserRound} title="Patient Details" />
+        <SectionTitle number="04" icon={UserRound} title="Patient Details" />
         <div className="nurse-prediction-patient-grid">
           <article><span>Patient name</span><strong>{getPatientName(patient)}</strong></article>
           <article><span>Patient code</span><strong>{display(patient?.patient_code)}</strong></article>
@@ -657,7 +678,7 @@ export default function NurseMlPredictionPanel({
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="2" icon={ClipboardList} title="Patient Clinical Info" />
+        <SectionTitle number="05" icon={ClipboardList} title="Patient Clinical Information" />
         {clinicalError && <p className="nurse-prediction-inline-error">{clinicalError}</p>}
         {clinicalLoading ? <p className="nurse-prediction-muted">Loading clinical information...</p> : (
           <>
@@ -674,35 +695,6 @@ export default function NurseMlPredictionPanel({
                   ))}
                 </div>
               ) : <p className="nurse-prediction-muted">No symptoms recorded.</p>}
-            </div>
-
-            <div className="nurse-prediction-subsection">
-              <h3>Vital Signs</h3>
-              {vitals ? (
-                <>
-                  <div className="nurse-prediction-vital-grid">
-                    {vitalItems.map(([label, value, unit]) => (
-                      <VitalItem key={label} label={label} value={value} unit={unit} />
-                    ))}
-                  </div>
-                  <small className="nurse-prediction-muted">Recorded: {display(vitals.recorded_at)}</small>
-                </>
-              ) : <p className="nurse-prediction-muted">No vital signs recorded.</p>}
-            </div>
-
-            <div className="nurse-prediction-subsection">
-              <h3>Clinical Observations</h3>
-              {observations.length ? (
-                <div className="nurse-prediction-record-grid">
-                  {observations.map((item, index) => (
-                    <article key={item.observation_id || `${item.observation_code}-${index}`}>
-                      <strong>{display(item.observation_name || item.observation_code)}</strong>
-                      <span>{display(item.status)} · {observationValue(item)}</span>
-                      {item.notes && <small>{item.notes}</small>}
-                    </article>
-                  ))}
-                </div>
-              ) : <p className="nurse-prediction-muted">No clinical observations recorded.</p>}
             </div>
 
             <div className="nurse-prediction-subsection">
@@ -731,8 +723,32 @@ export default function NurseMlPredictionPanel({
         </button>
       </section>
 
+      <section className="nurse-prediction-section" aria-label="Vital Signs">
+        <SectionTitle number="06" icon={Activity} title="Vital Signs" />
+        {clinicalLoading ? <p className="nurse-prediction-muted">Loading saved vital signs...</p> : vitals ? (
+          <div className="nurse-prediction-vital-grid">
+            {[
+              ["Heart rate", "heart_rate", vitals.heart_rate, "bpm"],
+              ["Respiratory rate", "respiratory_rate", vitals.respiratory_rate, "breaths/minute"],
+              ["Temperature", "temperature", vitals.temperature, "°C"],
+              ["Oxygen saturation", "oxygen_saturation", vitals.oxygen_saturation, "%"],
+              ["Blood pressure", "blood_pressure", vitalDisplay(vitals, "blood_pressure"), "mmHg"],
+              ["AVPU", "avpu", vitals.avpu, ""],
+            ].map(([label, key, value, unit]) => (
+              <article className="nurse-prediction-vital-item" key={label}>
+                <span>{label}</span>
+                <strong>{display(value)}{value !== null && value !== undefined && value !== "" && unit ? ` ${unit}` : ""}</strong>
+                {formatTimestamp(vitals[`${key}_recorded_at`] || vitals[`${key}_timestamp`] || vitals.recorded_at || vitals.measured_at) && (
+                  <small>{formatTimestamp(vitals[`${key}_recorded_at`] || vitals[`${key}_timestamp`] || vitals.recorded_at || vitals.measured_at)}</small>
+                )}
+              </article>
+            ))}
+          </div>
+        ) : <p className="nurse-prediction-muted">No saved vital signs are available for this visit.</p>}
+      </section>
+
       <section className="nurse-prediction-section">
-        <SectionTitle number="3" icon={Activity} title="Disease Prediction" />
+        <SectionTitle number="07" icon={Activity} title="Disease Prediction" />
         {predictionError && <p className="nurse-prediction-inline-error">{predictionError}</p>}
         {!prediction ? (
           <div className="nurse-prediction-generate">
@@ -767,8 +783,18 @@ export default function NurseMlPredictionPanel({
         )}
       </section>
 
-      <section className="nurse-prediction-section">
-        <SectionTitle number="4" icon={ShieldAlert} title="Clinical Triage" />
+      <section className="nurse-prediction-section nurse-prediction-section--clinical-triage">
+        <div className="nurse-prediction-triage-title-row">
+          <SectionTitle number="08" icon={ShieldAlert} title="Clinical Triage" />
+          <button
+            type="button"
+            className="nurse-prediction-refresh"
+            onClick={loadDraftTriage}
+            disabled={!observationsSaved || draftTriageLoading || triageLoading}
+          >
+            <RefreshCw size={14} /> {draftTriageLoading ? "Processing..." : "Refresh Assessment"}
+          </button>
+        </div>
         {triageColour ? (
           <>
             <div className="nurse-prediction-triage-grid">
@@ -792,90 +818,31 @@ export default function NurseMlPredictionPanel({
               </article>
             </div>
             <p className={`nurse-prediction-triage-current ${triageColour}`}>
-              Saved triage status: {triageColour.toUpperCase()} ({display(savedTriage?.urgency_level)})
+              Saved triage status: {triageColour.toUpperCase()} ({display(currentSavedTriage?.urgency_level)})
             </p>
           </>
         ) : (
-          <div className="nurse-prediction-clinical-review" role="status" aria-live="polite">
-            <div className="nurse-prediction-clinical-review-heading">
-              <div>
-                <strong>{triageLoading ? "Checking saved clinical triage" : "No final triage colour assigned"}</strong>
-                <span>Draft clinical rules are available for clinician review. No urgency category is assigned while the protocol and rules await clinical approval.</span>
-              </div>
-              <button
-                type="button"
-                className="nurse-prediction-refresh"
-                onClick={loadDraftTriage}
-                disabled={draftTriageLoading || triageLoading}
-              >
-                <RefreshCw size={14} /> {draftTriageLoading ? "Reviewing..." : "Refresh review"}
-              </button>
-            </div>
-
+          <div className="nurse-prediction-triage-content" aria-live="polite">
             {draftTriageError && <p className="nurse-prediction-inline-error" role="alert">{draftTriageError}</p>}
-            {draftTriageLoading && <p className="nurse-prediction-muted">Checking saved observations against draft review rules...</p>}
+            {draftTriageLoading && <p className="nurse-prediction-triage-processing" role="status">Processing assessment…</p>}
 
-            {!draftTriageLoading && draftTriage && (
-              <>
-                <p className="nurse-prediction-clinical-review-summary">
-                  {display(draftTriage.explanation?.summary, "Clinical review is pending.")}
-                </p>
-                {draftTriage.clinical_rule_review && (
-                  <>
-                    <p className="nurse-prediction-clinical-review-version">
-                      Draft ruleset: {display(draftTriage.clinical_rule_review.ruleset_version)} · Review status: {display(draftTriage.clinical_rule_review.clinical_approval_status, "PENDING")}
-                    </p>
-                    {draftTriage.clinical_rule_review.candidate_matches?.length > 0 && (
-                      <div className="nurse-prediction-draft-findings">
-                        <strong>Automated rule matches — draft only</strong>
-                        <ul>
-                          {draftTriage.clinical_rule_review.candidate_matches.map((item, index) => (
-                            <li key={`${item.rule_id || item.observation_name}-${index}`}>
-                              <b>{display(item.source_category)} · {display(item.rule_id)}</b>: {display(item.description)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {draftTriage.clinical_rule_review.high_risk_vital_signs?.length > 0 && (
-                      <div className="nurse-prediction-draft-findings">
-                        <strong>Automated vital-sign rule matches — draft only</strong>
-                        <ul>
-                          {draftTriage.clinical_rule_review.high_risk_vital_signs.map((item, index) => (
-                            <li key={`${item.rule_id || item.vital_sign}-${index}`}>
-                              <b>{display(item.vital_sign)}</b>: {display(item.value)} · {display(item.threshold)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                    {draftTriage.clinical_rule_review.unassessed_observations?.length > 0 && (
-                      <p className="nurse-prediction-clinical-review-version">
-                        Unassessed or unknown findings: {draftTriage.clinical_rule_review.unassessed_observations.join(", ")}
-                      </p>
-                    )}
-                    {draftTriage.clinical_rule_review.candidate_matches?.length === 0 && draftTriage.clinical_rule_review.high_risk_vital_signs?.length === 0 && (
-                      <p className="nurse-prediction-muted">No draft candidate was returned. This does not establish low acuity or assign a routine status.</p>
-                    )}
-                  </>
-                )}
-                {draftTriage.missing_information?.length > 0 && (
-                  <p className="nurse-prediction-clinical-review-version">
-                    Missing information: {draftTriage.missing_information.join(", ")}
-                  </p>
-                )}
-              </>
+            {!observationsSaved && <p className="nurse-prediction-muted">Save the current observations to refresh the provisional triage review.</p>}
+            {observationsSaved && currentDraftTriage && (
+              <ProvisionalTriageResult
+                result={provisionalTriage}
+                assessmentInputs={{
+                  ...currentDraftTriage.assessment_inputs,
+                  vital_signs: currentDraftTriage.assessment_inputs?.vital_signs ?? vitals,
+                }}
+              />
             )}
-
-            <p className="nurse-prediction-clinical-review-notice">
-              This is a draft comparison of saved observations for clinician review. It does not assign urgency or a final triage colour. Disease prediction is separate and does not set urgency.
-            </p>
+            {observationsSaved && !draftTriageLoading && !currentDraftTriage && !draftTriageError && <p className="nurse-prediction-muted">No assessment result is available yet.</p>}
           </div>
         )}
       </section>
 
       <section className="nurse-prediction-section">
-        <SectionTitle number="5" icon={UserRound} title="Academic Demo Doctor Matching" />
+        <SectionTitle number="09" icon={UserRound} title="Academic Demo Doctor Matching" />
         <p className="nurse-prediction-muted">
           Academic demonstration mapping only — not clinically validated. Matching doctors come from the separate demo registry; clinical route approvals are not changed or bypassed.
         </p>

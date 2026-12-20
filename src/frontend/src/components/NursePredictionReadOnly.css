@@ -1,20 +1,29 @@
-/* IntelliTriage nurse prediction page: exactly five read-only sections. */
+/* IntelliTriage nurse prediction workflow shares the dashboard content width. */
 .nurse-prediction-page {
   display: flex;
   flex-direction: column;
   gap: 18px;
   width: 100%;
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
   padding: 4px 0 28px;
   color: #18384d;
 }
 
 .nurse-prediction-section {
   min-width: 0;
+  box-sizing: border-box;
   padding: 22px;
   border: 1px solid #dfe8ed;
   border-radius: 15px;
   background: #ffffff;
   box-shadow: 0 5px 18px rgba(10, 45, 66, 0.045);
+}
+
+.nurse-prediction-section--clinical-triage {
+  container-type: inline-size;
+  container-name: triage-panel;
 }
 
 .nurse-prediction-section-title {
@@ -328,76 +337,34 @@
   color: #176742;
 }
 
-.nurse-prediction-clinical-review {
-  padding: 14px;
-  border: 1px solid #ead69d;
-  border-radius: 11px;
-  background: #fffaf0;
-}
-
-.nurse-prediction-clinical-review-heading {
+.nurse-prediction-triage-title-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 14px;
 }
 
-.nurse-prediction-clinical-review-heading > div {
-  display: grid;
-  gap: 5px;
+.nurse-prediction-triage-title-row .nurse-prediction-section-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
 }
 
-.nurse-prediction-clinical-review-heading strong {
-  color: #76550c;
-  font-size: 14px;
+.nurse-prediction-triage-title-row .nurse-prediction-refresh {
+  flex: 0 0 auto;
 }
 
-.nurse-prediction-clinical-review-heading span,
-.nurse-prediction-clinical-review-summary,
-.nurse-prediction-clinical-review-version,
-.nurse-prediction-clinical-review-notice {
-  color: #657b87;
-  font-size: 12px;
-  line-height: 1.55;
+.nurse-prediction-triage-content {
+  min-width: 0;
 }
 
-.nurse-prediction-clinical-review-summary {
-  margin: 12px 0 6px;
-  color: #344f5d;
-}
-
-.nurse-prediction-clinical-review-version {
-  margin: 7px 0;
-}
-
-.nurse-prediction-draft-findings {
-  margin-top: 10px;
-  padding: 11px 12px;
-  border: 1px solid #f0dfb0;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #4a5e68;
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.nurse-prediction-draft-findings > strong {
-  color: #76550c;
-}
-
-.nurse-prediction-draft-findings ul {
-  margin: 7px 0 0;
-  padding-left: 19px;
-}
-
-.nurse-prediction-draft-findings li + li {
-  margin-top: 5px;
-}
-
-.nurse-prediction-clinical-review-notice {
-  margin: 12px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid #ead69d;
+.nurse-prediction-triage-processing {
+  margin: 6px 0;
+  color: #526b79;
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .nurse-prediction-mapping-summary {
@@ -564,9 +531,6 @@
   }
   .nurse-prediction-doctor-controls {
     align-items: stretch;
-    flex-direction: column;
-  }
-  .nurse-prediction-clinical-review-heading {
     flex-direction: column;
   }
   .nurse-prediction-mapping-summary-heading {

@@ -124,6 +124,46 @@ def test_positive_red_related_observation_does_not_assign_urgency(
     assert result["requires_clinician_review"] is True
 
 
+def test_engine_preserves_confirmed_red_candidate_when_required_vital_is_missing(
+    patient, symptoms, vital_signs
+):
+    incomplete_vitals = dict(vital_signs)
+    incomplete_vitals.pop("heart_rate")
+    result = run_triage_engine(
+        patient,
+        symptoms,
+        incomplete_vitals,
+        [{"observation_name": "stridor", "status": "YES"}],
+    )
+    assert result["evaluation_status"] == "incomplete"
+    assert result["provisional_triage"]["category"] == "RED"
+    assert result["provisional_triage"]["classification_status"] == "PROVISIONAL"
+    assert result["provisional_triage"]["classification_enabled"] is False
+
+
+@pytest.mark.parametrize("rule_id,observation_name", [
+    ("REF-RED-TRAUMA-001", "fall_from_twice_height"),
+    ("REF-RED-BURNS-001", "suspected_inhalation_injury"),
+    ("REF-RED-LIMB-001", "limb_pulseless"),
+    ("REF-RED-RESP-001", "breathing_very_fast"),
+    ("REF-RED-EXPOSURE-001", "exposure_considered_high_risk_by_clinician"),
+])
+def test_engine_preserves_reference_card_red_candidate_when_context_is_incomplete(
+    patient, symptoms, vital_signs, rule_id, observation_name
+):
+    incomplete_vitals = dict(vital_signs)
+    incomplete_vitals.pop("heart_rate")
+    result = run_triage_engine(
+        patient,
+        symptoms,
+        incomplete_vitals,
+        [{"observation_name": observation_name, "status": "YES"}],
+    )
+    assert result["evaluation_status"] == "incomplete"
+    assert result["provisional_triage"]["category"] == "RED"
+    assert rule_id in result["provisional_triage"]["matched_rule_ids"]
+
+
 def test_engine_passes_complete_context_to_rules_service(
     patient,
     symptoms,

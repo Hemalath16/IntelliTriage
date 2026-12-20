@@ -1,0 +1,101 @@
+.provisional-triage-result {
+  container: triage-ui / inline-size;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.provisional-triage-card {
+  --triage-accent: #526575;
+  --triage-tint: #f1f5f8;
+  --triage-ink: #263e50;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 15px 18px;
+  border-left: 6px solid var(--triage-accent);
+  border-radius: 11px;
+  background: var(--triage-tint);
+  color: var(--triage-ink);
+}
+
+.provisional-triage-card--red { --triage-accent: #b42318; --triage-tint: #fff1f0; --triage-ink: #5f1712; }
+.provisional-triage-card--yellow { --triage-accent: #8b5200; --triage-tint: #fff7e6; --triage-ink: #543600; }
+.provisional-triage-card--green { --triage-accent: #187247; --triage-tint: #edf8f1; --triage-ink: #164b34; }
+.provisional-triage-card--review { --triage-accent: #526575; --triage-tint: #f1f5f8; --triage-ink: #263e50; }
+
+.provisional-triage-card__header,
+.provisional-triage-card__headline {
+  display: flex;
+  align-items: center;
+}
+
+.provisional-triage-card__header { justify-content: space-between; gap: 12px; }
+.provisional-triage-card__headline { flex-wrap: wrap; gap: 10px; }
+.provisional-triage-card__category { color: var(--triage-accent); font-size: clamp(28px, 3vw, 38px); font-weight: 850; line-height: 1.05; }
+.provisional-triage-card__urgency { color: var(--triage-ink); font-size: 18px; font-weight: 750; }
+.provisional-triage-card__badge { flex: 0 0 auto; padding: 5px 9px; border: 1px solid var(--triage-accent); border-radius: 999px; color: var(--triage-accent); font-size: 11px; font-weight: 850; letter-spacing: .05em; }
+.provisional-triage-card__reason { margin: 9px 0 0; color: var(--triage-ink); font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.provisional-triage-card__rule-ids { margin: 6px 0 0; color: var(--triage-ink); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.provisional-triage-card__criteria { margin: 7px 0 0; padding-left: 20px; color: var(--triage-ink); font-size: 13px; line-height: 1.4; }
+.provisional-triage-card__criteria li + li { margin-top: 3px; }
+.provisional-triage-card__unresolved { margin-top: 8px; color: var(--triage-ink); font-size: 12px; line-height: 1.4; }
+.provisional-triage-card__unresolved summary { cursor: pointer; font-weight: 750; }
+.provisional-triage-card__unresolved ul { margin: 6px 0 0; padding-left: 20px; }
+
+.provisional-triage-vitals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 9px;
+  min-width: 0;
+}
+
+.provisional-triage-vital {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 82px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #d7dfe3;
+  border-left: 4px solid #71818a;
+  border-radius: 9px;
+  background: #f5f7f8;
+  color: #233d4e;
+}
+
+.provisional-triage-vital--red { border-color: #e6aaa5; border-left-color: #b42318; background: #fff5f3; }
+.provisional-triage-vital--yellow { border-color: #e6c98a; border-left-color: #8b5200; background: #fff9ec; }
+.provisional-triage-vital--green { border-color: #b7d9c5; border-left-color: #187247; background: #f1f9f4; }
+.provisional-triage-vital--grey { border-color: #d7dfe3; border-left-color: #71818a; background: #f5f7f8; }
+.provisional-triage-vital__name { color: #405969; font-size: 12px; font-weight: 700; }
+.provisional-triage-vital__value { color: #15364b; font-size: 17px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.provisional-triage-vital__status { color: #405969; font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.provisional-triage-vital__status b { font-size: 10px; letter-spacing: .025em; }
+.provisional-triage-vital--red .provisional-triage-vital__status b { color: #8f1b14; }
+.provisional-triage-vital--yellow .provisional-triage-vital__status b { color: #714300; }
+.provisional-triage-vital--green .provisional-triage-vital__status b { color: #17633e; }
+.provisional-triage-vital--grey .provisional-triage-vital__status b { color: #52616a; }
+.provisional-triage-vital small { color: #526b79; font-size: 10px; line-height: 1.3; overflow-wrap: anywhere; }
+
+.provisional-triage-disclaimer {
+  margin: 0;
+  padding-top: 2px;
+  color: #506774;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+@container triage-ui (max-width: 720px) {
+  .provisional-triage-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container triage-ui (max-width: 380px) {
+  .provisional-triage-vitals { grid-template-columns: 1fr; }
+  .provisional-triage-card { padding: 13px 14px; }
+  .provisional-triage-card__header { align-items: flex-start; flex-wrap: wrap; }
+}

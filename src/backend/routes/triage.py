@@ -1,6 +1,8 @@
 from datetime import date, datetime, timezone
-from flask import Blueprint, request, jsonify
-from uuid import UUID
+import logging
+import re
+from flask import Blueprint, request, jsonify, current_app
+from uuid import UUID, uuid4
 import re
 
 from services.auth_service import verify_user
@@ -17,8 +19,110 @@ from services.triage_result_visibility_service import (
     CLASSIFICATION_ENABLED,
     prepare_triage_result_for_display,
 )
+from services.clinical_triage_ruleset_service import (
+    valid_approval, load_active_approved_ruleset,
+    evaluate_with_approved_ruleset,
+)
+from services.assessment_session_context_service import find_assessment_session
 
 triage_bp = Blueprint("triage", __name__)
+logger = logging.getLogger(__name__)
+
+
+def _safe_exception_message(error):
+    """Keep useful backend diagnostics while removing credentials and record IDs."""
+    message = str(error)
+    message = re.sub(r"https?://\S+", "[URL REDACTED]", message, flags=re.IGNORECASE)
+    message = re.sub(r"Bearer\s+\S+", "Bearer [REDACTED]", message, flags=re.IGNORECASE)
+    message = re.sub(r"(?i)(password|secret|api[_-]?key|token)\s*[:=]\s*[^,\s]+", r"\1=[REDACTED]", message)
+    message = re.sub(r"(?:sb_secret_|eyJ)[A-Za-z0-9._-]+", "[CREDENTIAL REDACTED]", message)
+    message = re.sub(
+        r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b",
+        "[UUID REDACTED]",
+        message,
+    )
+    return message[:1000]
+
+
+def _triage_diagnostic(request_id, stage, error, status_code, service_role_initialized=False, trace_insert_succeeded=False):
+    current_app.logger.error(
+        "clinical_triage_saved_record_failure request_id=%s route=evaluate-from-records "
+        "stage=%s exception_type=%s exception_message=%s http_status=%s "
+        "service_role_client_initialized=%s trace_insert_succeeded=%s",
+        request_id,
+        stage,
+        type(error).__name__,
+        _safe_exception_message(error),
+        status_code,
+        service_role_initialized,
+        trace_insert_succeeded,
+    )
+
+
+def _triage_reviewer(user, client):
+    role = (client.table("user_roles").select("role").eq("user_id", str(user.id)).maybe_single().execute().data or {}).get("role")
+    profile = (client.table("staff_profiles").select("role, approval_status").eq("user_id", str(user.id)).maybe_single().execute().data or {})
+    return role == "doctor" and profile.get("role") == "doctor" and profile.get("approval_status") == "approved"
+
+
+@triage_bp.get("/api/triage/rulesets")
+def list_clinical_triage_rulesets():
+    user, error = verify_user()
+    if error: return jsonify({"error": error}), 401
+    try:
+        client = get_admin_client()
+        if not _triage_reviewer(user, client): return jsonify({"error": "Approved doctor reviewer required"}), 403
+        rows = client.table("clinical_triage_rulesets").select("ruleset_id, protocol_name, protocol_version, status, approval_reference, approved_by, approved_at, is_active, protocol_source, created_at, updated_at").order("created_at", desc=True).execute().data or []
+        return jsonify({"rulesets": rows}), 200
+    except Exception as exc:
+        print("TRIAGE RULESET LIST ERROR:", repr(exc))
+        return jsonify({"error": "Unable to retrieve triage rulesets"}), 500
+
+
+@triage_bp.post("/api/triage/rulesets/<ruleset_id>/approve")
+def approve_clinical_triage_ruleset(ruleset_id):
+    user, error = verify_user()
+    if error: return jsonify({"error": error}), 401
+    data = request.get_json(silent=True) or {}
+    reference = data.get("approval_reference")
+    if not isinstance(reference, str) or not reference.strip() or data.get("clinical_review_confirmed") is not True:
+        return jsonify({"error": "Explicit clinical review confirmation and approval_reference are required"}), 400
+    try:
+        client = get_admin_client()
+        if not _triage_reviewer(user, client): return jsonify({"error": "Approved doctor reviewer required"}), 403
+        rows = client.table("clinical_triage_rulesets").select("*").eq("ruleset_id", ruleset_id).limit(1).execute().data or []
+        if not rows: return jsonify({"error": "Ruleset version not found"}), 404
+        record = rows[0]
+        if record.get("status") != "PENDING_REVIEW": return jsonify({"error": "Only a pending ruleset version can be approved"}), 409
+        if not record.get("protocol_name") or not record.get("protocol_version") or not record.get("protocol_source") or not isinstance(record.get("ruleset_payload"), dict) or not record["ruleset_payload"]:
+            return jsonify({"error": "Ruleset version or payload is incomplete"}), 409
+        approved_at = datetime.now(timezone.utc).isoformat()
+        saved = client.rpc("approve_clinical_triage_ruleset", {
+            "p_ruleset_id": ruleset_id, "p_actor_id": str(user.id),
+            "p_approval_reference": reference.strip(), "p_approved_at": approved_at,
+        }).execute().data
+        return jsonify({"ruleset": saved, "message":"Approval recorded; activation remains a separate action"}), 200
+    except Exception as exc:
+        print("TRIAGE RULESET APPROVAL ERROR:", repr(exc))
+        return jsonify({"error": "Unable to approve triage ruleset"}), 500
+
+
+@triage_bp.post("/api/triage/rulesets/<ruleset_id>/activate")
+def activate_clinical_triage_ruleset(ruleset_id):
+    user, error = verify_user()
+    if error: return jsonify({"error": error}), 401
+    try:
+        client = get_admin_client()
+        if not _triage_reviewer(user, client): return jsonify({"error": "Approved doctor reviewer required"}), 403
+        rows = client.table("clinical_triage_rulesets").select("*").eq("ruleset_id", ruleset_id).limit(1).execute().data or []
+        if not rows: return jsonify({"error": "Ruleset version not found"}), 404
+        if not valid_approval(rows[0]): return jsonify({"error": "Complete genuine approval metadata is required"}), 409
+        if not isinstance(rows[0].get("ruleset_payload"), dict) or not rows[0]["ruleset_payload"]: return jsonify({"error": "Ruleset payload is incomplete"}), 409
+        result = client.rpc("activate_clinical_triage_ruleset", {"p_ruleset_id":ruleset_id,"p_actor_id":str(user.id)}).execute()
+        return jsonify({"ruleset": result.data, "message":"Approved ruleset activated"}), 200
+    except Exception as exc:
+        print("TRIAGE RULESET ACTIVATION ERROR:", repr(exc))
+        return jsonify({"error": "Unable to activate triage ruleset"}), 500
 
 ALLOWED_ROLES = ["nurse", "doctor"]
 
@@ -126,8 +230,14 @@ def get_user_client(user):
     return client, role_result.data["role"]
 
 
-def load_visit_assessment_records(client, patient_id, visit_id, assessment_id):
+def _set_triage_stage(diagnostics, stage):
+    if diagnostics is not None:
+        diagnostics["stage"] = stage
+
+
+def load_visit_assessment_records(client, patient_id, visit_id, assessment_id, diagnostics=None):
     """Load one visit and one assessment's observations without mixing reassessments."""
+    _set_triage_stage(diagnostics, "patient_retrieval")
     patient_result = (
         client.table("patients")
         .select("id, date_of_birth, gender")
@@ -141,6 +251,7 @@ def load_visit_assessment_records(client, patient_id, visit_id, assessment_id):
     patient = dict(patient_result.data)
     patient["age"] = calculate_age(patient.get("date_of_birth"))
 
+    _set_triage_stage(diagnostics, "visit_validation")
     visit_result = (
         client.table("visits")
         .select(
@@ -158,6 +269,10 @@ def load_visit_assessment_records(client, patient_id, visit_id, assessment_id):
     if visit.get("patient_id") != patient_id:
         raise ValueError("Visit does not belong to this patient")
 
+    _set_triage_stage(diagnostics, "assessment_session_ownership_validation")
+    if not find_assessment_session(client, assessment_id, visit_id, patient_id):
+        raise ValueError("Assessment session does not belong to this patient and visit")
+
     # Member 2's visit-level context is normalized to Member 3's accepted values.
     patient["pregnancy_status"] = (
         visit.get("pregnancy_status") or "NOT_ASSESSED"
@@ -168,18 +283,22 @@ def load_visit_assessment_records(client, patient_id, visit_id, assessment_id):
     patient["pregnancy_assessed_at"] = visit.get("pregnancy_assessed_at")
     patient["pregnancy_assessed_by"] = visit.get("pregnancy_assessed_by")
 
+    _set_triage_stage(diagnostics, "symptom_retrieval")
     symptoms_result = (
         client.table("patient_symptoms")
         .select("symptom_name, description, duration, severity")
         .eq("visit_id", visit_id)
+        .eq("assessment_session_id", assessment_id)
         .execute()
     )
     symptoms = deduplicate_symptoms(symptoms_result.data or [])
 
+    _set_triage_stage(diagnostics, "vital_sign_retrieval")
     vitals_result = (
         client.table("vital_signs")
         .select("*")
         .eq("visit_id", visit_id)
+        .eq("assessment_session_id", assessment_id)
         .order("recorded_at", desc=True)
         .limit(1)
         .execute()
@@ -187,6 +306,7 @@ def load_visit_assessment_records(client, patient_id, visit_id, assessment_id):
     vital_records = vitals_result.data or []
     vital_signs = vital_records[0] if vital_records else {}
 
+    _set_triage_stage(diagnostics, "observation_retrieval")
     observations_result = (
         client.table("clinical_observations")
         .select(
@@ -235,7 +355,7 @@ def load_visit_assessment_records(client, patient_id, visit_id, assessment_id):
     return patient, symptoms, vital_signs, clinical_observations, visit, snapshot
 
 
-def evaluate_saved_visit(client, patient_id, visit_id, assessment_id):
+def evaluate_saved_visit(client, patient_id, visit_id, assessment_id, diagnostics=None):
     (
         patient,
         symptoms,
@@ -248,9 +368,26 @@ def evaluate_saved_visit(client, patient_id, visit_id, assessment_id):
         patient_id,
         visit_id,
         assessment_id,
+        diagnostics,
     )
 
-    # Member 3's evaluator remains in draft/shadow mode. It cannot set urgency.
+    # Approved registry evaluation is an explicit adapter boundary. Until a
+    # clinical criteria interpreter is reviewed, this returns unsupported and
+    # never converts draft output into a final classification.
+    _set_triage_stage(diagnostics, "approved_ruleset_lookup")
+    try:
+        ruleset = load_active_approved_ruleset()
+    except Exception as error:
+        logger.warning(
+            "clinical_triage_ruleset_lookup_unavailable request_id=%s exception_type=%s exception_message=%s",
+            (diagnostics or {}).get("request_id", "unavailable"),
+            type(error).__name__, _safe_exception_message(error),
+        )
+        ruleset = None
+    approved_adapter = evaluate_with_approved_ruleset(
+        ruleset, patient, symptoms, vital_signs, clinical_observations
+    )
+    _set_triage_stage(diagnostics, "triage_engine_evaluation")
     result = run_triage_engine(
         patient,
         symptoms,
@@ -264,7 +401,63 @@ def evaluate_saved_visit(client, patient_id, visit_id, assessment_id):
         "current_observation_count": snapshot.get("current_observation_count", 0),
         "conflicting_observations": snapshot.get("conflicting_observations", []),
     }
+    result["approved_ruleset_evaluation"] = approved_adapter
+    result["assessment_inputs"] = {
+        "patient": patient,
+        "symptoms": symptoms,
+        "vital_signs": vital_signs,
+        "clinical_observations": clinical_observations,
+    }
     return result
+
+
+def persist_triage_result_trace(client, patient_id, visit_id, assessment_id, result, diagnostics=None):
+    """Append an audit trace without altering triage_assessments."""
+    if diagnostics is not None:
+        diagnostics["stage"] = "assessment_session_ownership_validation"
+    sessions = (client.table("assessment_sessions")
+        .select("id, patient_id, visit_id, created_at, updated_at")
+        .eq("id", assessment_id).eq("patient_id", patient_id)
+        .eq("visit_id", visit_id).limit(1).execute().data or [])
+    if len(sessions) != 1:
+        raise ValueError("Assessment session does not match patient and visit")
+    adapter = result.get("approved_ruleset_evaluation") or {}
+    provisional = result.get("provisional_triage") or {}
+    is_final = bool(
+        CLASSIFICATION_ENABLED
+        and adapter.get("evaluation_status") == "completed"
+        and adapter.get("classification_status") == "APPROVED"
+        and adapter.get("urgency_level")
+        and valid_approval(adapter)
+    )
+    record = {
+        "patient_id": patient_id, "visit_id": visit_id,
+        "assessment_session_id": assessment_id,
+        "assessment_at": sessions[0].get("updated_at") or sessions[0].get("created_at"),
+        "ruleset_id": adapter.get("ruleset_id"),
+        "protocol_name": adapter.get("protocol_name") or provisional.get("protocol_name"),
+        "protocol_version": adapter.get("protocol_version") or provisional.get("protocol_version"),
+        "approval_reference": adapter.get("approval_reference"),
+        "evaluator_status": result.get("evaluation_status", "unknown"),
+        "classification_status": (
+            "APPROVED" if is_final else
+            "PROVISIONAL" if provisional.get("classification_status") == "PROVISIONAL"
+            else "PENDING_CLINICAL_APPROVAL"
+        ),
+        "evaluator_result": result,
+    }
+    # Trace writes are intentionally service-role-only in the migration.
+    # Keep assessment-session ownership validation on the authenticated client,
+    # then perform the append-only insert with the backend admin client.
+    if diagnostics is not None:
+        diagnostics["stage"] = "service_role_client_initialization"
+    trace_client = get_admin_client()
+    if diagnostics is not None:
+        diagnostics["service_role_client_initialized"] = True
+        diagnostics["stage"] = "trace_insert"
+    trace_client.table("clinical_triage_result_traces").insert(record).execute()
+    if diagnostics is not None:
+        diagnostics["trace_insert_succeeded"] = True
 
 
 # 1. Evaluate manually supplied assessment inputs
@@ -311,7 +504,21 @@ def evaluate_triage():
 # 2. Evaluate assessment using existing Supabase records
 @triage_bp.route("/api/triage/evaluate-from-records", methods=["POST"])
 def evaluate_from_records():
-    user, error = verify_user()
+    request_id = str(uuid4())
+    diagnostics = {
+        "request_id": request_id,
+        "stage": "authentication",
+        "service_role_client_initialized": False,
+        "trace_insert_succeeded": False,
+    }
+    try:
+        user, error = verify_user()
+    except Exception as auth_error:
+        _triage_diagnostic(request_id, diagnostics["stage"], auth_error, 500)
+        return jsonify({
+            "error": "Unable to authenticate the triage request.",
+            "request_id": request_id,
+        }), 500
 
     if error:
         return jsonify({"error": error}), 401
@@ -338,6 +545,7 @@ def evaluate_from_records():
         return jsonify({"error": "Invalid patient, visit or assessment ID"}), 400
 
     try:
+        diagnostics["stage"] = "authenticated_client_and_role_check"
         client, role = get_user_client(user)
 
         if not client:
@@ -346,21 +554,38 @@ def evaluate_from_records():
         if role not in ALLOWED_ROLES:
             return jsonify({"error": "Clinical staff access required"}), 403
 
-        result = evaluate_saved_visit(client, patient_id, visit_id, assessment_id)
+        diagnostics["stage"] = "saved_record_evaluation"
+        result = evaluate_saved_visit(client, patient_id, visit_id, assessment_id, diagnostics)
+        persist_triage_result_trace(
+            client, patient_id, visit_id, assessment_id, result, diagnostics
+        )
 
         return jsonify({
             "message": "Patient assessment records processed successfully",
             "patient_id": patient_id,
             "visit_id": visit_id,
+            "request_id": request_id,
+            "trace_persisted": diagnostics["trace_insert_succeeded"],
             "triage_result": result
         }), 200
 
     except ValueError as error:
-        return jsonify({"error": str(error)}), 400
+        _triage_diagnostic(request_id, diagnostics["stage"], error, 400, diagnostics["service_role_client_initialized"], diagnostics["trace_insert_succeeded"])
+        return jsonify({
+            "error": str(error),
+            "request_id": request_id,
+            "stage": diagnostics["stage"],
+            "trace_persisted": diagnostics["trace_insert_succeeded"],
+        }), 400
 
     except Exception as error:
-        print("DATABASE TRIAGE EVALUATION ERROR:", repr(error))
-        return jsonify({"error": "Unable to evaluate patient records"}), 500
+        _triage_diagnostic(request_id, diagnostics["stage"], error, 500, diagnostics["service_role_client_initialized"], diagnostics["trace_insert_succeeded"])
+        return jsonify({
+            "error": "Unable to evaluate patient records. Check the backend diagnostic for this request.",
+            "request_id": request_id,
+            "stage": diagnostics["stage"],
+            "trace_persisted": diagnostics["trace_insert_succeeded"],
+        }), 500
 
 
 # 3. Save only a completed, validated engine assessment

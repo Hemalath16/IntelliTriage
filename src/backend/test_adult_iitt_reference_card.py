@@ -1,6 +1,7 @@
 from services.adult_iitt_reference_card_service import (
     evaluate_adult_iitt_reference_card,
 )
+import pytest
 
 
 def evaluate(observations, age=35):
@@ -343,3 +344,26 @@ def test_reference_card_evaluator_never_assigns_classification():
 
     for item in result["candidate_matches"]:
         assert item["approved_for_automated_use"] is False
+
+
+@pytest.mark.parametrize("rule_id,observation_name", [
+    ("REF-RED-TRAUMA-001", "fall_from_twice_height"),
+    ("REF-RED-BURNS-001", "suspected_inhalation_injury"),
+    ("REF-RED-LIMB-001", "limb_pulseless"),
+    ("REF-RED-RESP-001", "breathing_very_fast"),
+    ("REF-RED-EXPOSURE-001", "exposure_considered_high_risk_by_clinician"),
+])
+def test_each_reference_card_red_group_handles_positive_negative_unknown_not_assessed_and_missing(
+    rule_id, observation_name
+):
+    positive = evaluate([{"observation_name": observation_name, "status": "YES"}])
+    assert has_rule(positive, rule_id)
+
+    for status in ("NO", "UNKNOWN", "NOT_ASSESSED"):
+        result = evaluate([{"observation_name": observation_name, "status": status}])
+        assert not has_rule(result, rule_id)
+        if status in {"UNKNOWN", "NOT_ASSESSED"}:
+            assert observation_name in result["unassessed_observations"]
+
+    missing = evaluate([])
+    assert not has_rule(missing, rule_id)

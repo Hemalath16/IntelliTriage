@@ -17,6 +17,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import { apiRequest, API_BASE_URL } from "../services/api";
+import { createAssessmentSessionId } from "../services/assessmentSession";
 import "./VisitCreation_DailyPurpose.css";
 
 const getToken = () => sessionStorage.getItem("intellitriage_access_token") || "";
@@ -161,6 +162,7 @@ export default function VisitCreation() {
         patient: selectedPatient,
         visit_id: visit.id,
         visit,
+        assessment_session_id: createAssessmentSessionId(),
         workflow_mode: workflowMode,
       },
     });
