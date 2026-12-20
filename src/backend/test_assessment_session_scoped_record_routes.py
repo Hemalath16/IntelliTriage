@@ -64,6 +64,33 @@ def test_symptom_and_vital_writers_keep_session_association(monkeypatch):
     assert db.queries["vital_signs"].inserted["assessment_session_id"] == A
 
 
+def test_vital_writer_rejects_invalid_or_mismatched_session_without_insert(monkeypatch):
+    http, db = client(monkeypatch)
+    invalid = http.post(f"/api/nurse/visits/{V}/vitals", json={
+        "assessment_session_id": "not-a-uuid", "heart_rate": 92,
+    })
+    assert invalid.status_code == 400
+    assert "vital_signs" not in db.queries
+
+    for session in (
+        {"id": A, "patient_id": P, "visit_id": "55555555-5555-4555-8555-555555555555"},
+        {"id": A, "patient_id": "55555555-5555-4555-8555-555555555555", "visit_id": V},
+    ):
+        db.rows["assessment_sessions"] = [session]
+        response = http.post(f"/api/nurse/visits/{V}/vitals", json={
+            "assessment_session_id": A, "heart_rate": 92,
+        })
+        assert response.status_code == 400
+        assert "vital_signs" not in db.queries
+
+    db.rows["assessment_sessions"] = [{"id": A, "patient_id": P, "visit_id": V}]
+    valid = http.post(f"/api/nurse/visits/{V}/vitals", json={
+        "assessment_session_id": A, "heart_rate": 92,
+    })
+    assert valid.status_code == 201
+    assert db.queries["vital_signs"].inserted["assessment_session_id"] == A
+
+
 def test_session_scoped_reads_filter_and_reject_mismatched_session(monkeypatch):
     http, db = client(monkeypatch)
     symptom = http.get(f"/api/clinical/visits/{V}/symptoms?assessment_session_id={A}")
@@ -77,3 +104,68 @@ def test_session_scoped_reads_filter_and_reject_mismatched_session(monkeypatch):
         "visit_id": V, "assessment_session_id": A, "symptom_name": "Cough",
     })
     assert mismatch.status_code == 400
+
+
+def observation_payload(**overrides):
+    return {
+        "assessment_id": A,
+        "observations": [{
+            "observation_code": "respiratory_distress",
+            "value_type": "BOOLEAN",
+            "status": "YES",
+            "boolean_value": True,
+        }],
+        **overrides,
+    }
+
+
+def test_clinical_observation_save_and_retrieval_validate_session(monkeypatch):
+    http, db = client(monkeypatch)
+    saved = http.post(
+        f"/api/nurse/visits/{V}/observations",
+        json=observation_payload(),
+    )
+    assert saved.status_code == 201
+    assert db.queries["clinical_observations"].inserted[0]["assessment_id"] == A
+
+    retrieved = http.get(
+        f"/api/nurse/visits/{V}/observations?assessment_id={A}"
+    )
+    assert retrieved.status_code == 200
+    assert ("assessment_id", A) in db.queries["clinical_observations"].filters
+
+
+def test_clinical_observation_invalid_or_mismatched_sessions_do_not_query_or_insert(monkeypatch):
+    http, db = client(monkeypatch)
+
+    invalid_post = http.post(
+        f"/api/nurse/visits/{V}/observations",
+        json=observation_payload(assessment_id="invalid-uuid"),
+    )
+    invalid_get = http.get(
+        f"/api/nurse/visits/{V}/observations?assessment_id=invalid-uuid"
+    )
+    assert invalid_post.status_code == invalid_get.status_code == 400
+    assert "clinical_observations" not in db.queries
+
+    for session in (
+        {"id": A, "patient_id": P, "visit_id": "55555555-5555-4555-8555-555555555555"},
+        {"id": A, "patient_id": "55555555-5555-4555-8555-555555555555", "visit_id": V},
+    ):
+        db.rows["assessment_sessions"] = [session]
+        rejected_post = http.post(
+            f"/api/nurse/visits/{V}/observations",
+            json=observation_payload(),
+        )
+        rejected_get = http.get(
+            f"/api/nurse/visits/{V}/observations?assessment_id={A}"
+        )
+        assert rejected_post.status_code == rejected_get.status_code == 400
+        assert "clinical_observations" not in db.queries
+
+
+def test_clinical_observation_visit_level_get_remains_available(monkeypatch):
+    http, db = client(monkeypatch)
+    response = http.get(f"/api/nurse/visits/{V}/observations")
+    assert response.status_code == 200
+    assert db.queries["clinical_observations"].filters == [("visit_id", V)]

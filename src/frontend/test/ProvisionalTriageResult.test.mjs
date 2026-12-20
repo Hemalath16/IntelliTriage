@@ -10,6 +10,8 @@ const apiResponse = (category, resultOverrides = {}, inputOverrides = {}) => ({
   triage_result: {
     assessment_inputs: {
       patient: { pregnancy_status: "NOT_PREGNANT", ...inputOverrides.patient },
+      symptoms: inputOverrides.symptoms || [],
+      clinical_observations: inputOverrides.clinical_observations || [],
       vital_signs: {
         heart_rate: 138,
         respiratory_rate: 32,
@@ -26,9 +28,14 @@ const apiResponse = (category, resultOverrides = {}, inputOverrides = {}) => ({
       category,
       urgency_description: { RED: "Emergency", YELLOW: "Urgent", GREEN: "Routine" }[category],
       classification_status: "PROVISIONAL",
-      reason: "One or more documented candidate criteria matched.",
-      matched_rule_ids: category === "REVIEW_REQUIRED" ? [] : [`${category}-CIR-001`],
-      matched_criteria: category === "REVIEW_REQUIRED" ? [] : [{ rule_id: `${category}-CIR-001`, observation_name: "pulse", description: "Weak and fast pulse" }],
+      reason: category === "GREEN"
+        ? "Documented RED and YELLOW criteria were assessed absent and no high-risk findings were identified."
+        : category === "REVIEW_REQUIRED"
+          ? "Assessment inputs are incomplete or invalid; no category can be determined."
+          : "One or more documented candidate criteria matched.",
+      matched_rule_ids: ["RED", "YELLOW"].includes(category) ? [`${category}-CIR-001`] : [],
+      matched_criteria: ["RED", "YELLOW"].includes(category) ? [{ rule_id: `${category}-CIR-001`, source_category: category, source_step: "Step 1", observation_name: "weak_fast_pulse", description: "Weak and fast pulse" }] : [],
+      supporting_observations: ["RED", "YELLOW"].includes(category) ? [{ observation_name: "weak_fast_pulse", status: "YES", value: true }] : [],
       missing_observations: ["Respiratory rate"],
       high_risk_findings: [],
       clinical_approval_status: "PENDING",
@@ -68,11 +75,17 @@ test("renders API RED, YELLOW, GREEN and REVIEW_REQUIRED with compact explanatio
     for (const [category, label, urgency] of cases) {
       const response = apiResponse(category);
       const markup = render(Result, response);
-      assert.match(markup, label);
-      assert.match(markup, urgency);
+      if (category === "REVIEW_REQUIRED") {
+        assert.doesNotMatch(markup, /provisional-triage-card|REVIEW REQUIRED|Further review required|Backend explanation:/);
+        assert.match(markup, /Why this result\?/);
+        assert.match(markup, /PROVISIONAL/);
+      } else {
+        assert.match(markup, label);
+        assert.match(markup, urgency);
+      }
       assert.match(markup, /PROVISIONAL/);
-      assert.match(markup, /One or more documented candidate criteria matched/);
-      assert.equal((markup.match(/Rule IDs:/g) || []).length, category === "REVIEW_REQUIRED" ? 0 : 1);
+      if (category !== "REVIEW_REQUIRED") assert.match(markup, /Weak and fast pulse|Documented RED and YELLOW criteria were assessed absent/);
+      assert.equal((markup.match(/Matched rule IDs:/g) || []).length, ["RED", "YELLOW"].includes(category) ? 1 : 0);
       assert.equal((markup.match(/Academic demonstration – provisional WHO IITT result/g) || []).length, 1);
       assert.doesNotMatch(markup, /Assessment completeness|Protocol and evaluation|Clinical observations and supporting evidence|High-risk vital-sign review flags/);
       if (category === "REVIEW_REQUIRED") assert.doesNotMatch(markup, /GREEN|Routine/);
@@ -142,15 +155,114 @@ test("renders matched criteria and unresolved required items from the exact API 
   await withResult((Result) => {
     const response = apiResponse("REVIEW_REQUIRED", {
       matched_rule_ids: ["YELLOW-AB-001"],
-      matched_criteria: [{ rule_id: "YELLOW-AB-001", source_category: "YELLOW", description: "Swelling or mass of mouth, throat or neck" }],
+      matched_criteria: [{ rule_id: "YELLOW-AB-001", source_category: "YELLOW", observation_name: "mouth_swelling", description: "Swelling or mass of mouth, throat or neck", source_step: "Step 2" }],
+      supporting_observations: [{ observation_name: "mouth_swelling", status: "YES", value: true }],
+      reason: "Assessment remains incomplete.",
       unresolved_required_criteria: ["unresponsive", "capillary_refill_time"],
       missing_required_context: ["oxygen_saturation"],
     });
     const markup = render(Result, response);
     assert.match(markup, /Swelling or mass of mouth, throat or neck/);
-    assert.match(markup, /Unresolved required assessment items \(3\)/);
-    assert.match(markup, /unresponsive: not assessed or unresolved/);
-    assert.match(markup, /oxygen_saturation: required context is missing or invalid/);
+    assert.match(markup, /YELLOW candidate/);
+    assert.match(markup, /Rule ID: YELLOW-AB-001/);
+    assert.match(markup, /Observation.*mouth_swelling/s);
+    assert.match(markup, /Recorded status.*YES/s);
+    assert.match(markup, /Source step.*Step 2/s);
+    assert.doesNotMatch(markup, /Some required assessment information remains incomplete|Assessment remains incomplete\./);
+    assert.doesNotMatch(markup, /Unresolved or missing assessment information|unresponsive: not assessed|oxygen_saturation: required context/);
+  });
+});
+
+test("REVIEW_REQUIRED keeps RED candidates separate from the unresolved overall result", async () => {
+  await withResult((Result) => {
+    const response = apiResponse("REVIEW_REQUIRED", {
+      matched_rule_ids: ["RED-GEN-001"],
+      matched_criteria: [{ rule_id: "RED-GEN-001", source_category: "RED", observation_name: "unresponsive", description: "Unresponsive", source_step: "Step 1" }],
+      supporting_observations: [{ observation_name: "unresponsive", status: "YES" }],
+      unresolved_required_criteria: ["airway_obstruction"],
+    });
+    const markup = render(Result, response);
+    assert.doesNotMatch(markup, /provisional-triage-card/);
+    assert.match(markup, /provisional-triage-evidence__badge/);
+    assert.match(markup, /Matched RED findings/);
+    assert.match(markup, /RED candidate/);
+    assert.match(markup, /Unresponsive/);
+    assert.doesNotMatch(markup, /airway_obstruction: not assessed/);
+    assert.doesNotMatch(markup, /GREEN|Routine/);
+  });
+});
+
+test("uses the backend source_category rather than inferring category from rule ID", async () => {
+  await withResult((Result) => {
+    const response = apiResponse("REVIEW_REQUIRED", {
+      matched_rule_ids: ["RED-CIR-999"],
+      matched_criteria: [{ rule_id: "RED-CIR-999", source_category: "YELLOW", observation_name: "vomits_everything", description: "Vomits everything", source_step: "Step 2" }],
+    });
+    const markup = render(Result, response);
+    assert.match(markup, /YELLOW candidate/);
+    assert.match(markup, /Matched YELLOW findings/);
+    assert.doesNotMatch(markup, /Matched RED findings[\s\S]*?RED candidate/);
+  });
+});
+
+test("renders multiple RED and YELLOW matches with their own recorded observation evidence", async () => {
+  await withResult((Result) => {
+    const response = apiResponse("RED", {
+      matched_rule_ids: ["RED-GEN-001", "YELLOW-CIR-001"],
+      matched_criteria: [
+        { rule_id: "RED-GEN-001", source_category: "RED", observation_name: "unresponsive", description: "Unresponsive", source_step: "Step 1" },
+        { rule_id: "YELLOW-CIR-001", source_category: "YELLOW", observation_name: "vomits_everything", description: "Vomits everything", source_step: "Step 2" },
+      ],
+      supporting_observations: [
+        { observation_name: "unresponsive", status: "YES", value: true },
+        { observation_name: "vomits_everything", status: "YES", value: true },
+      ],
+    });
+    const markup = render(Result, response);
+    assert.match(markup, /provisional-triage-card--red/);
+    assert.match(markup, /Matched RED findings[\s\S]*RED candidate[\s\S]*RED-GEN-001/);
+    assert.match(markup, /Matched YELLOW findings[\s\S]*YELLOW candidate[\s\S]*YELLOW-CIR-001/);
+    assert.equal((markup.match(/Recorded status<\/dt><dd>YES/g) || []).length, 2);
+    assert.match(markup, /unresponsive/);
+    assert.match(markup, /vomits_everything/);
+  });
+});
+
+test("shows documented observations and symptoms as separate evidence sources", async () => {
+  await withResult((Result) => {
+    const response = apiResponse("YELLOW", {
+      matched_criteria: [{ rule_id: "YELLOW-CIR-001", source_category: "YELLOW", observation_name: "vomits_everything", description: "Vomits everything", source_step: "Step 2" }],
+      supporting_observations: [{ observation_name: "vomits_everything", status: "YES" }],
+      high_risk_findings: [{ rule_id: "HRV-HEART_RATE", vital_sign: "heart_rate", value: 138, threshold: "HR >130", source_step: "Step 3" }],
+    }, {
+      symptoms: [{ symptom_name: "vomiting", description: "Patient reports vomiting" }],
+      clinical_observations: [
+        { observation_name: "vomits_everything", status: "YES", boolean_value: true },
+        { observation_name: "stridor", status: "NOT_ASSESSED" },
+      ],
+    });
+    const markup = render(Result, response);
+    assert.match(markup, /Recorded symptoms/);
+    assert.match(markup, /vomiting/);
+    assert.match(markup, /Other documented clinical observations/);
+    assert.match(markup, /stridor/);
+    assert.match(markup, /NOT_ASSESSED/);
+    assert.match(markup, /High-risk vital findings/);
+    assert.match(markup, /HR &gt;130|HR &gt;130/);
+    assert.match(markup, /vomits_everything/);
+    assert.match(markup, /status.*YES/s);
+  });
+});
+
+test("handles empty evidence arrays and missing optional assessment fields", async () => {
+  await withResult((Result) => {
+    const response = { triage_result: { provisional_triage: { category: "REVIEW_REQUIRED", classification_status: "PROVISIONAL" } } };
+    const markup = render(Result, response);
+    assert.match(markup, /Why this result\?/);
+    assert.match(markup, /No matching items were returned/);
+    assert.doesNotMatch(markup, /Unresolved or missing assessment information/);
+    assert.match(markup, /Not recorded/);
+    assert.match(markup, /PROVISIONAL/);
   });
 });
 
@@ -159,6 +271,9 @@ test("keeps the panel compact, responsive and free of duplicated triage details"
   assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@container triage-ui \(max-width: 720px\)/);
   assert.match(css, /@container triage-ui \(max-width: 380px\)/);
+  assert.match(css, /provisional-triage-match--red/);
+  assert.match(css, /provisional-triage-match--yellow/);
+  assert.match(css, /grid-template-columns:\s*minmax\(105px,\s*0\.35fr\) minmax\(0,\s*1fr\)/);
   assert.match(css, /width:\s*100%/);
   assert.doesNotMatch(css, /transform:\s*scale\(/);
 

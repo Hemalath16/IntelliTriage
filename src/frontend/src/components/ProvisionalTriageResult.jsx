@@ -94,6 +94,38 @@ function formatMeasurementTime(value) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
+function categoryOf(item) {
+  const value = item?.source_category;
+  return typeof value === "string" ? value.trim().toUpperCase() : "";
+}
+
+function observationValue(observation) {
+  if (!observation || typeof observation !== "object") return null;
+  return observation.value
+    ?? observation.boolean_value
+    ?? observation.numeric_value
+    ?? observation.text_value
+    ?? null;
+}
+
+function displayObservationValue(value, unit) {
+  if (value === null || value === undefined || value === "") return null;
+  return `${String(value)}${unit ? ` ${unit}` : ""}`;
+}
+
+function EvidenceRows({ title, rows, className = "" }) {
+  return (
+    <section className={`provisional-triage-evidence-group ${className}`.trim()}>
+      <h4>{title}</h4>
+      {rows.length ? (
+        <ul>
+          {rows.map((row, index) => <li key={`${row.key || row.name || title}-${index}`}>{row.content}</li>)}
+        </ul>
+      ) : <p className="provisional-triage-evidence-empty">No matching items were returned.</p>}
+    </section>
+  );
+}
+
 export default function ProvisionalTriageResult({ result, assessmentInputs }) {
   if (!result) return null;
 
@@ -104,47 +136,131 @@ export default function ProvisionalTriageResult({ result, assessmentInputs }) {
     ...criteria.map((item) => item?.rule_id),
   ].filter((id) => typeof id === "string" && id.trim()))];
   const highRisk = Array.isArray(result.high_risk_findings) ? result.high_risk_findings : [];
-  const unresolvedCriteria = Array.isArray(result.unresolved_required_criteria)
-    ? result.unresolved_required_criteria
-    : (Array.isArray(result.missing_observations) ? result.missing_observations : []);
-  const missingContext = Array.isArray(result.missing_required_context)
-    ? result.missing_required_context
+  const supportingObservations = Array.isArray(result.supporting_observations)
+    ? result.supporting_observations.filter((item) => item && typeof item === "object")
     : [];
+  const clinicalObservations = Array.isArray(assessmentInputs?.clinical_observations)
+    ? assessmentInputs.clinical_observations.filter((item) => item && typeof item === "object")
+    : [];
+  const evidenceObservationMap = new Map();
+  for (const item of [...supportingObservations, ...clinicalObservations]) {
+    if (typeof item.observation_name !== "string") continue;
+    const previous = evidenceObservationMap.get(item.observation_name) || {};
+    evidenceObservationMap.set(item.observation_name, { ...previous, ...item });
+  }
+  const evidenceObservations = [...evidenceObservationMap.values()];
+  const symptoms = Array.isArray(assessmentInputs?.symptoms) ? assessmentInputs.symptoms : [];
   const vitals = assessmentInputs?.vital_signs || {};
   const pregnancyStatus = assessmentInputs?.patient?.pregnancy_status;
+  const redCriteria = criteria.filter((item) => categoryOf(item) === "RED");
+  const yellowCriteria = criteria.filter((item) => categoryOf(item) === "YELLOW");
+  const otherCriteria = criteria.filter((item) => !["RED", "YELLOW"].includes(categoryOf(item)));
+  const matchedObservationNames = new Set(criteria
+    .map((item) => item?.observation_name)
+    .filter((name) => typeof name === "string"));
+  const additionalObservations = evidenceObservations.filter(
+    (item) => !matchedObservationNames.has(item.observation_name)
+  );
+  const formatMatchedCriterion = (item, index) => {
+    const matchedObservation = supportingObservations.find(
+      (row) => row.observation_name === item?.observation_name
+    ) || evidenceObservations.find(
+      (row) => row.observation_name === item?.observation_name
+    );
+    const status = item?.recorded_status ?? item?.status ?? matchedObservation?.status;
+    const recordedValue = item?.recorded_value ?? observationValue(matchedObservation);
+    const recordedUnit = item?.unit ?? matchedObservation?.unit;
+    const category = categoryOf(item);
+    const categoryLabel = category || "Category not supplied";
+    return {
+      key: `${item?.rule_id || "candidate"}-${index}`,
+      name: item?.observation_name,
+      content: (
+        <article className={`provisional-triage-match provisional-triage-match--${category === "RED" ? "red" : category === "YELLOW" ? "yellow" : "neutral"}`}>
+          <header>
+            <span className="provisional-triage-match__category">{categoryLabel} candidate</span>
+            <strong className="provisional-triage-match__rule">Rule ID: {valueOr(item?.rule_id)}</strong>
+          </header>
+          <dl>
+            <div><dt>Observation</dt><dd>{valueOr(item?.observation_name)}</dd></div>
+            <div><dt>Description</dt><dd>{valueOr(item?.description)}</dd></div>
+            {item?.source_step && <div><dt>Source step</dt><dd>{item.source_step}</dd></div>}
+            {status !== null && status !== undefined && status !== "" && <div><dt>Recorded status</dt><dd>{String(status)}</dd></div>}
+            {displayObservationValue(recordedValue, recordedUnit) !== null && <div><dt>Recorded value</dt><dd>{displayObservationValue(recordedValue, recordedUnit)}</dd></div>}
+          </dl>
+        </article>
+      ),
+    };
+  };
+  const formatObservation = (item, index, kind) => {
+    const value = displayObservationValue(observationValue(item), item?.unit);
+    const status = item?.status;
+    return {
+      key: item?.observation_name || item?.symptom_name || kind,
+      name: item?.observation_name || item?.symptom_name,
+      content: (
+        <article className="provisional-triage-evidence-row">
+          <strong>{valueOr(item?.observation_name || item?.symptom_name, `${kind} ${index + 1}`)}</strong>
+          {item?.description && <span>{item.description}</span>}
+          {status !== null && status !== undefined && status !== "" && <span>Recorded status: {String(status)}</span>}
+          {value !== null && <span>Recorded value: {value}</span>}
+          {kind === "Symptom" && item?.duration && <span>Reported duration: {item.duration}</span>}
+          {kind === "Symptom" && item?.severity && <span>Reported severity: {item.severity}</span>}
+          {kind === "Symptom" && item?.onset_date && <span>Reported onset: {valueOr(item.onset_date)}</span>}
+          {item?.notes && <span>Note: {item.notes}</span>}
+          {item?.recorded_at && <small>Recorded {formatMeasurementTime(item.recorded_at) || String(item.recorded_at)}</small>}
+        </article>
+      ),
+    };
+  };
+  const highRiskRows = highRisk.map((item) => ({
+    key: item?.rule_id || item?.vital_sign || "high-risk",
+    name: item?.vital_sign,
+    content: (
+      <article className="provisional-triage-evidence-row">
+        <strong>{valueOr(item?.vital_sign, "High-risk finding")}</strong>
+        {item?.value !== null && item?.value !== undefined && <span>Recorded value: {String(item.value)}</span>}
+        {item?.threshold && <span>Returned threshold: {item.threshold}</span>}
+        {item?.rule_id && <span>Rule ID: {item.rule_id}</span>}
+        {item?.source_step && <span>Source step: {item.source_step}</span>}
+      </article>
+    ),
+  }));
+  const overallExplanation = result.category === "REVIEW_REQUIRED"
+    ? "Some required assessment information remains incomplete. Further review is required before a category can be determined."
+    : result.category === "GREEN"
+      ? "Required RED and YELLOW criteria were assessed absent and no configured high-risk findings were identified."
+      : result.reason || `The backend returned a provisional ${details.label} result.`;
 
   return (
     <div className="provisional-triage-result">
-      <article className={`provisional-triage-card provisional-triage-card--${details.className}`} aria-label={`Provisional triage result: ${details.label}`}>
-        <header className="provisional-triage-card__header">
-          <div className="provisional-triage-card__headline">
-            <strong className="provisional-triage-card__category">{details.label}</strong>
-            <span className="provisional-triage-card__urgency">{details.urgency}</span>
-          </div>
-          <span className="provisional-triage-card__badge">PROVISIONAL</span>
+      {result.category !== "REVIEW_REQUIRED" && (
+        <article className={`provisional-triage-card provisional-triage-card--${details.className}`} aria-label={`Provisional triage result: ${details.label}`}>
+          <header className="provisional-triage-card__header">
+            <div className="provisional-triage-card__headline">
+              <strong className="provisional-triage-card__category">{details.label}</strong>
+              <span className="provisional-triage-card__urgency">{details.urgency}</span>
+            </div>
+            <span className="provisional-triage-card__badge">PROVISIONAL</span>
+          </header>
+          <p className="provisional-triage-card__reason">{overallExplanation}</p>
+          {result.reason && result.reason !== overallExplanation && <p className="provisional-triage-card__backend-reason">Backend explanation: {result.reason}</p>}
+        </article>
+      )}
+
+      <section className="provisional-triage-evidence" aria-labelledby="provisional-triage-evidence-title">
+        <header className="provisional-triage-evidence__header">
+          <h3 id="provisional-triage-evidence-title">Why this result?</h3>
+          {result.category === "REVIEW_REQUIRED" && <span className="provisional-triage-evidence__badge">PROVISIONAL</span>}
         </header>
-        <p className="provisional-triage-card__reason">{valueOr(result.reason, "No explanation was returned.")}</p>
-        {ruleIds.length > 0 && <p className="provisional-triage-card__rule-ids"><b>Rule IDs:</b> {ruleIds.join(", ")}</p>}
-        {criteria.length > 0 && (
-          <ul className="provisional-triage-card__criteria" aria-label="Matched clinical criteria">
-            {criteria.map((item, index) => (
-              <li key={`${item?.rule_id || "candidate"}-${index}`}>
-                <strong>{valueOr(item?.source_category, "Candidate")}</strong>
-                {" — "}{valueOr(item?.description, valueOr(item?.observation_name, "Documented criterion"))}
-              </li>
-            ))}
-          </ul>
-        )}
-        {result.category === "REVIEW_REQUIRED" && (unresolvedCriteria.length > 0 || missingContext.length > 0) && (
-          <details className="provisional-triage-card__unresolved">
-            <summary>Unresolved required assessment items ({unresolvedCriteria.length + missingContext.length})</summary>
-            <ul>
-              {unresolvedCriteria.map((item) => <li key={`observation-${item}`}>{item}: not assessed or unresolved</li>)}
-              {missingContext.map((item) => <li key={`context-${item}`}>{item}: required context is missing or invalid</li>)}
-            </ul>
-          </details>
-        )}
-      </article>
+        {ruleIds.length > 0 && <p className="provisional-triage-evidence__rule-ids"><b>Matched rule IDs:</b> {ruleIds.join(", ")}</p>}
+        <EvidenceRows title="Matched RED findings" rows={redCriteria.map(formatMatchedCriterion)} className="provisional-triage-evidence-group--red" />
+        <EvidenceRows title="Matched YELLOW findings" rows={yellowCriteria.map(formatMatchedCriterion)} className="provisional-triage-evidence-group--yellow" />
+        {otherCriteria.length > 0 && <EvidenceRows title="Other matched criteria returned by the backend" rows={otherCriteria.map(formatMatchedCriterion)} />}
+        <EvidenceRows title="Other documented clinical observations" rows={additionalObservations.map((item, index) => formatObservation(item, index, "Observation"))} />
+        <EvidenceRows title="Recorded symptoms" rows={symptoms.map((item, index) => formatObservation(item, index, "Symptom"))} />
+        <EvidenceRows title="High-risk vital findings" rows={highRiskRows} className="provisional-triage-evidence-group--yellow" />
+      </section>
 
       <div className="provisional-triage-vitals" aria-label="Patient vital signs">
         {VITALS.map(([key, label, unit]) => {

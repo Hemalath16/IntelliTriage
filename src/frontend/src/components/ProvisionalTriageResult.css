@@ -44,6 +44,62 @@
 .provisional-triage-card__unresolved { margin-top: 8px; color: var(--triage-ink); font-size: 12px; line-height: 1.4; }
 .provisional-triage-card__unresolved summary { cursor: pointer; font-weight: 750; }
 .provisional-triage-card__unresolved ul { margin: 6px 0 0; padding-left: 20px; }
+.provisional-triage-card__backend-reason { margin: 7px 0 0; color: #405969; font-size: 12px; line-height: 1.45; }
+
+.provisional-triage-evidence {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #dfe8ed;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.provisional-triage-evidence__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.provisional-triage-evidence__badge {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  color: #334155;
+  background: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.provisional-triage-evidence__header > h3 { margin: 0; color: #15364b; font-size: 17px; line-height: 1.3; }
+.provisional-triage-evidence__rule-ids { margin: 0; color: #405969; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.provisional-triage-evidence-group { min-width: 0; padding: 11px 12px; border: 1px solid #dfe6ea; border-radius: 9px; background: #f8fafb; }
+.provisional-triage-evidence-group h4 { margin: 0 0 7px; color: #233d4e; font-size: 13px; line-height: 1.35; }
+.provisional-triage-evidence-group ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.provisional-triage-evidence-group--red { border-color: #e4b4af; background: #fff7f5; }
+.provisional-triage-evidence-group--red h4 { color: #8f1b14; }
+.provisional-triage-evidence-group--yellow { border-color: #e7d09d; background: #fffbf1; }
+.provisional-triage-evidence-group--yellow h4 { color: #714300; }
+.provisional-triage-match { min-width: 0; padding: 10px 11px; border-left: 4px solid #71818a; border-radius: 7px; background: #fff; color: #263e50; }
+.provisional-triage-match--red { border-left-color: #b42318; }
+.provisional-triage-match--yellow { border-left-color: #8b5200; }
+.provisional-triage-match--neutral { border-left-color: #71818a; }
+.provisional-triage-match header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.provisional-triage-match__category { font-size: 12px; font-weight: 850; }
+.provisional-triage-match--red .provisional-triage-match__category { color: #9e2118; }
+.provisional-triage-match--yellow .provisional-triage-match__category { color: #754600; }
+.provisional-triage-match--neutral .provisional-triage-match__category { color: #526575; }
+.provisional-triage-match__rule { color: #304b5c; font-size: 12px; overflow-wrap: anywhere; }
+.provisional-triage-match dl { display: grid; gap: 5px; margin: 9px 0 0; }
+.provisional-triage-match dl > div { display: grid; grid-template-columns: minmax(105px, 0.35fr) minmax(0, 1fr); gap: 8px; }
+.provisional-triage-match dt { color: #526b79; font-size: 11px; font-weight: 700; }
+.provisional-triage-match dd { min-width: 0; margin: 0; color: #203b4d; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.provisional-triage-evidence-row { display: grid; gap: 3px; min-width: 0; color: #304b5c; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.provisional-triage-evidence-row strong { color: #203b4d; }
+.provisional-triage-evidence-row small { color: #607582; font-size: 11px; }
+.provisional-triage-evidence-empty { margin: 0; color: #607582; font-size: 12px; line-height: 1.4; }
 
 .provisional-triage-vitals {
   display: grid;
@@ -98,4 +154,6 @@
   .provisional-triage-vitals { grid-template-columns: 1fr; }
   .provisional-triage-card { padding: 13px 14px; }
   .provisional-triage-card__header { align-items: flex-start; flex-wrap: wrap; }
+  .provisional-triage-evidence { padding: 10px; }
+  .provisional-triage-match dl > div { grid-template-columns: 1fr; gap: 1px; }
 }

@@ -566,6 +566,13 @@ def record_vital_signs(visit_id):
                 "error": "Visit not found"
             }), 404
 
+        if assessment_session_id and not find_assessment_session(
+            client, assessment_session_id, visit_id, visit.get("patient_id")
+        ):
+            return jsonify({
+                "error": "Assessment session does not belong to this patient and visit"
+            }), 400
+
         # Important: insert into vital_signs, not visits.
         vital_record = {
             "visit_id": visit_id,
@@ -729,6 +736,13 @@ def save_clinical_observations(visit_id):
             return jsonify({
                 "error": "Visit not found"
             }), 404
+
+        if not find_assessment_session(
+            client, assessment_id, visit_id, visit.get("patient_id")
+        ):
+            return jsonify({
+                "error": "Assessment session does not belong to this patient and visit"
+            }), 400
 
         rows = []
 
@@ -995,6 +1009,13 @@ def get_clinical_observations(visit_id):
             return jsonify({
                 "error": "Visit not found"
             }), 404
+
+        if assessment_id and not find_assessment_session(
+            client, assessment_id, visit_id, visit.get("patient_id")
+        ):
+            return jsonify({
+                "error": "Assessment session does not belong to this patient and visit"
+            }), 400
 
         query = (
             client.table("clinical_observations")
