@@ -1,0 +1,54 @@
+.disease-management-page { width: min(100% - 40px, 1120px); margin: 0 auto; padding: 22px 0 48px; color: #17384b; }
+.disease-back { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; margin: 0 0 14px; padding: 6px 9px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #356477; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.disease-back:hover { border-color: #d5e3e7; background: #fff; color: #116b65; }
+.disease-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+.disease-page-heading span { color: #14766f; font-size: 11px; font-weight: 800; letter-spacing: .09em; }
+.disease-page-heading h1 { margin: 6px 0; color: #10364b; font-size: clamp(24px, 3vw, 32px); line-height: 1.2; }
+.disease-page-heading p { margin: 0; color: #607988; font-size: 14px; line-height: 1.5; }
+.disease-card { margin: 0 0 16px; padding: 18px; border: 1px solid #d9e5e9; border-radius: 11px; background: #fff; box-shadow: 0 2px 8px rgb(18 55 73 / 4%); }
+.disease-card h2 { margin: 0; color: #153e53; font-size: 17px; }
+.disease-form { display: grid; gap: 14px; max-width: 720px; margin-top: 16px; }
+.disease-form > label,.disease-filter { display: grid; gap: 7px; color: #365b6d; font-size: 13px; font-weight: 700; }
+.disease-form input,.disease-form textarea,.disease-filter select { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #cbdadd; border-radius: 8px; background: #fff; color: #244758; font: inherit; font-size: 14px; }
+.disease-form textarea { min-height: 86px; resize: vertical; }
+.disease-symptoms { display: grid; gap: 10px; margin: 0; padding: 13px; border: 1px solid #dfe8eb; border-radius: 9px; }
+.disease-symptoms legend { padding: 0 5px; color: #365b6d; font-size: 13px; font-weight: 750; }
+.disease-symptom-row { display: flex; align-items: center; gap: 8px; }
+.disease-primary-button,.disease-secondary-button,.disease-reject-button,.disease-alert button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; padding: 8px 13px; border: 1px solid #bcd8d5; border-radius: 8px; background: #f1f9f8; color: #176b67; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.disease-primary-button { background: #176f69; border-color: #176f69; color: #fff; }
+.disease-primary-button:hover { background: #0e5b57; }
+.disease-secondary-button:hover { background: #e7f5f3; }
+.disease-reject-button { border-color: #e2c5c3; background: #fff8f7; color: #873d3d; }
+.disease-reject-button:hover { background: #fff0ee; }
+.disease-primary-button:disabled,.disease-secondary-button:disabled,.disease-reject-button:disabled { opacity: .55; cursor: wait; }
+.disease-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid #e1c9c8; border-radius: 8px; background: #fff; color: #874040; cursor: pointer; }
+.disease-section-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.disease-filter { min-width: 190px; font-size: 12px; }
+.disease-submission-list { display: grid; gap: 10px; }
+.disease-submission { padding: 13px; border: 1px solid #e1eaec; border-radius: 9px; background: #fbfdfd; }
+.disease-submission-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.disease-submission h3 { margin: 0 0 4px; color: #285367; font-size: 15px; }
+.disease-submission small { color: #627c89; font-size: 12px; line-height: 1.5; }
+.disease-submission p { margin: 10px 0; color: #486675; font-size: 13px; line-height: 1.5; }
+.disease-submission-meta { display: flex; flex-wrap: wrap; gap: 5px 9px; margin-top: 9px; color: #607988; font-size: 12px; }
+.disease-submission-meta strong { margin-right: 10px; color: #31596c; }
+.disease-status { flex: 0 0 auto; padding: 5px 9px; border-radius: 999px; background: #fff2dc; color: #78551d; font-size: 11px; font-weight: 750; }
+.disease-status.approved { background: #e7f5ed; color: #206747; }
+.disease-status.rejected { background: #faeaea; color: #873c3c; }
+.disease-symptom-details { margin-top: 10px; color: #315b6d; font-size: 13px; }
+.disease-symptom-details summary { display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 700; }
+.disease-symptom-details ul { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 9px 0 0; padding-left: 21px; color: #526e7d; }
+.disease-review-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.disease-alert { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; padding: 11px 13px; border: 1px solid #e6bdbd; border-radius: 8px; background: #fff3f2; color: #823c3c; font-size: 13px; }
+.disease-alert.success { border-color: #b9dfcf; background: #eff9f4; color: #17664f; }
+.disease-empty { margin: 0; padding: 20px 12px; border: 1px dashed #cfdddf; border-radius: 8px; color: #637d8a; font-size: 13px; text-align: center; }
+.disease-management-page button:focus-visible,.disease-management-page input:focus-visible,.disease-management-page textarea:focus-visible,.disease-management-page select:focus-visible,.disease-management-page summary:focus-visible { outline: 3px solid #65b9ae; outline-offset: 2px; }
+
+@media (max-width: 600px) {
+  .disease-management-page { width: min(100% - 28px, 1120px); padding-top: 16px; }
+  .disease-page-heading,.disease-section-heading { align-items: stretch; flex-direction: column; gap: 11px; }
+  .disease-page-heading > .disease-secondary-button { align-self: flex-start; }
+  .disease-card { padding: 14px; }
+  .disease-submission-top { flex-direction: column; }
+  .disease-filter { width: 100%; }
+}

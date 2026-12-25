@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useDashboardNavigate } from "./DashboardSectionContext";
 import {
   Activity,
   ArrowRight,
@@ -66,8 +66,8 @@ function getReviewableAssignment(assignments = []) {
   return reviewable[0] || null;
 }
 
-export default function DoctorPatients() {
-  const navigate = useNavigate();
+export default function DoctorPatients({ embedded = false }) {
+  const navigate = useDashboardNavigate();
   const token = sessionStorage.getItem("intellitriage_access_token") || "";
   const staff = readStaff();
   const staffName = staff.full_name || staff.name || staff.staff_name || "Doctor";
@@ -157,7 +157,7 @@ export default function DoctorPatients() {
   const acceptedCount = assignments.filter((item) => item.assignment_status === "ACCEPTED").length;
 
   return (
-    <DashboardLayout role="Doctor" staffName={staffName} menuItems={MENU_ITEMS}>
+    <DashboardLayout embedded={embedded} role="Doctor" staffName={staffName} menuItems={MENU_ITEMS}>
       <main className="doctor-patients-page">
         <header className="doctor-patients-header">
           <div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
 import { ArrowLeft, ArrowRight, FileText, RefreshCw, ShieldCheck } from "lucide-react";
 import { apiRequest } from "../services/api";
 import "./VisitMedicalHistory.css";
@@ -13,12 +14,13 @@ const formatDate = (value) => {
 };
 
 export default function VisitMedicalHistory() {
-  const navigate = useNavigate();
+  const navigate = useDashboardNavigate();
   const location = useLocation();
-  const patient = location.state?.patient || null;
-  const visit = location.state?.visit || null;
-  const visitId = location.state?.visit_id || visit?.id || "";
-  const assessmentSessionId = location.state?.assessment_session_id || "";
+  const workflowState = useDashboardWorkflowState() || location.state || {};
+  const patient = workflowState.patient || null;
+  const visit = workflowState.visit || null;
+  const visitId = workflowState.visit_id || visit?.id || "";
+  const assessmentSessionId = workflowState.assessment_session_id || "";
   const accessToken = sessionStorage.getItem("intellitriage_access_token");
 
   const [history, setHistory] = useState([]);

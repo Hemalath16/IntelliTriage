@@ -194,10 +194,9 @@
 }
 
 .nurse-review-session {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 11px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
   margin-top: 14px;
   padding: 12px 14px;
   border: 1px solid #dceee9;
@@ -205,20 +204,22 @@
   background: #f2faf7;
 }
 
+.nurse-review-session > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
 .nurse-review-session span {
   color: #718a93;
-  font-size: 12px;
+  font-size: 10px;
 }
 
-.nurse-review-session code {
-  color: #047d78;
+.nurse-review-session strong {
+  color: #23495a;
   font-size: 12px;
   overflow-wrap: anywhere;
-}
-
-.nurse-review-session .nurse-session-patient {
-  margin-left: auto;
-  font-weight: 750;
 }
 
 .nurse-review-muted {

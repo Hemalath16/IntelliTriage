@@ -736,6 +736,8 @@ def request_doctor_assignment():
         return jsonify({"error": "A valid assessment_id is required when supplied"}), 400
     if raw_session_id and not assessment_session_id:
         return jsonify({"error": "A valid assessment_session_id is required when supplied"}), 400
+    if not assessment_session_id:
+        return jsonify({"error": "An assessment_session_id is required to create a session-scoped assignment"}), 400
     if assessment_session_id and assessment_id and assessment_session_id != assessment_id:
         return jsonify({"error": "assessment_id and assessment_session_id must identify the same assessment"}), 400
     assessment_session_id = assessment_session_id or assessment_id

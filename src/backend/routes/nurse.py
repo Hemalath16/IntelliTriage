@@ -193,9 +193,8 @@ def get_patients():
 @nurse_bp.route("/api/nurse/visits", methods=["POST"])
 def create_visit():
 
-    # Receptionists can create visits as well.
     user, client, error_response = get_user_client(
-        ["nurse", "doctor", "receptionist"]
+        ["nurse", "doctor"]
     )
 
     if error_response:
@@ -333,7 +332,7 @@ def create_visit():
 def get_visits():
 
     user, client, error_response = get_user_client(
-        ["nurse", "doctor", "receptionist"]
+        ["nurse", "doctor"]
     )
 
     if error_response:
@@ -483,7 +482,9 @@ def record_vital_signs(visit_id):
         }), 400
 
     assessment_session_id = data.get("assessment_session_id")
-    if assessment_session_id and not validate_uuid(assessment_session_id):
+    if not assessment_session_id:
+        return jsonify({"error": "Assessment session ID is required"}), 400
+    if not validate_uuid(assessment_session_id):
         return jsonify({"error": "Invalid assessment session ID"}), 400
 
     fields = [
@@ -566,7 +567,7 @@ def record_vital_signs(visit_id):
                 "error": "Visit not found"
             }), 404
 
-        if assessment_session_id and not find_assessment_session(
+        if not find_assessment_session(
             client, assessment_session_id, visit_id, visit.get("patient_id")
         ):
             return jsonify({
@@ -579,8 +580,7 @@ def record_vital_signs(visit_id):
             "recorded_by": user.id,
             **values
         }
-        if assessment_session_id:
-            vital_record["assessment_session_id"] = assessment_session_id
+        vital_record["assessment_session_id"] = assessment_session_id
 
         result = (
             client.table("vital_signs")

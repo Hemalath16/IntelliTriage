@@ -122,6 +122,7 @@ def get_assigned_clinical_record(assignment_id):
         patient_id = assignment.get("patient_id")
         visit_id = assignment.get("visit_id")
         assessment_id = assignment.get("assessment_id")
+        assessment_session_id = assignment.get("assessment_session_id")
         prediction = None
         prediction_status = "NOT_LINKED"
 
@@ -137,9 +138,12 @@ def get_assigned_clinical_record(assignment_id):
                 .eq("id", str(prediction_id))
                 .eq("patient_id", patient_id)
                 .eq("visit_id", visit_id)
-                .limit(1)
-                .execute()
             )
+            if assessment_session_id:
+                prediction_result = prediction_result.eq(
+                    "assessment_session_id", assessment_session_id
+                )
+            prediction_result = prediction_result.limit(1).execute()
             prediction_rows = prediction_result.data
             prediction = prediction_rows[0] if prediction_rows else None
             prediction_status = "AVAILABLE" if prediction else "LINKED_RECORD_MISSING"
@@ -178,29 +182,49 @@ def get_assigned_clinical_record(assignment_id):
                 "error": "The assigned visit does not belong to this patient"
             }), 409
 
-        # Symptoms recorded for this visit.
-        symptoms_result = (
-            client.table("patient_symptoms")
-            .select(
-                "symptom_name, description, duration, severity"
+        # Session-scoped records are only loaded when the assignment carries
+        # an explicit session link. Legacy assignments with no session remain
+        # readable, but visit-level rows are never guessed into that session.
+        assessment_session = None
+        symptoms = []
+        vital_records = []
+        if assessment_session_id:
+            session_result = (
+                client.table("assessment_sessions")
+                .select("id, patient_id, visit_id")
+                .eq("id", assessment_session_id)
+                .eq("patient_id", patient_id)
+                .eq("visit_id", visit_id)
+                .limit(1)
+                .execute()
             )
-            .eq("visit_id", visit_id)
-            .execute()
-        )
+            session_rows = session_result.data or []
+            assessment_session = session_rows[0] if session_rows else None
+            if not assessment_session:
+                return jsonify({
+                    "error": "The assignment assessment session does not match the assigned patient and visit"
+                }), 409
 
-        symptoms = symptoms_result.data or []
+            symptoms_result = (
+                client.table("patient_symptoms")
+                .select("symptom_name, description, duration, severity")
+                .eq("visit_id", visit_id)
+                .eq("assessment_session_id", assessment_session_id)
+                .execute()
+            )
+            symptoms = symptoms_result.data or []
 
-        # Latest vital-sign record.
-        vitals_result = (
-            client.table("vital_signs")
-            .select("*")
-            .eq("visit_id", visit_id)
-            .order("recorded_at", desc=True)
-            .limit(1)
-            .execute()
-        )
-
-        vital_records = vitals_result.data or []
+            # Select the latest vital only inside the assigned session.
+            vitals_result = (
+                client.table("vital_signs")
+                .select("*")
+                .eq("visit_id", visit_id)
+                .eq("assessment_session_id", assessment_session_id)
+                .order("recorded_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            vital_records = vitals_result.data or []
 
         vital_signs = (
             vital_records[0]
@@ -208,10 +232,12 @@ def get_assigned_clinical_record(assignment_id):
             else None
         )
 
-        # Observations must belong to this exact assessment session.
+        # Clinical observations use the assessment-session ID. The separate
+        # assessment_id refers to a saved triage result when one exists.
         observations = []
 
-        if assessment_id:
+        observation_session_id = assessment_session_id or assessment_id
+        if observation_session_id:
             observation_result = (
                 client.table("clinical_observations")
                 .select(
@@ -221,7 +247,7 @@ def get_assigned_clinical_record(assignment_id):
                     "unit, notes, recorded_at, recorded_by"
                 )
                 .eq("visit_id", visit_id)
-                .eq("assessment_id", assessment_id)
+                .eq("assessment_id", observation_session_id)
                 .order("recorded_at", desc=True)
                 .execute()
             )
@@ -324,6 +350,15 @@ def get_assigned_clinical_record(assignment_id):
             "prediction_status": prediction_status,
             "symptoms": symptoms,
             "vital_signs": vital_signs,
+            "assessment_session_id": assessment_session_id,
+            "symptoms_status": (
+                "UNSCOPED_LEGACY_ASSIGNMENT" if not assessment_session_id
+                else "AVAILABLE" if symptoms else "NOT_RECORDED"
+            ),
+            "vital_signs_status": (
+                "UNSCOPED_LEGACY_ASSIGNMENT" if not assessment_session_id
+                else "AVAILABLE" if vital_signs else "NOT_RECORDED"
+            ),
             "assessment_id": assessment_id,
             "clinical_observations": observations,
             "triage_assessment": triage_assessment,

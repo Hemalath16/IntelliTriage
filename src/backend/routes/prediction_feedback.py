@@ -122,7 +122,7 @@ def save_reviewed_prediction_feedback(prediction_id):
     try:
         assignment_result = (
             admin.table("doctor_assignments")
-            .select("id, patient_id, visit_id, doctor_user_id, assignment_status")
+            .select("id, patient_id, visit_id, assessment_session_id, prediction_result_id, doctor_user_id, assignment_status")
             .eq("id", assignment_id)
             .eq("doctor_user_id", str(user.id))
             .limit(1)
@@ -135,10 +135,12 @@ def save_reviewed_prediction_feedback(prediction_id):
         assignment = assignment_rows[0]
         if assignment.get("assignment_status") not in {"ACCEPTED", "COMPLETED"}:
             return jsonify({"error": "Accept the assignment before submitting prediction feedback"}), 409
+        if str(assignment.get("prediction_result_id") or "") != prediction_id:
+            return jsonify({"error": "Feedback must reference the exact prediction linked to this assignment."}), 409
 
         prediction_result = (
             admin.table("disease_prediction_demo_results")
-            .select("id, patient_id, visit_id, model_version")
+            .select("id, patient_id, visit_id, assessment_session_id, model_version")
             .eq("id", prediction_id)
             .limit(1)
             .execute()
@@ -153,6 +155,9 @@ def save_reviewed_prediction_feedback(prediction_id):
             or str(prediction.get("visit_id")) != str(assignment.get("visit_id"))
         ):
             return jsonify({"error": "Prediction does not belong to this assigned patient visit"}), 403
+        assignment_session_id = assignment.get("assessment_session_id")
+        if assignment_session_id and str(prediction.get("assessment_session_id") or "") != str(assignment_session_id):
+            return jsonify({"error": "Prediction does not belong to the assessment session linked to this assignment"}), 409
 
         saved_result = (
             admin.table("disease_prediction_feedback")

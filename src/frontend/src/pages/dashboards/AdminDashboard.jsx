@@ -15,20 +15,9 @@ import {
   HeartPulse
 } from "lucide-react";
 
-import DashboardLayout from "./DashboardLayout";
+import AdminPageLayout from "./AdminPageLayout";
 import { apiRequest } from "../../services/api";
 import "./AdminDashboard.css";
-
-
-const menu = [
-  { name: "Doctor Availability", icon: ShieldCheck, path: "/admin/doctor-availability" },
-  { name: "Academic Demo Mappings", icon: Stethoscope, path: "/admin/academic-demo-mappings" },
-  { name: "Overview", icon: Activity },
-  { name: "Staff Management", icon: Users, path: "/staff-management" },
-  { name: "Registered Patients", icon: ClipboardList, path: "/registered-patients" },
-  { name: "Manage Roles", icon: ShieldCheck, path: "/manage-roles" },
-  { name: "System Activity", icon: Clock3, path: "/admin/activity" }
-];
 
 
 function Metric({ icon: Icon, label, value, accent }) {
@@ -164,10 +153,8 @@ export default function AdminDashboard({
 
 
   return (
-    <DashboardLayout
-      role="Administrator"
+    <AdminPageLayout
       staffName={staffName}
-      menuItems={menu}
     >
       <div className="admin-home">
 
@@ -373,22 +360,7 @@ export default function AdminDashboard({
             </div>
           )}
         </section>
-
-
-        {/* SECURITY INFORMATION */}
-
-        <div className="admin-home-note">
-          <ShieldCheck size={18} />
-
-          <p>
-            Administrative access is verified by the backend.
-            Patient information shown in the administration area
-            is limited to registration details. Clinical assessment
-            information remains within the clinical workflow.
-          </p>
-        </div>
-
       </div>
-    </DashboardLayout>
+    </AdminPageLayout>
   );
 }

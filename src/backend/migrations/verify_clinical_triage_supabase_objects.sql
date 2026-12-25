@@ -68,7 +68,8 @@ WITH required_policies(table_name, policy_name) AS (
     VALUES
       ('assessment_sessions', 'assessment_sessions_staff_read'),
       ('assessment_sessions', 'assessment_sessions_staff_insert'),
-      ('clinical_triage_rulesets', 'clinical_triage_rulesets_staff_read')
+      ('clinical_triage_rulesets', 'clinical_triage_rulesets_staff_read'),
+      ('clinical_triage_result_traces', 'clinical_triage_result_traces_staff_read')
 )
 SELECT r.table_name, r.policy_name,
        EXISTS (
@@ -172,6 +173,12 @@ SELECT
          AND has_table_privilege('service_role', 'public.clinical_triage_rulesets', 'UPDATE') END AS service_role_can_manage_rulesets,
   CASE WHEN to_regclass('public.clinical_triage_result_traces') IS NULL THEN false
        ELSE has_table_privilege('service_role', 'public.clinical_triage_result_traces', 'INSERT') END AS service_role_can_insert_trace,
+  CASE WHEN to_regclass('public.clinical_triage_result_traces') IS NULL THEN false
+       ELSE has_table_privilege('authenticated', 'public.clinical_triage_result_traces', 'SELECT') END AS authenticated_can_read_triage_traces,
+  CASE WHEN to_regclass('public.clinical_triage_result_traces') IS NULL THEN false
+       ELSE has_table_privilege('authenticated', 'public.clinical_triage_result_traces', 'INSERT')
+         OR has_table_privilege('authenticated', 'public.clinical_triage_result_traces', 'UPDATE')
+         OR has_table_privilege('authenticated', 'public.clinical_triage_result_traces', 'DELETE') END AS authenticated_can_write_triage_traces,
   CASE WHEN to_regclass('public.clinical_triage_result_traces') IS NULL THEN false
        ELSE has_table_privilege('authenticated', 'public.clinical_triage_result_traces', 'INSERT') END AS authenticated_can_insert_trace,
   CASE WHEN to_regclass('public.clinical_triage_ruleset_audit') IS NULL THEN false

@@ -130,7 +130,7 @@ def _load_patient_visit(admin, patient_id: str, visit_id: str):
     return patient_rows[0], visit_rows[0], None
 
 
-def _latest_vitals(admin, visit_id: str) -> dict[str, Any] | None:
+def _latest_vitals(admin, visit_id: str, assessment_session_id: str) -> dict[str, Any] | None:
     rows = (
         admin.table("vital_signs")
         .select(
@@ -138,6 +138,7 @@ def _latest_vitals(admin, visit_id: str) -> dict[str, Any] | None:
             "diastolic_bp, oxygen_saturation, avpu, recorded_at"
         )
         .eq("visit_id", visit_id)
+        .eq("assessment_session_id", assessment_session_id)
         .order("recorded_at", desc=True)
         .limit(1)
         .execute()
@@ -167,52 +168,35 @@ def create_ml_demo_prediction():
         return jsonify({"error": "Valid patient_id and visit_id are required"}), 400
     if raw_assessment_id and not assessment_id:
         return jsonify({"error": "assessment_id must be a valid UUID"}), 400
-
+    if not assessment_id:
+        return jsonify({"error": "A valid assessment_session_id is required to create an assessment-scoped prediction"}), 400
     try:
         patient, visit, ownership_error = _load_patient_visit(admin, patient_id, visit_id)
         if ownership_error:
             return ownership_error
 
-        session = None
-        if assessment_id:
-            session_rows = (
-                admin.table("assessment_sessions")
-                .select("id, patient_id, visit_id, session_status")
-                .eq("id", assessment_id)
-                .eq("patient_id", patient_id)
-                .eq("visit_id", visit_id)
-                .limit(1)
-                .execute()
-                .data
-                or []
-            )
-            if session_rows:
-                session = session_rows[0]
-                if session.get("session_status") != "OPEN":
-                    return jsonify({"error": "This assessment session is closed."}), 409
-            else:
-                # Keep compatibility with completed assessments created before
-                # assessment_sessions was introduced.
-                assessment_rows = (
-                    admin.table("triage_assessments")
-                    .select("id, patient_id, visit_id")
-                    .eq("id", assessment_id)
-                    .eq("patient_id", patient_id)
-                    .eq("visit_id", visit_id)
-                    .limit(1)
-                    .execute()
-                    .data
-                    or []
-                )
-                if not assessment_rows:
-                    return jsonify({
-                        "error": "Assessment session does not belong to the selected patient and visit. Confirm the assessment-session migration is applied and retry."
-                    }), 400
+        session_rows = (
+            admin.table("assessment_sessions")
+            .select("id, patient_id, visit_id, session_status")
+            .eq("id", assessment_id)
+            .eq("patient_id", patient_id)
+            .eq("visit_id", visit_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not session_rows:
+            return jsonify({"error": "Assessment session does not belong to the selected patient and visit."}), 400
+        session = session_rows[0]
+        if session.get("session_status") != "OPEN":
+            return jsonify({"error": "This assessment session is closed."}), 409
 
         symptom_rows = (
             admin.table("patient_symptoms")
             .select("symptom_name, description, duration, severity, onset_date, created_at")
             .eq("visit_id", visit_id)
+            .eq("assessment_session_id", assessment_id)
             .order("created_at", desc=True)
             .execute()
             .data
@@ -233,7 +217,7 @@ def create_ml_demo_prediction():
 
         prediction = predict_from_symptoms(chief_complaint, symptom_names)
         metadata = get_sparse_model_metadata()
-        vitals = _latest_vitals(admin, visit_id)
+        vitals = _latest_vitals(admin, visit_id, assessment_id)
         captured_at = datetime.now(timezone.utc).isoformat()
 
         # Exact prediction-time inputs are frozen here. Vital signs are retained
@@ -279,7 +263,7 @@ def create_ml_demo_prediction():
         record = {
             "patient_id": patient_id,
             "visit_id": visit_id,
-            "assessment_session_id": assessment_id if session else None,
+            "assessment_session_id": assessment_id,
             "created_by": str(user.id),
             "model_version": prediction["model_version"],
             "feature_schema_version": prediction["feature_schema_version"],
@@ -306,7 +290,7 @@ def create_ml_demo_prediction():
             "patient_id": patient_id,
             "visit_id": visit_id,
             "assessment_id": assessment_id,
-            "assessment_session_id": assessment_id if session else None,
+            "assessment_session_id": assessment_id,
             "model_version": metadata["model_version"],
             "feature_schema_version": metadata["feature_schema_version"],
             "input_snapshot_version": input_snapshot["snapshot_version"],
@@ -420,6 +404,11 @@ def get_latest_ml_demo_prediction():
         return jsonify({"error": "Valid patient_id and visit_id are required"}), 400
     if raw_assessment_id and not assessment_id:
         return jsonify({"error": "assessment_id must be a valid UUID"}), 400
+    if not assessment_id:
+        return jsonify({
+            "prediction": None,
+            "prediction_status": "ASSESSMENT_SESSION_REQUIRED",
+        }), 200
 
     try:
         _patient, _visit, ownership_error = _load_patient_visit(
@@ -428,35 +417,21 @@ def get_latest_ml_demo_prediction():
         if ownership_error:
             return ownership_error
 
-        if assessment_id:
-            session_rows = (
-                admin.table("assessment_sessions")
-                .select("id")
-                .eq("id", assessment_id)
-                .eq("patient_id", patient_id)
-                .eq("visit_id", visit_id)
-                .limit(1)
-                .execute()
-                .data
-                or []
-            )
-            legacy_assessments = []
-            if not session_rows:
-                legacy_assessments = (
-                    admin.table("triage_assessments")
-                    .select("id")
-                    .eq("id", assessment_id)
-                    .eq("patient_id", patient_id)
-                    .eq("visit_id", visit_id)
-                    .limit(1)
-                    .execute()
-                    .data
-                    or []
-                )
-            if not session_rows and not legacy_assessments:
-                return jsonify({
-                    "error": "Assessment session does not belong to the selected patient and visit."
-                }), 400
+        session_rows = (
+            admin.table("assessment_sessions")
+            .select("id")
+            .eq("id", assessment_id)
+            .eq("patient_id", patient_id)
+            .eq("visit_id", visit_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not session_rows:
+            return jsonify({
+                "error": "Assessment session does not belong to the selected patient and visit."
+            }), 400
 
         query = (
             admin.table("disease_prediction_demo_results")
@@ -469,21 +444,10 @@ def get_latest_ml_demo_prediction():
             .eq("visit_id", visit_id)
             .order("created_at", desc=True)
         )
-        if assessment_id:
-            # Prefer the explicit foreign key. The snapshot fallback restores
-            # records created before assessment_session_id was added, while
-            # still preventing a previous assessment's prediction from leaking
-            # into the currently selected session.
-            rows = query.limit(100).execute().data or []
-            record = next((
-                row for row in rows
-                if str(row.get("assessment_session_id") or "") == assessment_id
-                or str((row.get("input_snapshot") or {}).get("assessment_id") or "")
-                == assessment_id
-            ), None)
-        else:
-            rows = query.limit(1).execute().data or []
-            record = rows[0] if rows else None
+        # Restore only predictions explicitly linked to this session. A
+        # prediction-time snapshot is not used as a substitute for a missing FK.
+        rows = query.eq("assessment_session_id", assessment_id).limit(100).execute().data or []
+        record = rows[0] if rows else None
 
         if not record:
             return jsonify({"prediction": None}), 200
@@ -824,7 +788,7 @@ def submit_disease_prediction_feedback(prediction_id: str):
     try:
         assignment_rows = (
             admin.table("doctor_assignments")
-            .select("id, patient_id, visit_id, doctor_user_id, assignment_status, prediction_result_id")
+            .select("id, patient_id, visit_id, assessment_session_id, doctor_user_id, assignment_status, prediction_result_id")
             .eq("id", assignment_id)
             .eq("doctor_user_id", str(user.id))
             .limit(1)
@@ -844,7 +808,7 @@ def submit_disease_prediction_feedback(prediction_id: str):
 
         prediction_rows = (
             admin.table("disease_prediction_demo_results")
-            .select("id, patient_id, visit_id, prediction_output, model_version")
+            .select("id, patient_id, visit_id, assessment_session_id, prediction_output, model_version")
             .eq("id", prediction_id)
             .limit(1)
             .execute()
@@ -859,6 +823,9 @@ def submit_disease_prediction_feedback(prediction_id: str):
             or str(prediction.get("visit_id")) != str(assignment.get("visit_id"))
         ):
             return jsonify({"error": "Prediction does not belong to this assigned patient visit"}), 403
+        assignment_session_id = assignment.get("assessment_session_id")
+        if assignment_session_id and str(prediction.get("assessment_session_id") or "") != str(assignment_session_id):
+            return jsonify({"error": "Prediction does not belong to the assessment session linked to this assignment"}), 409
 
         saved_rows = (
             admin.table("disease_prediction_feedback")

@@ -3,21 +3,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
-  Activity,
   ArrowRight,
-  ClipboardList,
   HeartPulse,
   RefreshCw,
   Search,
   ShieldCheck,
   Stethoscope,
-  Users,
   UserRound
 } from "lucide-react";
 
 import { apiRequest } from "../services/api";
-import DashboardLayout from "./dashboards/DashboardLayout";
+import AdminPageLayout from "./dashboards/AdminPageLayout";
 import "./ManageRoles.css";
+import "./StaffManagement.css";
 
 
 const ROLE_DEFINITIONS = [
@@ -76,15 +74,6 @@ const ROLE_DEFINITIONS = [
     ],
     note: "Receptionist access does not include clinical triage evaluation."
   }
-];
-
-
-const menu = [
-  { name: "Overview", icon: Activity, path: "/dashboard" },
-  { name: "Staff Management", icon: Users, path: "/staff-management" },
-  { name: "Registered Patients", icon: ClipboardList, path: "/registered-patients" },
-  { name: "Manage Roles", icon: ShieldCheck, path: "/manage-roles" },
-  { name: "System Activity", icon: Activity, path: "/admin/activity" }
 ];
 
 
@@ -221,17 +210,14 @@ export default function ManageRoles() {
 
 
   return (
-    <DashboardLayout
-      role="Administrator"
-      menuItems={menu}
-    >
+    <AdminPageLayout>
       <div className="manage-roles-page">
 
         {/* PAGE HEADER */}
 
-        <div className="manage-roles-heading">
+        <div className="staff-page-heading">
           <div>
-            <span className="manage-roles-eyebrow">
+            <span className="staff-eyebrow">
               ADMINISTRATION / ACCESS CONTROL
             </span>
 
@@ -243,31 +229,13 @@ export default function ManageRoles() {
             </p>
           </div>
 
-          <button
-            type="button"
-            className="roles-refresh-button"
-            onClick={loadOverview}
-            disabled={loading}
-          >
-            <RefreshCw size={16} />
-            {loading ? "Refreshing..." : "Refresh"}
-          </button>
+          <div className="staff-heading-actions">
+            <button type="button" onClick={loadOverview} disabled={loading}>
+              <RefreshCw size={16} />
+              {loading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
         </div>
-
-
-        {/* SECURITY NOTICE */}
-
-        <div className="manage-roles-notice">
-          <ShieldCheck size={19} />
-
-          <p>
-            <strong>Role security is enforced by the backend.</strong>
-            {" "}This page displays the four configured roles and their
-            access overview. Role assignments continue through the existing
-            registration and administrator approval workflow.
-          </p>
-        </div>
-
 
         {/* TOOLBAR */}
 
@@ -408,6 +376,6 @@ export default function ManageRoles() {
         </section>
 
       </div>
-    </DashboardLayout>
+    </AdminPageLayout>
   );
 }

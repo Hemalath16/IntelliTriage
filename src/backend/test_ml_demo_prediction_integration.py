@@ -63,6 +63,8 @@ class FakeQuery:
                 "created_at": "2026-12-18T00:00:00+00:00",
             }],
             "patient_symptoms": [{
+                "visit_id": VISIT_ID,
+                "assessment_session_id": ASSESSMENT_ID,
                 "symptom_name": self.database.symptom_name,
                 "description": "Test symptom",
                 "duration": "1 day",
@@ -87,7 +89,7 @@ class FakeQuery:
             ]
             return SimpleNamespace(data=matching)
         table_records = records.get(self.table_name, [])
-        if self.table_name in {"assessment_sessions", "triage_assessments"}:
+        if self.table_name in {"assessment_sessions", "triage_assessments", "patient_symptoms", "vital_signs"}:
             table_records = [
                 row for row in table_records
                 if all(str(row.get(key) or "") == str(value) for key, value in self.filters.items())
@@ -113,7 +115,12 @@ class FakeClient:
         self.symptom_name = symptom_name
         self.chief_complaint = chief_complaint
         self.prediction_rows = prediction_rows or []
-        self.assessment_sessions = assessment_sessions or []
+        self.assessment_sessions = assessment_sessions or [{
+            "id": ASSESSMENT_ID,
+            "patient_id": PATIENT_ID,
+            "visit_id": VISIT_ID,
+            "session_status": "OPEN",
+        }]
         self.triage_assessments = triage_assessments or []
 
     def table(self, table_name):
@@ -158,7 +165,7 @@ class TestMlDemoPredictionIntegration(unittest.TestCase):
         ):
             response = self.client.post(
                 "/api/ml-demo/predict",
-                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID},
+                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID, "assessment_session_id": ASSESSMENT_ID},
             )
 
         self.assertEqual(response.status_code, 201)
@@ -199,7 +206,7 @@ class TestMlDemoPredictionIntegration(unittest.TestCase):
         ):
             response = self.client.post(
                 "/api/ml-demo/predict",
-                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID},
+                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID, "assessment_session_id": ASSESSMENT_ID},
             )
 
         self.assertEqual(response.status_code, 403)
@@ -239,7 +246,7 @@ class TestMlDemoPredictionIntegration(unittest.TestCase):
         ):
             response = self.client.post(
                 "/api/ml-demo/predict",
-                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID},
+                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID, "assessment_session_id": ASSESSMENT_ID},
             )
 
         self.assertEqual(response.status_code, 201)
@@ -260,19 +267,19 @@ class TestMlDemoPredictionIntegration(unittest.TestCase):
             None,
         )
 
-    def test_latest_saved_prediction_can_be_restored_for_selected_visit(self):
+    def test_latest_saved_prediction_can_be_restored_for_selected_session(self):
         saved = {
             "id": "saved-prediction-1",
             "patient_id": PATIENT_ID,
             "visit_id": VISIT_ID,
-            "assessment_session_id": None,
+            "assessment_session_id": ASSESSMENT_ID,
             "prediction_output": [{"condition": "Headache disorder", "model_score": 0.5}],
             "model_version": "test-model-v1",
             "feature_schema_version": "test-features-v1",
             "mode": "RESEARCH_ONLY",
             "score_type": "research_score",
             "created_at": "2026-12-18T00:00:00+00:00",
-            "input_snapshot": {"assessment_id": None, "reported_symptoms": ["headache"]},
+            "input_snapshot": {"assessment_id": ASSESSMENT_ID, "reported_symptoms": ["headache"]},
         }
         database = FakeClient(prediction_rows=[saved])
         staff_context = (
@@ -285,7 +292,11 @@ class TestMlDemoPredictionIntegration(unittest.TestCase):
         with patch.object(ml_demo_prediction, "_staff_context", return_value=staff_context):
             response = self.client.get(
                 "/api/ml-demo/predictions/latest",
-                query_string={"patient_id": PATIENT_ID, "visit_id": VISIT_ID},
+                query_string={
+                    "patient_id": PATIENT_ID,
+                    "visit_id": VISIT_ID,
+                    "assessment_session_id": ASSESSMENT_ID,
+                },
             )
 
         self.assertEqual(response.status_code, 200)
@@ -385,7 +396,7 @@ class TestMlDemoPredictionIntegration(unittest.TestCase):
         ):
             response = self.client.post(
                 "/api/ml-demo/predict",
-                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID},
+                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID, "assessment_session_id": ASSESSMENT_ID},
             )
 
         self.assertEqual(response.status_code, 422)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
 import {
   AlertCircle,
   ArrowRight,
@@ -9,7 +9,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
   UserRound,
   Users,
   XCircle,
@@ -19,6 +18,7 @@ import {
 import { apiRequest, API_BASE_URL } from "../services/api";
 import { createAssessmentSessionId } from "../services/assessmentSession";
 import "./VisitCreation_DailyPurpose.css";
+import "./StaffManagement.css";
 
 const getToken = () => sessionStorage.getItem("intellitriage_access_token") || "";
 const patientName = (item = {}) => `${item.first_name || ""} ${item.last_name || ""}`.trim() || "Unnamed patient";
@@ -70,10 +70,11 @@ function errorText(error, action) {
 }
 
 export default function VisitCreation() {
-  const navigate = useNavigate();
+  const navigate = useDashboardNavigate();
+  const workflowState = useDashboardWorkflowState() || {};
   const [patients, setPatients] = useState([]);
   const [visits, setVisits] = useState([]);
-  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [selectedPatientId, setSelectedPatientId] = useState(() => workflowState.patient?.id || "");
   const [search, setSearch] = useState("");
   const [purpose, setPurpose] = useState("");
   const [visitType, setVisitType] = useState("");
@@ -245,23 +246,17 @@ export default function VisitCreation() {
 
   return (
     <main className="visit-day-page">
-      <header className="visit-day-header">
+      <header className="visit-day-header staff-page-heading">
         <div>
-          <span className="visit-day-kicker">NURSING WORKSPACE / ENCOUNTER MANAGEMENT</span>
+          <span className="staff-eyebrow">CLINICAL WORKSPACE / ENCOUNTER MANAGEMENT</span>
           <h1>Create or Continue Patient Visit</h1>
-          <p>Reuse the same patient encounter when continuing work. A matching visit purpose can only be created once per calendar day.</p>
+          <p>Continue the existing encounter or start a new visit. The same patient and purpose cannot be duplicated on one India calendar day.</p>
         </div>
-        <div className="visit-day-header-actions">
-          <button type="button" className="visit-day-secondary" onClick={() => navigate("/dashboard")}>Back to Dashboard</button>
-          <button type="button" className="visit-day-refresh" onClick={loadRecords} disabled={loading}><RefreshCw size={16} />{loading ? "Refreshing…" : "Refresh"}</button>
+        <div className="visit-day-header-actions staff-heading-actions">
+          <button type="button" className="outline" onClick={() => navigate("/dashboard")}>Dashboard</button>
+          <button type="button" className="outline" onClick={loadRecords} disabled={loading}><RefreshCw size={16} />{loading ? "Refreshing…" : "Refresh"}</button>
         </div>
       </header>
-
-      <section className="visit-day-stepper" aria-label="Visit workflow">
-        {["Visit", "Symptoms", "Vital signs", "Medical history", "Prediction & doctor"].map((step, index) => (
-          <div className="visit-day-step" key={step}><span>{index + 1}</span><strong>{step}</strong>{index < 4 && <i />}</div>
-        ))}
-      </section>
 
       {patientError && <div className="visit-day-alert error"><AlertCircle size={17} /><div><strong>Patient records could not be loaded</strong><span>{patientError}</span></div><button type="button" onClick={loadRecords}>Retry</button></div>}
       {visitError && <div className="visit-day-alert error"><XCircle size={17} /><div><strong>Visit action needs attention</strong><span>{visitError}</span></div><button type="button" onClick={loadRecords}>Refresh</button></div>}
@@ -326,7 +321,6 @@ export default function VisitCreation() {
         </section>
       )}
 
-      <section className="visit-day-rule"><ShieldCheck size={19} /><div><strong>Daily duplicate protection</strong><p>For each patient, the same normalized chief complaint cannot be created more than once on the same Asia/Kolkata calendar date. The same purpose is allowed on a later date. Different purposes can be recorded on the same date. The backend and database migration must enforce this rule for all nurses, including simultaneous submissions.</p></div></section>
     </main>
   );
 }

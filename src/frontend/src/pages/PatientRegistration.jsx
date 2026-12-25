@@ -1,17 +1,12 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useDashboardNavigate } from "./dashboards/DashboardSectionContext";
 
 import {
   Activity,
-  ArrowLeft,
   CheckCircle2,
-  ClipboardList,
-  HeartPulse,
-  IdCard,
   Printer,
   RotateCcw,
-  ShieldCheck,
   UserRound,
   Users,
   LoaderCircle,
@@ -20,6 +15,7 @@ import {
 
 import { apiRequest } from "../services/api";
 import "./PatientRegistration.css";
+import "./StaffManagement.css";
 
 const initialForm = {
   first_name: "",
@@ -73,6 +69,14 @@ function getAccessToken() {
   return sessionStorage.getItem("intellitriage_access_token") || "";
 }
 
+function getStaffRole() {
+  try {
+    return String(JSON.parse(sessionStorage.getItem("intellitriage_staff") || "{}").role || "").toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
 function extractPatient(response) {
   if (response?.patient && !Array.isArray(response.patient)) {
     return response.patient;
@@ -100,8 +104,9 @@ function clearLoginSession() {
   sessionStorage.removeItem("intellitriage_staff");
 }
 
-function PatientRegistration() {
-  const navigate = useNavigate();
+function PatientRegistration({ embedded = false, onSelectSection }) {
+  const navigate = useDashboardNavigate();
+  const staffRole = getStaffRole();
 
   const [form, setForm] = useState(initialForm);
   const [registeredPatient, setRegisteredPatient] = useState(null);
@@ -272,6 +277,10 @@ function PatientRegistration() {
       return;
     }
 
+    if (embedded && onSelectSection) {
+      onSelectSection("Create Visit", { patient: registeredPatient });
+      return;
+    }
     navigate("/create-visit", {
       state: {
         patient: registeredPatient,
@@ -281,137 +290,31 @@ function PatientRegistration() {
 
   return (
     <div className="patient-registration-page">
-      <aside className="patient-sidebar">
-        <div className="patient-brand">
-          <div className="patient-brand-icon">
-            <Activity size={27} />
-          </div>
-
-          <div>
-            <h2>IntelliTriage</h2>
-            <span>CLINICAL CARE SYSTEM</span>
-          </div>
-        </div>
-
-        <div className="patient-sidebar-content">
-          <div className="sidebar-heading">
-            <span className="sidebar-small-title">
-              PATIENT MANAGEMENT
-            </span>
-
-            <h1>
-              Patient
-              <br />
-              Registration
-            </h1>
-
-            <p>
-              Enter patient details to register a new patient.
-            </p>
-          </div>
-
-          <div className="registration-steps">
-            <div className="registration-step active">
-              <div className="step-icon">
-                <UserRound size={19} />
-              </div>
-              <div>
-                <h4>Personal Details</h4>
-                <p>Basic patient information</p>
-              </div>
-            </div>
-
-            <div className="registration-step">
-              <div className="step-icon">
-                <HeartPulse size={19} />
-              </div>
-              <div>
-                <h4>Patient Information</h4>
-                <p>Contact and address details</p>
-              </div>
-            </div>
-
-            <div className="registration-step">
-              <div className="step-icon">
-                <IdCard size={19} />
-              </div>
-              <div>
-                <h4>Patient Identification</h4>
-                <p>Backend-assigned Patient Code</p>
-              </div>
-            </div>
-
-            <div className="registration-step">
-              <div className="step-icon">
-                <ClipboardList size={19} />
-              </div>
-              <div>
-                <h4>Registration Review</h4>
-                <p>Review and print details</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="patient-sidebar-footer">
-          <ShieldCheck size={19} />
-          <div>
-            <strong>Patient Information</strong>
-            <span>Handle patient details responsibly.</span>
-          </div>
-        </div>
-      </aside>
-
       <main className="patient-main">
-        <header className="patient-topbar">
-          <button
-            type="button"
-            className="patient-back-button"
-            onClick={() => navigate("/dashboard")}
-          >
-            <ArrowLeft size={17} />
-            Back to Dashboard
-          </button>
-
+        {!embedded && <header className="patient-topbar">
           <div className="patient-topbar-status">
             <span className="status-dot"></span>
             Registration Portal
           </div>
-        </header>
+        </header>}
 
         <div className="patient-content">
-          <div className="patient-page-heading">
+          <header className="patient-page-heading staff-page-heading">
             <div>
-              <span className="patient-eyebrow">
-                PATIENT MANAGEMENT
-              </span>
-
-              <h2>Register New Patient</h2>
+              <span className="staff-eyebrow">RECEPTION / PATIENT MANAGEMENT</span>
+              <h1>Register New Patient</h1>
 
               <p>
-                Enter the patient's details using the approved patient
-                registration fields.
+                Enter the patient's details. A patient code is generated after successful registration.
               </p>
             </div>
 
-            <div className="patient-heading-icon">
-              <Users size={28} />
+            <div className="staff-heading-actions">
+              {!embedded &&
+              <button type="button" className="outline" onClick={() => navigate("/dashboard")}>Dashboard</button>
+              }
             </div>
-          </div>
-
-          <div className="patient-id-notice">
-            <div className="patient-id-icon">
-              <IdCard size={23} />
-            </div>
-
-            <div>
-              <strong>Patient Code Assignment</strong>
-              <p>
-                The backend automatically assigns the Patient Code
-                after successful registration.
-              </p>
-            </div>
-          </div>
+          </header>
 
           <form
             className="patient-form"
@@ -766,7 +669,7 @@ function PatientRegistration() {
                   Print Details
                 </button>
 
-                <button
+                {staffRole !== "receptionist" && <button
                   type="button"
                   className="patient-submit-button"
                   onClick={handleCreateVisit}
@@ -774,12 +677,12 @@ function PatientRegistration() {
                 >
                   <CalendarDays size={18} />
                   Create Patient Visit
-                </button>
+                </button>}
 
                 <button
                   type="button"
                   className="patient-reset-button"
-                  onClick={() => navigate("/registered-patients")}
+                  onClick={() => embedded && onSelectSection ? onSelectSection("Registered Patients") : navigate("/registered-patients")}
                 >
                   <Users size={18} />
                   View Patients

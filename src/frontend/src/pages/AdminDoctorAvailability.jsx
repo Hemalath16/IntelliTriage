@@ -1,17 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Clock3, RefreshCw, ShieldCheck, UserCheck } from "lucide-react";
-import DashboardLayout from "./dashboards/DashboardLayout";
+import { RefreshCw, ShieldCheck } from "lucide-react";
+import AdminPageLayout from "./dashboards/AdminPageLayout";
 import { apiRequest } from "../services/api";
 import "./AdminDoctorAvailability.css";
 
-const MENU = [
-  { name: "Overview", icon: Activity, path: "/dashboard" },
-  { name: "Staff Management", icon: UserCheck, path: "/staff-management" },
-  { name: "Registered Patients", icon: Activity, path: "/registered-patients" },
-  { name: "Manage Roles", icon: ShieldCheck, path: "/manage-roles" },
-  { name: "Doctor Availability", icon: Clock3, path: "/admin/doctor-availability" },
-  { name: "System Activity", icon: Activity, path: "/admin/activity" },
-];
 const STATUSES = ["AVAILABLE", "BUSY", "ON_BREAK", "LATE", "UNAVAILABLE", "ON_CALL"];
 
 export default function AdminDoctorAvailability() {
@@ -72,7 +64,7 @@ export default function AdminDoctorAvailability() {
     finally { setBusyId(""); }
   };
 
-  return <DashboardLayout role="Administrator" menuItems={MENU}>
+  return <AdminPageLayout>
     <div className="admin-doctor-availability-page">
       <header><div><span>ADMINISTRATION / STAFF OPERATIONS</span><h1>Doctor Availability</h1><p>Record verified operational status for approved doctors, including breaks and late arrivals.</p></div><button type="button" onClick={load} disabled={loading}><RefreshCw size={16}/>Refresh</button></header>
       {error && <div className="admin-doctor-alert error">{error}</div>}
@@ -84,5 +76,5 @@ export default function AdminDoctorAvailability() {
         return <article key={doctor.user_id}><div className="admin-doctor-card-head"><span className="admin-doctor-avatar">{(doctor.full_name || "D").charAt(0).toUpperCase()}</span><div><h3>{doctor.full_name}</h3><p>{doctor.staff_code} · {doctor.specialization || "Speciality not recorded"}</p></div><b className={`admin-doctor-status ${status.toLowerCase()}`}>{status.replaceAll("_", " ")}</b></div><div className="admin-doctor-fields"><label>Operational status<select value={draft.availability_status || "STATUS_NOT_RECORDED"} onChange={e => setDrafts(old => ({ ...old, [doctor.user_id]: { ...old[doctor.user_id], availability_status: e.target.value, expected_available_at: ["AVAILABLE", "ON_CALL"].includes(e.target.value) ? "" : old[doctor.user_id]?.expected_available_at } }))}><option value="STATUS_NOT_RECORDED" disabled>STATUS NOT RECORDED</option>{STATUSES.map(s => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label>{["BUSY", "ON_BREAK", "LATE", "UNAVAILABLE"].includes(draft.availability_status) && <label>Expected available time<input type="datetime-local" value={draft.expected_available_at || ""} onChange={e => updateDraft(doctor.user_id, "expected_available_at", e.target.value)}/></label>}<label className="admin-doctor-reason">Reason / attendance note<input value={draft.reason || ""} onChange={e => updateDraft(doctor.user_id, "reason", e.target.value)} placeholder="Required: verified reason"/></label></div><button type="button" onClick={() => save(doctor)} disabled={busyId === doctor.user_id}>{busyId === doctor.user_id ? "Saving..." : "Save verified status"}</button></article>;
       })}</div>}
     </div>
-  </DashboardLayout>;
+  </AdminPageLayout>;
 }

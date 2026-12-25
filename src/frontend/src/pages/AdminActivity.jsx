@@ -15,25 +15,15 @@ import {
   Clock3,
   RefreshCw,
   Search,
-  ShieldCheck,
   UserCheck,
   UserPlus,
   X
 } from "lucide-react";
 
-import DashboardLayout from "./dashboards/DashboardLayout";
+import AdminPageLayout from "./dashboards/AdminPageLayout";
 import { apiRequest } from "../services/api";
 
 import "./AdminActivity.css";
-
-
-const menu = [
-  { name: "Overview", icon: Activity, path: "/dashboard" },
-  { name: "Staff Management", icon: UserCheck, path: "/staff-management" },
-  { name: "Registered Patients", icon: Activity, path: "/registered-patients" },
-  { name: "Manage Roles", icon: ShieldCheck, path: "/manage-roles" },
-  { name: "System Activity", icon: Activity, path: "/admin/activity" }
-];
 
 
 function getActionDetails(action) {
@@ -395,10 +385,7 @@ export default function AdminActivity() {
 
 
   return (
-    <DashboardLayout
-      role="Administrator"
-      menuItems={menu}
-    >
+    <AdminPageLayout>
 
       <div className="admin-activity-page">
 
@@ -690,6 +677,6 @@ export default function AdminActivity() {
 
       </div>
 
-    </DashboardLayout>
+    </AdminPageLayout>
   );
 }

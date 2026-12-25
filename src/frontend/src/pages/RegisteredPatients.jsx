@@ -1,9 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useDashboardNavigate } from "./dashboards/DashboardSectionContext";
 import {
-  Activity,
-  ArrowLeft,
   Search,
   UserRound,
   UserPlus,
@@ -24,7 +22,9 @@ import {
 } from "lucide-react";
 
 import { apiRequest } from "../services/api";
+import AdminPageLayout from "./dashboards/AdminPageLayout";
 import "./RegisteredPatients.css";
+import "./StaffManagement.css";
 
 const PAGE_SIZE = 10;
 
@@ -191,8 +191,8 @@ function PatientDetails({
   );
 }
 
-export default function RegisteredPatients() {
-  const navigate = useNavigate();
+export default function RegisteredPatients({ embedded = false, onSelectSection }) {
+  const navigate = useDashboardNavigate();
 
   const token = sessionStorage.getItem(
     "intellitriage_access_token"
@@ -420,42 +420,16 @@ export default function RegisteredPatients() {
   };
 
   return (
+    <AdminPageLayout active={isAdmin && !embedded}>
     <div className="registered-patients-page">
 
-      {/* TOP NAVIGATION */}
-
-      <header className="registered-topbar">
-        <div className="registered-brand">
-          <div className="registered-brand-icon">
-            <Activity size={25} />
-          </div>
-
-          <div>
-            <h2>IntelliTriage</h2>
-            <span>CLINICAL CARE SYSTEM</span>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="registered-back-button"
-          onClick={() => navigate("/dashboard")}
-        >
-          <ArrowLeft size={17} />
-          Dashboard
-        </button>
-      </header>
-
-      <main className="registered-content">
+      <div className="registered-content">
 
         {/* HEADING */}
 
-        <section className="registered-heading">
+        <header className="registered-heading staff-page-heading">
           <div>
-            <span className="registered-eyebrow">
-              PATIENT MANAGEMENT
-            </span>
-
+            <span className="staff-eyebrow">RECEPTION / PATIENT MANAGEMENT</span>
             <h1>Registered Patients</h1>
 
             <p>
@@ -465,17 +439,18 @@ export default function RegisteredPatients() {
             </p>
           </div>
 
-          {canRegister && (
-            <button
+          <div className="staff-heading-actions">
+            {!embedded && <button
               type="button"
-              className="registered-add-button"
-              onClick={() => navigate("/patient-registration")}
+              className="outline"
+              onClick={() => navigate("/dashboard")}
             >
-              <UserPlus size={18} />
-              Register New Patient
-            </button>
-          )}
-        </section>
+              Dashboard
+            </button>}
+            {canRegister && <button type="button" onClick={() => embedded && onSelectSection ? onSelectSection("Register Patient") : navigate("/patient-registration")}><UserPlus size={16} />Register Patient</button>}
+            <button type="button" className="outline" onClick={fetchPatients} disabled={loading}><RefreshCw size={16} className={loading ? "registered-spin" : ""} />Refresh</button>
+          </div>
+        </header>
 
         {/* SUMMARY */}
 
@@ -535,19 +510,6 @@ export default function RegisteredPatients() {
             </div>
 
             <div className="registered-heading-actions">
-              <button
-                type="button"
-                className="registered-refresh-button"
-                onClick={fetchPatients}
-                disabled={loading}
-              >
-                <RefreshCw
-                  size={16}
-                  className={loading ? "registered-spin" : ""}
-                />
-                Refresh
-              </button>
-
               <button
                 type="button"
                 className="registered-export-button"
@@ -859,7 +821,8 @@ export default function RegisteredPatients() {
           </div>
         )}
 
-      </main>
+      </div>
     </div>
+    </AdminPageLayout>
   );
 }

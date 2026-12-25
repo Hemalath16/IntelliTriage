@@ -25,6 +25,7 @@ from routes.nlp import nlp_bp
 from routes.admin import admin_bp
 from routes.nurse_dashboard import nurse_dashboard_bp
 from routes.ml_disease_catalogue import ml_disease_catalogue_bp
+from routes.disease_management import disease_management_bp
 
 # ==================================================
 # DOCTOR MODULES
@@ -106,6 +107,7 @@ app.register_blueprint(nlp_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(nurse_dashboard_bp)
 app.register_blueprint(ml_disease_catalogue_bp)
+app.register_blueprint(disease_management_bp)
 
 # Doctor workflow
 app.register_blueprint(doctor_availability_bp)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import {
   Activity,
   AlertCircle,
@@ -16,6 +16,7 @@ import {
 
 import DashboardLayout from "./dashboards/DashboardLayout";
 import NurseMlPredictionPanel from "../components/NurseMlPredictionPanel";
+import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
 import { apiRequest } from "../services/api";
 import "./NurseClinicalReview.css";
 import "../components/MLPredictionIntegration.css";
@@ -117,22 +118,23 @@ function getPatientName(patient) {
 }
 
 function displayStatus(value) {
-  return value ? String(value).replaceAll("_", " ") : "Not provided";
+  return value ? String(value).replaceAll("_", " ") : "Not recorded";
 }
 
 
-export default function SymptomAssessment() {
-  const navigate = useNavigate();
+export default function SymptomAssessment({ embedded = false }) {
+  const navigate = useDashboardNavigate();
   const location = useLocation();
+  const workflowState = useDashboardWorkflowState() || location.state || {};
   const token = sessionStorage.getItem("intellitriage_access_token") || "";
-  const initialPatient = location.state?.patient || null;
-  const initialVisitId = location.state?.visit_id || location.state?.visit?.id || "";
+  const initialPatient = workflowState.patient || null;
+  const initialVisitId = workflowState.visit_id || workflowState.visit?.id || "";
 
   const [patients, setPatients] = useState([]);
   const [visits, setVisits] = useState([]);
   const [patientId, setPatientId] = useState(initialPatient?.id || "");
   const [visitId, setVisitId] = useState(initialVisitId);
-  const routeSessionId = location.state?.assessment_session_id || location.state?.assessment_id;
+  const routeSessionId = workflowState.assessment_session_id || workflowState.assessment_id;
   const [assessmentId, setAssessmentId] = useState(routeSessionId || createAssessmentId());
   const [sessionRegistered, setSessionRegistered] = useState(Boolean(routeSessionId));
   const [sessionMetadata, setSessionMetadata] = useState(null);
@@ -190,7 +192,7 @@ export default function SymptomAssessment() {
   }, [loadData]);
 
   useEffect(() => {
-    const routeAssessmentId = location.state?.assessment_session_id || location.state?.assessment_id;
+    const routeAssessmentId = workflowState.assessment_session_id || workflowState.assessment_id;
     if (
       !token || loading || !patientId || !visitId || !routeAssessmentId
       || assessmentId !== routeAssessmentId
@@ -241,14 +243,14 @@ export default function SymptomAssessment() {
 
     void restoreAssessmentObservations();
     return () => { active = false; };
-  }, [token, loading, patientId, visitId, assessmentId, location.state?.assessment_id, location.state?.assessment_session_id]);
+  }, [token, loading, patientId, visitId, assessmentId, workflowState.assessment_id, workflowState.assessment_session_id]);
 
   useEffect(() => {
     const visitKey = `${patientId}:${visitId}`;
     if (!token || loading || !patientId || !visitId) {
       return undefined;
     }
-    if ((location.state?.assessment_session_id || location.state?.assessment_id) && assessmentId === (location.state.assessment_session_id || location.state.assessment_id)) {
+    if ((workflowState.assessment_session_id || workflowState.assessment_id) && assessmentId === (workflowState.assessment_session_id || workflowState.assessment_id)) {
       return undefined;
     }
     if (sessionRegistered || observations.length || resumeAttemptRef.current === visitKey) {
@@ -288,9 +290,6 @@ export default function SymptomAssessment() {
         setObservations(savedObservations);
         setSavedObservationCount(savedObservations.length);
         setObservationsSaved(savedObservations.length > 0);
-        setMessage(savedObservations.length
-          ? "Resumed the open assessment session and restored its saved observations."
-          : "Resumed the open assessment session.");
       } catch (err) {
         if (active) {
           setError(err?.message || "Unable to check for a saved assessment session.");
@@ -308,8 +307,8 @@ export default function SymptomAssessment() {
     patientId,
     visitId,
     assessmentId,
-    location.state?.assessment_id,
-    location.state?.assessment_session_id,
+    workflowState.assessment_id,
+    workflowState.assessment_session_id,
     sessionRegistered,
     observations.length,
   ]);
@@ -319,7 +318,7 @@ export default function SymptomAssessment() {
     [visits, patientId]
   );
   const selectedPatient = patients.find((patient) => String(patient.id) === String(patientId)) || initialPatient;
-  const selectedVisit = patientVisits.find((visit) => String(visit.id) === String(visitId)) || location.state?.visit || null;
+  const selectedVisit = patientVisits.find((visit) => String(visit.id) === String(visitId)) || workflowState.visit || null;
   const selectedDefinition = OBSERVATION_CATALOG.find((item) => item.value === draft.code);
 
   const resetSession = (nextPatientId, nextVisitId) => {
@@ -556,7 +555,7 @@ export default function SymptomAssessment() {
   );
 
   return (
-    <DashboardLayout role="Nurse" staffName="Nurse" menuItems={MENU}>
+    <DashboardLayout embedded={embedded} role="Nurse" staffName="Nurse" menuItems={MENU}>
       <div className="nurse-review-page">
         <header className="nurse-review-hero">
           <div>
@@ -617,13 +616,10 @@ export default function SymptomAssessment() {
           {loading && <p className="nurse-review-muted">Loading patients and visits...</p>}
           {selectedPatient && visitId && (
             <div className="nurse-review-session">
-              <span>Patient status</span><strong>{displayStatus(selectedPatient.status)}</strong>
-              <span>Visit status</span><strong>{displayStatus(selectedVisit?.status)}</strong>
-              <span>Patient</span><strong>{getPatientName(selectedPatient)}</strong>
-              <span>Patient ID</span><code>{patientId}</code>
-              <span>Visit ID</span><code>{visitId}</code>
-              <span>Assessment session ID</span><code>{assessmentId}</code>
-              {sessionRegistered && <><span>Session status</span><strong>{sessionMetadata?.session_status || "OPEN"}</strong><span>Created by</span><code>{sessionMetadata?.created_by || "Current staff user"}</code></>}
+              <div><span>Patient</span><strong>{getPatientName(selectedPatient)}</strong></div>
+              <div><span>Patient status</span><strong>{displayStatus(selectedPatient.patient_status)}</strong></div>
+              <div><span>Pregnancy status</span><strong>{displayStatus(selectedVisit?.pregnancy_status)}</strong></div>
+              {sessionRegistered && <div><span>Assessment status</span><strong>{sessionMetadata?.session_status || "OPEN"}</strong></div>}
             </div>
           )}
           {!loading && patientId && patientVisits.length === 0 && (

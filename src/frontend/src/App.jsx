@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Landing from "./pages/Landing";
 import Registration from "./pages/Registration";
@@ -22,10 +22,12 @@ import AdminActivity from "./pages/AdminActivity";
 import AdminRoute from "./pages/AdminRoute";
 import NurseClinicalReview from "./pages/NurseClinicalReview";
 import DoctorAvailability from "./pages/DoctorAvailability";
-import DoctorClinicalMappingApproval from "./pages/DoctorClinicalMappingApproval";
 import AdminDoctorAvailability from "./pages/AdminDoctorAvailability";
 import AdminAcademicDemoMappings from "./pages/AdminAcademicDemoMappings";
+import AdminDiseaseManagement from "./pages/AdminDiseaseManagement";
+import DoctorDiseaseManagement from "./pages/DoctorDiseaseManagement";
 import DoctorPatients from "./pages/dashboards/DoctorPatients";
+import RoleProtectedRoute from "./pages/RoleProtectedRoute";
 
 export default function App() {
   return (
@@ -43,20 +45,22 @@ export default function App() {
 
         <Route path="/patient-registration" element={<PatientRegistration />} />
         <Route path="/registered-patients" element={<RegisteredPatients />} />
-        <Route path="/create-visit" element={<VisitCreation />} />
-        <Route path="/patient-symptoms" element={<PatientSymptoms />} />
-        <Route path="/symptom-assessment" element={<SymptomAssessment />} />
-        <Route path="/vital-signs" element={<VitalSigns />} />
-        <Route path="/visit-medical-history" element={<VisitMedicalHistory />} />
-        <Route path="/medical-history" element={<MedicalHistory />} />
-        <Route path="/assessment-history" element={<AssessmentHistory />} />
-        <Route path="/ai-triage-results" element={<AITriageResults />} />
+        <Route path="/create-visit" element={<RoleProtectedRoute allowedRoles="nurse,doctor"><VisitCreation /></RoleProtectedRoute>} />
+        <Route path="/patient-symptoms" element={<RoleProtectedRoute allowedRoles="nurse,doctor"><PatientSymptoms /></RoleProtectedRoute>} />
+        <Route path="/symptom-assessment" element={<RoleProtectedRoute allowedRoles="nurse,doctor"><SymptomAssessment /></RoleProtectedRoute>} />
+        <Route path="/vital-signs" element={<RoleProtectedRoute allowedRoles="nurse,doctor"><VitalSigns /></RoleProtectedRoute>} />
+        <Route path="/visit-medical-history" element={<RoleProtectedRoute allowedRoles="nurse,doctor"><VisitMedicalHistory /></RoleProtectedRoute>} />
+        <Route path="/medical-history" element={<RoleProtectedRoute allowedRoles="nurse,doctor"><MedicalHistory /></RoleProtectedRoute>} />
+        <Route path="/assessment-history" element={<RoleProtectedRoute allowedRoles="nurse"><AssessmentHistory /></RoleProtectedRoute>} />
+        <Route path="/ai-triage-results" element={<RoleProtectedRoute allowedRoles="nurse,doctor"><AITriageResults /></RoleProtectedRoute>} />
         <Route path="/doctor-review/:assessmentId" element={<DoctorReview />} />
-        <Route path="/nurse/clinical-review" element={<NurseClinicalReview />} />
+        <Route path="/nurse/clinical-review" element={<RoleProtectedRoute allowedRoles="nurse"><NurseClinicalReview /></RoleProtectedRoute>} />
         <Route path="/doctor/availability" element={<DoctorAvailability />} />
-        <Route path="/doctor/clinical-mappings" element={<DoctorClinicalMappingApproval />} />
+        <Route path="/doctor/clinical-mappings" element={<Navigate to="/dashboard" replace />} />
         <Route path="/admin/doctor-availability" element={<AdminRoute><AdminDoctorAvailability /></AdminRoute>} />
         <Route path="/admin/academic-demo-mappings" element={<AdminRoute><AdminAcademicDemoMappings /></AdminRoute>} />
+        <Route path="/admin/disease-management" element={<AdminRoute><AdminDiseaseManagement /></AdminRoute>} />
+        <Route path="/doctor/disease-management" element={<DoctorDiseaseManagement />} />
         <Route path="/doctor-review/:assessmentId" element={<DoctorReview />} />
         <Route path="/doctor/assignments/:assignmentId/review" element={<DoctorReview />} />
         <Route path="/doctor/patients" element={<DoctorPatients />} />

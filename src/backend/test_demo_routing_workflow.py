@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from flask import Flask
 
-from routes import demo_routing, doctor_routing, ml_demo_prediction
+from routes import demo_routing, doctor_routing, ml_demo_prediction, prediction_feedback
 
 
 NURSE_ID = "10000000-0000-0000-0000-000000000001"
@@ -69,10 +69,14 @@ class FakeQuery:
     def execute(self):
         rows = self.database.tables.setdefault(self.table_name, [])
         if self.action == "insert":
-            inserted = dict(self.payload)
-            inserted.setdefault("id", ASSIGNMENT_ID)
-            rows.append(inserted)
-            return SimpleNamespace(data=[inserted])
+            payloads = self.payload if isinstance(self.payload, list) else [self.payload]
+            inserted_rows = []
+            for payload in payloads:
+                inserted = dict(payload)
+                inserted.setdefault("id", ASSIGNMENT_ID)
+                rows.append(inserted)
+                inserted_rows.append(inserted)
+            return SimpleNamespace(data=inserted_rows)
         if self.action == "update":
             changed = []
             for row in rows:
@@ -108,6 +112,7 @@ def demo_database():
             "specialization": "Pulmonology", "role": "doctor",
             "approval_status": "approved",
         }],
+        "user_roles": [{"user_id": DOCTOR_ID, "role": "doctor"}],
         "doctor_availability": [{
             "doctor_user_id": DOCTOR_ID, "availability_status": "AVAILABLE",
         }],
@@ -138,6 +143,7 @@ class AcademicDemoRoutingWorkflowTests(unittest.TestCase):
         app.register_blueprint(demo_routing.demo_routing_bp)
         app.register_blueprint(doctor_routing.doctor_routing_bp)
         app.register_blueprint(ml_demo_prediction.ml_demo_prediction_bp)
+        app.register_blueprint(prediction_feedback.prediction_feedback_bp)
         self.client = app.test_client()
         self.database = demo_database()
         self.nurse = SimpleNamespace(id=NURSE_ID)
@@ -167,7 +173,110 @@ class AcademicDemoRoutingWorkflowTests(unittest.TestCase):
         self.assertEqual(group["speciality"], "Pulmonology")
         self.assertEqual(group["available_doctors"][0]["user_id"], DOCTOR_ID)
         self.assertTrue(group["demo_only"])
-        self.assertEqual(body["candidate_results"][1]["status_message"], "Academic demonstration mapping not configured.")
+        self.assertEqual(body["candidate_results"][1]["status_message"], "No academic demo doctor mapping is configured for this disease.")
+
+    def test_nurse_directory_lists_active_academic_mapping_and_currently_eligible_doctor(self):
+        self.database.tables["demo_specialty_routes"][0]["doctor_user_id"] = DOCTOR_ID
+        with (
+            patch.object(demo_routing, "_staff_context", return_value=self.nurse_context),
+            patch.object(demo_routing, "schedule_is_active", return_value=True),
+        ):
+            response = self.client.get("/api/nurse/demo-routing/mapped-doctors")
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual(body["directory_status"], "ACTIVE_MAPPINGS")
+        self.assertEqual(body["active_mapping_count"], 1)
+        self.assertEqual(body["doctors"][0]["user_id"], DOCTOR_ID)
+        self.assertEqual(body["doctors"][0]["mapped_diseases"], ["Bronchial Asthma"])
+        self.assertEqual(body["doctors"][0]["mapped_departments"], ["Pulmonology (Demo)"])
+        self.assertEqual(body["doctors"][0]["approval_status"], "approved")
+        self.assertEqual(body["doctors"][0]["eligibility_status"], "MAPPED_AND_ELIGIBLE")
+
+    def test_nurse_directory_uses_saved_doctor_user_id_for_named_mapping(self):
+        self.database.tables["demo_specialty_routes"][0]["doctor_user_id"] = DOCTOR_ID
+        other_id = "10000000-0000-0000-0000-000000000026"
+        self.database.tables["staff_profiles"].append({
+            "user_id": other_id, "full_name": "Other Pulmonologist", "specialization": "Pulmonology",
+            "role": "doctor", "approval_status": "approved",
+        })
+        self.database.tables["user_roles"].append({"user_id": other_id, "role": "doctor"})
+        self.database.tables["doctor_availability"].append({"doctor_user_id": other_id, "availability_status": "AVAILABLE"})
+        self.database.tables["doctor_schedules"].append({
+            "doctor_user_id": other_id, "day_of_week": 1, "start_time": "09:00:00",
+            "end_time": "17:00:00", "timezone": "Asia/Kolkata", "is_active": True,
+        })
+        with (
+            patch.object(demo_routing, "_staff_context", return_value=self.nurse_context),
+            patch.object(demo_routing, "schedule_is_active", return_value=True),
+        ):
+            response = self.client.get("/api/nurse/demo-routing/mapped-doctors")
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual([doctor["user_id"] for doctor in body["doctors"]], [DOCTOR_ID])
+        self.assertFalse(body["doctors"][0]["mappings"][0]["legacy_specialty_mapping"])
+
+    def test_nurse_directory_keeps_mapping_visible_when_doctor_is_unavailable(self):
+        self.database.tables["demo_specialty_routes"][0]["doctor_user_id"] = DOCTOR_ID
+        self.database.tables["doctor_availability"][0]["availability_status"] = "BUSY"
+        with (
+            patch.object(demo_routing, "_staff_context", return_value=self.nurse_context),
+            patch.object(demo_routing, "schedule_is_active", return_value=True),
+        ):
+            response = self.client.get("/api/nurse/demo-routing/mapped-doctors")
+        self.assertEqual(response.status_code, 200)
+        doctor = response.get_json()["doctors"][0]
+        self.assertEqual(doctor["user_id"], DOCTOR_ID)
+        self.assertEqual(doctor["availability_status"], "BUSY")
+        self.assertEqual(doctor["eligibility_status"], "MAPPED_BUT_UNAVAILABLE")
+
+    def test_nurse_directory_excludes_unapproved_and_role_mismatched_profiles(self):
+        self.database.tables["demo_specialty_routes"][0]["doctor_user_id"] = DOCTOR_ID
+        unapproved_id = "10000000-0000-0000-0000-000000000024"
+        no_role_id = "10000000-0000-0000-0000-000000000025"
+        for doctor_id, name, status in ((unapproved_id, "Pending", "pending"), (no_role_id, "Wrong role", "approved")):
+            self.database.tables["staff_profiles"].append({
+                "user_id": doctor_id, "full_name": name, "specialization": "Pulmonology",
+                "role": "doctor", "approval_status": status,
+            })
+        with patch.object(demo_routing, "_staff_context", return_value=self.nurse_context):
+            response = self.client.get("/api/nurse/demo-routing/mapped-doctors")
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual([doctor["user_id"] for doctor in body["doctors"]], [DOCTOR_ID])
+
+    def test_nurse_directory_empty_only_when_no_active_academic_mapping_exists(self):
+        with patch.object(demo_routing, "_staff_context", return_value=self.nurse_context):
+            active = self.client.get("/api/nurse/demo-routing/mapped-doctors")
+            self.database.tables["demo_specialty_routes"][0]["is_active"] = False
+            empty = self.client.get("/api/nurse/demo-routing/mapped-doctors")
+        self.assertEqual(active.get_json()["directory_status"], "ACTIVE_MAPPINGS")
+        self.assertEqual(empty.get_json()["directory_status"], "NO_ACTIVE_MAPPINGS")
+        self.assertEqual(empty.get_json()["doctors"], [])
+
+    def test_named_doctor_mapping_limits_nurse_recommendations_to_that_doctor(self):
+        other_id = "10000000-0000-0000-0000-000000000023"
+        self.database.tables["demo_specialty_routes"] = [{
+            "id": "route-named", "presentation_key": "bronchial_asthma",
+            "display_name": "Bronchial Asthma", "department": "Pulmonology (Demo)",
+            "speciality": "Pulmonology", "doctor_user_id": DOCTOR_ID, "is_active": True,
+        }]
+        self.database.tables["staff_profiles"].append({
+            "user_id": other_id, "full_name": "Other Pulmonologist", "specialization": "Pulmonology",
+            "role": "doctor", "approval_status": "approved",
+        })
+        self.database.tables["doctor_availability"].append({"doctor_user_id": other_id, "availability_status": "AVAILABLE"})
+        self.database.tables["doctor_schedules"].append({
+            "doctor_user_id": other_id, "day_of_week": 1, "start_time": "09:00:00",
+            "end_time": "17:00:00", "timezone": "Asia/Kolkata", "is_active": True,
+        })
+        with (
+            patch.object(demo_routing, "_staff_context", return_value=self.nurse_context),
+            patch.object(demo_routing, "schedule_is_active", return_value=True),
+        ):
+            response = self.client.post("/api/nurse/demo-routing/recommendations/batch", json={"candidates": ["Bronchial Asthma"]})
+        self.assertEqual(response.status_code, 200)
+        available = response.get_json()["recommendation_groups"][0]["available_doctors"]
+        self.assertEqual([doctor["user_id"] for doctor in available], [DOCTOR_ID])
 
     def test_mapping_exists_but_no_matching_specialty_doctor_returns_exact_status(self):
         self.database.tables["demo_specialty_routes"] = [{
@@ -183,7 +292,7 @@ class AcademicDemoRoutingWorkflowTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.get_json()
         self.assertEqual(body["candidate_results"][0]["recommendation_status"], "NO_ELIGIBLE_DOCTOR")
-        self.assertEqual(body["candidate_results"][0]["status_message"], "Matching specialty exists, but no eligible doctor is currently available.")
+        self.assertEqual(body["candidate_results"][0]["status_message"], "No matching doctor is currently available.")
         self.assertEqual(body["recommendation_groups"][0]["available_doctors"], [])
 
     def test_inactive_demo_mapping_is_not_used_for_recommendations(self):
@@ -300,6 +409,73 @@ class AcademicDemoRoutingWorkflowTests(unittest.TestCase):
         refreshed_body = refreshed.get_json()
         self.assertEqual(len(refreshed_body["feedback_history"]), 1)
         self.assertEqual(refreshed_body["feedback_history"][0]["feedback_status"], "CORRECT")
+
+    def test_new_demo_assignment_requires_an_assessment_session(self):
+        payload = {
+            "patient_id": PATIENT_ID, "visit_id": VISIT_ID,
+            "doctor_user_id": DOCTOR_ID,
+            "presentation_keys": ["bronchial_asthma"],
+            "speciality": "Pulmonology", "department": "Pulmonology (Demo)",
+        }
+        with patch.object(demo_routing, "_staff_context", return_value=self.nurse_context):
+            for body in (payload, {**payload, "assessment_id": SESSION_ID}):
+                response = self.client.post(
+                    "/api/nurse/demo-routing/assignments", json=body,
+                )
+                self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.database.tables["doctor_assignments"], [])
+
+    def test_feedback_rejects_prediction_from_another_session_of_same_visit(self):
+        other_session_id = "10000000-0000-0000-0000-000000000008"
+        self.database.tables["doctor_assignments"] = [{
+            "id": ASSIGNMENT_ID,
+            "patient_id": PATIENT_ID,
+            "visit_id": VISIT_ID,
+            "assessment_session_id": SESSION_ID,
+            "prediction_result_id": PREDICTION_ID,
+            "doctor_user_id": DOCTOR_ID,
+            "assignment_status": "ACCEPTED",
+        }]
+        self.database.tables["disease_prediction_demo_results"][0]["assessment_session_id"] = other_session_id
+        prediction_context = (self.doctor, "doctor", (self.database, None), None)
+        with patch.object(ml_demo_prediction, "_staff_context", return_value=prediction_context):
+            response = self.client.post(
+                f"/api/ml-demo/predictions/{PREDICTION_ID}/feedback",
+                json={
+                    "assignment_id": ASSIGNMENT_ID,
+                    "feedback_status": "CORRECT",
+                    "confirmed_diagnosis": "Verified demo diagnosis",
+                },
+            )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.database.tables["disease_prediction_feedback"], [])
+
+    def test_reviewed_feedback_route_requires_exact_assignment_prediction(self):
+        other_session_id = "10000000-0000-0000-0000-000000000008"
+        self.database.tables["doctor_assignments"] = [{
+            "id": ASSIGNMENT_ID,
+            "patient_id": PATIENT_ID,
+            "visit_id": VISIT_ID,
+            "assessment_session_id": SESSION_ID,
+            "prediction_result_id": PREDICTION_ID,
+            "doctor_user_id": DOCTOR_ID,
+            "assignment_status": "ACCEPTED",
+        }]
+        self.database.tables["disease_prediction_demo_results"][0]["assessment_session_id"] = other_session_id
+        with patch.object(
+            prediction_feedback, "_approved_doctor_context",
+            return_value=(self.doctor, self.database, None),
+        ):
+            response = self.client.post(
+                f"/api/ml-demo/predictions/{PREDICTION_ID}/feedback-reviewed",
+                json={
+                    "assignment_id": ASSIGNMENT_ID,
+                    "feedback_status": "CORRECT",
+                    "confirmed_diagnosis": "Verified demo diagnosis",
+                },
+            )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.database.tables["disease_prediction_feedback"], [])
 
     def test_demo_assignment_selects_prediction_from_the_exact_assessment_session(self):
         self.database.tables["disease_prediction_demo_results"].append({

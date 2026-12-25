@@ -7,6 +7,7 @@ import {
   CalendarDays, Filter, ClipboardList
 } from "lucide-react";
 import { apiRequest } from "../services/api";
+import AdminPageLayout from "./dashboards/AdminPageLayout";
 import "./StaffManagement.css";
 
 const PAGE_SIZE = 8;
@@ -147,7 +148,7 @@ export default function StaffManagement() {
     const link = document.createElement("a"); link.href = url; link.download = "intellitriage_staff_directory.csv"; link.click(); URL.revokeObjectURL(url);
   };
 
-  return <main className="staff-management">
+  return <AdminPageLayout><div className="staff-management">
     <header className="staff-page-heading"><div><span className="staff-eyebrow">ADMINISTRATION / STAFF CONTROL</span><h1>Staff Management</h1><p>Review registrations, approve staff access and maintain the staff directory.</p></div><div className="staff-heading-actions"><button type="button" className="outline" onClick={() => navigate("/dashboard")}><ArrowLeft size={16} /> Dashboard</button><button type="button" onClick={() => navigate("/register")}><UserPlus size={16} /> Add Staff</button><button type="button" className="outline" onClick={load} disabled={loading}><RefreshCw size={16} /> Refresh</button></div></header>
 
     {error && <div className="staff-message error" role="alert"><span>{error}</span><button type="button" onClick={() => setError("")}><X size={16} /></button></div>}
@@ -185,5 +186,5 @@ export default function StaffManagement() {
 
     {approvalTarget && <div className="staff-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setApprovalTarget(null); }}><section className="staff-modal staff-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="approve-title"><div className="staff-confirm-icon"><ShieldCheck size={26} /></div><h2 id="approve-title">Confirm staff approval</h2><p>Approve <strong>{approvalTarget.full_name}</strong> as a <strong>{approvalTarget.role}</strong>? The current backend approval process will assign their Staff Code.</p><footer><button type="button" className="staff-cancel-button" onClick={() => setApprovalTarget(null)}>Cancel</button><button type="button" className="staff-primary-action" onClick={approve}>Confirm approval</button></footer></section></div>}
     {selected && <StaffDetails staff={selected} onClose={() => setSelected(null)} />}
-  </main>;
+  </div></AdminPageLayout>;
 }

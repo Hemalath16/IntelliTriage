@@ -150,6 +150,14 @@
   line-height: 1.6;
 }
 
+.registered-patients-page .registered-heading.staff-page-heading h1 {
+  color: #ffffff;
+}
+
+.registered-patients-page .registered-heading.staff-page-heading p {
+  color: #d8f8f3;
+}
+
 .registered-add-button {
   min-height: 43px;
   padding: 0 17px;

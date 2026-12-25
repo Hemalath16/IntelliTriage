@@ -20,7 +20,6 @@ const MENU = [
   { name: "Overview", icon: Activity, path: "/dashboard" },
   { name: "My Patients", icon: UserCheck, path: "/dashboard" },
   { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
-  { name: "Clinical Routing", icon: Stethoscope, path: "/doctor/clinical-mappings" },
 ];
 
 // Must match the normalization used by NurseMlPredictionPanel.jsx.

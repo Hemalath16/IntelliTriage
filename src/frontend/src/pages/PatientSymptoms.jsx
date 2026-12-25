@@ -1,20 +1,24 @@
-import { useCallback, useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Activity, ArrowLeft, ArrowRight, CheckCircle2, Plus, RefreshCw } from "lucide-react";
 import { apiRequest } from "../services/api";
 import { createAssessmentSessionId, ensureAssessmentSession } from "../services/assessmentSession";
+import PatientVisitPicker from "../components/PatientVisitPicker";
+import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
 import "./PatientSymptoms.css";
 
 const emptyForm = { symptom_name: "", description: "", duration: "", severity: "", onset_date: "" };
 const formatDate = (v) => { if (!v) return "Not recorded"; const d = new Date(v); return Number.isNaN(d.getTime()) ? "Not recorded" : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }); };
 
 export default function PatientSymptoms() {
-  const navigate = useNavigate();
+  const navigate = useDashboardNavigate();
   const location = useLocation();
-  const patient = location.state?.patient || null;
-  const visit = location.state?.visit || null;
-  const visitId = location.state?.visit_id || visit?.id || "";
-  const [assessmentSessionId] = useState(() => location.state?.assessment_session_id || createAssessmentSessionId());
+  const workflowState = useDashboardWorkflowState() || location.state || {};
+  const patient = workflowState.patient || null;
+  const visit = workflowState.visit || null;
+  const visitId = workflowState.visit_id || visit?.id || "";
+  const patientId = patient?.id || "";
+  const [assessmentSessionId, setAssessmentSessionId] = useState(() => workflowState.assessment_session_id || createAssessmentSessionId());
   const accessToken = sessionStorage.getItem("intellitriage_access_token");
   const [form, setForm] = useState(emptyForm);
   const [symptoms, setSymptoms] = useState([]);
@@ -23,15 +27,33 @@ export default function PatientSymptoms() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
+  const [sessionLoading, setSessionLoading] = useState(false);
+  const [sessionError, setSessionError] = useState("");
+  const sessionOpeningRef = useRef(false);
+
+  const openAssessmentSession = useCallback(async () => {
+    if (!accessToken || !patientId || !visitId || sessionOpeningRef.current || sessionReady) return;
+    sessionOpeningRef.current = true;
+    setSessionLoading(true);
+    setSessionError("");
+    try {
+      const response = await ensureAssessmentSession(apiRequest, accessToken, patientId, visitId, assessmentSessionId);
+      const returnedSessionId = response?.assessment_session?.id || response?.assessment_session_id;
+      if (returnedSessionId) setAssessmentSessionId(returnedSessionId);
+      setSessionReady(true);
+    } catch (err) {
+      setSessionError(err.message || "Unable to open the assessment session.");
+    } finally {
+      sessionOpeningRef.current = false;
+      setSessionLoading(false);
+    }
+  }, [accessToken, assessmentSessionId, patientId, sessionReady, visitId]);
 
   useEffect(() => {
-    if (!accessToken || !patient?.id || !visitId) return;
-    let active = true;
-    ensureAssessmentSession(apiRequest, accessToken, patient.id, visitId, assessmentSessionId)
-      .then(() => { if (active) setSessionReady(true); })
-      .catch((err) => { if (active) { setError(err.message || "Unable to open the assessment session."); setLoading(false); } });
-    return () => { active = false; };
-  }, [accessToken, assessmentSessionId, patient?.id, visitId]);
+    if (!accessToken || !patientId || !visitId) return undefined;
+    const timerId = window.setTimeout(() => { void openAssessmentSession(); }, 0);
+    return () => window.clearTimeout(timerId);
+  }, [accessToken, openAssessmentSession, patientId, visitId]);
 
   const loadSymptoms = useCallback(async () => {
     if (!accessToken) { navigate("/login", { replace: true }); return; }
@@ -78,21 +100,21 @@ export default function PatientSymptoms() {
   };
 
   if (!patient || !visitId) {
-    return <main className="patient-symptoms-page"><section className="patient-symptoms-card"><h1>Patient context missing</h1><p>Open an existing visit or create a new visit before recording symptoms.</p><button type="button" onClick={() => navigate("/create-visit")}>Go to Create Visit</button></section></main>;
+    return <main className="patient-symptoms-page"><PatientVisitPicker title="Choose a patient before starting symptom assessment" onContinue={(selectedPatient) => navigate("/create-visit", { state: { patient: selectedPatient } })}/></main>;
   }
 
   return (
     <main className="patient-symptoms-page">
       <header className="patient-symptoms-header"><button type="button" onClick={() => navigate("/dashboard")}><ArrowLeft size={17}/> Dashboard</button><div><span>VISIT WORKFLOW · STEP 2</span><h1>Patient Symptom Assessment</h1><p>Record the symptoms actually reported or observed for this visit.</p></div><button type="button" onClick={loadSymptoms} disabled={loading}><RefreshCw size={16}/> Refresh</button></header>
       <section className="patient-symptoms-context"><div><small>PATIENT</small><strong>{`${patient.first_name || ""} ${patient.last_name || ""}`.trim() || "Patient"}</strong><span>{patient.patient_code || "Patient code unavailable"}</span></div><div><small>CHIEF COMPLAINT</small><strong>{visit?.chief_complaint || "Not recorded"}</strong><span>Visit ID: {visitId}</span></div></section>
-      {error && <div className="patient-symptoms-alert error">{error}</div>}{message && <div className="patient-symptoms-alert success"><CheckCircle2 size={17}/>{message}</div>}
+      {error && <div className="patient-symptoms-alert error">{error}</div>}{sessionError && <div className="patient-symptoms-alert error" role="alert">{sessionError}</div>}{message && <div className="patient-symptoms-alert success"><CheckCircle2 size={17}/>{message}</div>}
       <section className="patient-symptoms-card">
         <div className="patient-symptoms-title"><Activity size={21}/><div><h2>Record reported symptoms</h2><p>Add symptoms as separate records. The saved symptom names are used by the research-only model; descriptions and vital signs are context, not model inputs.</p></div></div>
         <form onSubmit={saveSymptom} className="patient-symptoms-form">
           <label>Symptom name<input name="symptom_name" value={form.symptom_name} onChange={update} maxLength={160} placeholder="e.g. headache, fever, cough" required/></label>
           <label>Description / details<textarea name="description" value={form.description} onChange={update} rows={3} maxLength={1000} placeholder="Record the patient's description without adding an interpretation."/></label>
           <div className="patient-symptoms-form-grid"><label>Duration<input name="duration" value={form.duration} onChange={update} maxLength={100} placeholder="e.g. 2 days"/></label><label>Severity as reported<select name="severity" value={form.severity} onChange={update}><option value="">Not recorded</option><option value="mild">Mild</option><option value="moderate">Moderate</option><option value="severe">Severe</option><option value="unknown">Unknown</option></select></label><label>Onset date<input type="date" name="onset_date" value={form.onset_date} onChange={update}/></label></div>
-          <button type="submit" className="patient-symptoms-primary" disabled={saving || !sessionReady}>{saving ? <RefreshCw size={16}/> : <Plus size={16}/>} {saving ? "Saving symptom…" : !sessionReady ? "Opening assessment session…" : "Save symptom"}</button>
+          {sessionReady ? <button type="submit" className="patient-symptoms-primary" disabled={saving}>{saving ? <RefreshCw size={16}/> : <Plus size={16}/>} {saving ? "Saving symptom…" : "Save symptom"}</button> : <button type="button" className="patient-symptoms-primary" onClick={openAssessmentSession} disabled={sessionLoading}>{sessionLoading ? <RefreshCw size={16}/> : <Activity size={16}/>} {sessionLoading ? "Opening assessment session…" : "Open assessment session"}</button>}
         </form>
       </section>
       <section className="patient-symptoms-card">

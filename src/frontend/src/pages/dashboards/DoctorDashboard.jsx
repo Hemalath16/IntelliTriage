@@ -6,14 +6,20 @@ import {
   UserRound, Users, XCircle, BrainCircuit, Stethoscope
 } from "lucide-react";
 import DashboardLayout from "./DashboardLayout";
+import DoctorPatients from "./DoctorPatients";
+import DoctorAvailability from "../DoctorAvailability";
+import DoctorDiseaseManagement from "../DoctorDiseaseManagement";
+import DoctorReview from "../DoctorReview";
+import DashboardSectionProvider from "./DashboardSectionProvider";
 import { apiRequest } from "../../services/api";
 import "./DoctorDashboard.css";
 
 const MENU_ITEMS = [
-  { name: "Overview", icon: Activity, path: "/dashboard" },
-  { name: "My Patients", icon: Users, path: "/doctor/patients" },
-  { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
-  { name: "Clinical Routing", icon: Stethoscope, path: "/doctor/clinical-mappings" },
+  { name: "Overview", icon: Activity },
+  { name: "My Patients", icon: Users },
+  { name: "My Availability", icon: CalendarClock },
+  { name: "Disease Management", icon: Stethoscope },
+  { name: "Clinical Review", icon: ClipboardCheck },
 ];
 
 function patientName(patient = {}) {
@@ -73,6 +79,22 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [activeSection, setActiveSection] = useState("Overview");
+  const [visitedSections, setVisitedSections] = useState(() => new Set(["Overview"]));
+  const [reviewAssignmentId, setReviewAssignmentId] = useState("");
+  const selectSection = useCallback((section) => {
+    setActiveSection(section);
+    setVisitedSections((previous) => new Set([...previous, section]));
+  }, []);
+  const navigateToSection = useCallback((path, options) => {
+    const sectionByPath = { "/dashboard": "Overview", "/doctor/patients": "My Patients", "/doctor/availability": "My Availability", "/doctor/disease-management": "Disease Management" };
+    const reviewMatch = path.match(/^\/doctor\/assignments\/([^/]+)\/review$/);
+    if (reviewMatch) {
+      setReviewAssignmentId(decodeURIComponent(reviewMatch[1]));
+      selectSection("Clinical Review");
+    } else if (sectionByPath[path]) selectSection(sectionByPath[path]);
+    else navigate(path, options);
+  }, [navigate, selectSection]);
   const loadDashboard = useCallback(async () => {
     if (!token) {
       navigate("/login", { replace: true });
@@ -238,9 +260,8 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
       setError("The doctor must accept this assignment before opening the full patient record.");
       return;
     }
-    navigate(`/doctor/assignments/${encodeURIComponent(assignment.id)}/review`, {
-      state: { assignment }
-    });
+    setReviewAssignmentId(assignment.id);
+    selectSection("Clinical Review");
   };
 
   const patientDetails = (assignment) => {
@@ -260,7 +281,9 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
   };
 
   return (
-    <DashboardLayout role="Doctor" staffName={staffName} menuItems={MENU_ITEMS}>
+    <DashboardLayout role="Doctor" staffName={staffName} menuItems={MENU_ITEMS} activeSection={activeSection} onSelectSection={selectSection}>
+      <DashboardSectionProvider navigateToSection={navigateToSection}>
+      <section hidden={activeSection !== "Overview"}>
       <div className="doctor-workspace">
         <header className="doctor-workspace-hero">
           <div>
@@ -544,7 +567,7 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
         <section className="doctor-workspace-availability">
           <div className="doctor-workspace-availability-icon"><CalendarClock size={23}/></div>
           <div><h2>Availability setting</h2><p>Manage your current availability and weekly duty schedule on the existing availability page.</p></div>
-          <button type="button" onClick={() => navigate("/doctor/availability")}>Manage availability <ArrowRight size={16}/></button>
+          <button type="button" onClick={() => selectSection("My Availability")}>Manage availability <ArrowRight size={16}/></button>
         </section>
 
         <aside className="doctor-workspace-safety">
@@ -552,6 +575,12 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
           <p>IntelliTriage is a clinical decision-support project. Research-only prediction scores are not calibrated probabilities or diagnoses. Emergency counts use explicit saved triage urgency, not model predictions. Doctors remain responsible for independent clinical assessment.</p>
         </aside>
       </div>
+      </section>
+      {visitedSections.has("My Patients") && <section hidden={activeSection !== "My Patients"}><DoctorPatients embedded /></section>}
+      {visitedSections.has("My Availability") && <section hidden={activeSection !== "My Availability"}><DoctorAvailability embedded /></section>}
+      {visitedSections.has("Disease Management") && <section hidden={activeSection !== "Disease Management"}><DoctorDiseaseManagement embedded /></section>}
+      {visitedSections.has("Clinical Review") && <section hidden={activeSection !== "Clinical Review"}>{reviewAssignmentId ? <DoctorReview assignmentId={reviewAssignmentId} /> : <div className="doctor-workspace-empty"><Users size={24}/><strong>Choose an accepted assignment</strong><p>Open a patient record from the overview or My Patients section to review it.</p></div>}</section>}
+      </DashboardSectionProvider>
     </DashboardLayout>
   );
 }

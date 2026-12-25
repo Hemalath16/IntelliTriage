@@ -77,7 +77,7 @@ test("symptoms and vital signs keep the same assessment session through the visi
   assert.match(vitals, /body\.assessment_session_id = assessmentSessionId/);
   assert.match(vitals, /assessment_session_id:\s*assessmentSessionId/);
   assert.match(history, /assessment_session_id:\s*assessmentSessionId/);
-  assert.match(pageSource, /location\.state\?\.assessment_session_id \|\| location\.state\?\.assessment_id/);
+  assert.match(pageSource, /workflowState\.assessment_session_id \|\| workflowState\.assessment_id/);
 });
 
 test("the page width follows the dashboard content area without a centered max-width", async () => {

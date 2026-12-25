@@ -91,6 +91,19 @@ def test_vital_writer_rejects_invalid_or_mismatched_session_without_insert(monke
     assert db.queries["vital_signs"].inserted["assessment_session_id"] == A
 
 
+def test_symptom_and_vital_writes_reject_missing_session(monkeypatch):
+    http, db = client(monkeypatch)
+    symptom = http.post("/api/clinical/symptoms", json={
+        "visit_id": V, "symptom_name": "Cough",
+    })
+    vital = http.post(f"/api/nurse/visits/{V}/vitals", json={
+        "heart_rate": 92,
+    })
+    assert symptom.status_code == vital.status_code == 400
+    assert "patient_symptoms" not in db.queries
+    assert "vital_signs" not in db.queries
+
+
 def test_session_scoped_reads_filter_and_reject_mismatched_session(monkeypatch):
     http, db = client(monkeypatch)
     symptom = http.get(f"/api/clinical/visits/{V}/symptoms?assessment_session_id={A}")

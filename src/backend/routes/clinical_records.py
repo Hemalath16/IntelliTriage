@@ -125,14 +125,14 @@ def record_symptoms():
     assessment_session_id = data.get("assessment_session_id")
     raw_symptom_name = data.get("symptom_name")
 
-    if not visit_id or not raw_symptom_name:
+    if not visit_id or not raw_symptom_name or not assessment_session_id:
         return jsonify({
-            "error": "Visit ID and symptom name are required"
+            "error": "Visit ID, assessment session ID and symptom name are required"
         }), 400
 
     if not valid_uuid(visit_id):
         return jsonify({"error": "Invalid visit ID"}), 400
-    if assessment_session_id and not valid_uuid(assessment_session_id):
+    if not valid_uuid(assessment_session_id):
         return jsonify({"error": "Invalid assessment session ID"}), 400
 
     if not isinstance(raw_symptom_name, str):
@@ -176,12 +176,11 @@ def record_symptoms():
             return jsonify({"error": "Visit not found"}), 404
 
         visit = visit_result.data[0]
-        if assessment_session_id:
-            session = find_assessment_session(
-                client, assessment_session_id, visit_id, visit.get("patient_id")
-            )
-            if not session:
-                return jsonify({"error": "Assessment session does not belong to this patient and visit"}), 400
+        session = find_assessment_session(
+            client, assessment_session_id, visit_id, visit.get("patient_id")
+        )
+        if not session:
+            return jsonify({"error": "Assessment session does not belong to this patient and visit"}), 400
 
         symptom_data = {
             "visit_id": visit_id,
@@ -192,8 +191,7 @@ def record_symptoms():
             "onset_date": data.get("onset_date"),
             "recorded_by": user.id
         }
-        if assessment_session_id:
-            symptom_data["assessment_session_id"] = assessment_session_id
+        symptom_data["assessment_session_id"] = assessment_session_id
 
         # Do not accept created_at, recorded_date or patient_id from the
         # frontend. PostgreSQL assigns the actual recording timestamp and

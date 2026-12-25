@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useDashboardNavigate } from "./dashboards/DashboardSectionContext";
 import {
   Activity, CalendarClock, CheckCircle2, Clock3, RefreshCw,
-  ShieldCheck, UserCheck, XCircle, Stethoscope
+  ShieldCheck, UserCheck, XCircle
 } from "lucide-react";
 import DashboardLayout from "./dashboards/DashboardLayout";
 import { apiRequest } from "../services/api";
@@ -13,7 +13,6 @@ const MENU = [
   { name: "Overview", icon: Activity, path: "/dashboard" },
   { name: "My Patients", icon: UserCheck, path: "/doctor/patients" },
   { name: "My Availability", icon: CalendarClock, path: "/doctor/availability" },
-  { name: "Clinical Routing", icon: Stethoscope, path: "/doctor/clinical-mappings" },
 ];
 
 const STATUS_OPTIONS = [
@@ -33,8 +32,8 @@ function formatDate(value) {
   return date.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-export default function DoctorAvailability() {
-  const navigate = useNavigate();
+export default function DoctorAvailability({ embedded = false }) {
+  const navigate = useDashboardNavigate();
   const token = sessionStorage.getItem("intellitriage_access_token");
   const [availability, setAvailability] = useState({ availability_status: "STATUS_NOT_RECORDED", expected_available_at: "", reason: "" });
   const [schedules, setSchedules] = useState([]);
@@ -151,7 +150,7 @@ export default function DoctorAvailability() {
   const accepted = assignments.filter((item) => item.assignment_status === "ACCEPTED");
 
   return (
-    <DashboardLayout role="Doctor" menuItems={MENU}>
+    <DashboardLayout embedded={embedded} role="Doctor" menuItems={MENU}>
       <div className="doctor-availability-page">
         <header className="doctor-availability-hero">
           <div><span>DOCTOR WORKSPACE / OPERATIONS</span><h1>My Availability & Duty Schedule</h1><p>Keep your work status and shift schedule up to date so nurse-facing routing can use current operational information.</p></div>

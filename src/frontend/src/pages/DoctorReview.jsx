@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { useDashboardNavigate } from "./dashboards/DashboardSectionContext";
 
 import {
   ArrowLeft,
@@ -77,9 +78,10 @@ function isMeaningfulAvpu(value) {
 }
 
 
-export default function DoctorReview() {
-  const navigate = useNavigate();
-  const { assignmentId } = useParams();
+export default function DoctorReview({ assignmentId: embeddedAssignmentId }) {
+  const navigate = useDashboardNavigate();
+  const { assignmentId: routeAssignmentId } = useParams();
+  const assignmentId = embeddedAssignmentId || routeAssignmentId;
 
   const token = sessionStorage.getItem(
     "intellitriage_access_token"
@@ -392,7 +394,9 @@ export default function DoctorReview() {
 
           {symptoms.length === 0 ? (
             <p className="doctor-review-empty">
-              No symptoms were recorded for this visit.
+              {record?.symptoms_status === "UNSCOPED_LEGACY_ASSIGNMENT"
+                ? "This older assignment has no linked assessment session, so visit-level symptoms cannot be safely associated with it."
+                : "No symptoms were recorded for this assessment session."}
             </p>
           ) : (
             <div className="doctor-review-findings">
@@ -435,7 +439,11 @@ export default function DoctorReview() {
             <div><span>Respiratory rate</span><strong>{vitalValue(vitals.respiratory_rate, "/min")}</strong></div>
             <div><span>Oxygen saturation</span><strong>{vitalValue(vitals.oxygen_saturation, "%")}</strong></div>
             {isMeaningfulAvpu(vitals.avpu) && <div><span>AVPU</span><strong>{vitals.avpu.trim().toUpperCase()}</strong></div>}
-          </div> : <p className="doctor-review-empty">No vital-sign record was found for this visit.</p>}
+          </div> : <p className="doctor-review-empty">
+            {record?.vital_signs_status === "UNSCOPED_LEGACY_ASSIGNMENT"
+              ? "This older assignment has no linked assessment session, so visit-level vital signs cannot be safely associated with it."
+              : "No vital-sign record was found for this assessment session."}
+          </p>}
           {vitals?.recorded_at && <p className="doctor-vitals-recorded">Latest record | {formatDate(vitals.recorded_at)}</p>}
 
         </section>

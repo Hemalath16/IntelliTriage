@@ -530,6 +530,18 @@ def _active_doctors_by_speciality(admin, specialities):
         and row.get("user_id")
     ]
     doctor_ids = [str(row["user_id"]) for row in doctors]
+    if doctor_ids:
+        doctor_role_rows = (
+            admin.table("user_roles")
+            .select("user_id")
+            .in_("user_id", doctor_ids)
+            .eq("role", "doctor")
+            .execute()
+            .data or []
+        )
+        doctor_role_ids = {str(row.get("user_id")) for row in doctor_role_rows if row.get("user_id")}
+        doctors = [row for row in doctors if str(row.get("user_id")) in doctor_role_ids]
+        doctor_ids = [str(row["user_id"]) for row in doctors]
     availability_by_id = {}
     schedules_by_id = {}
     if doctor_ids:
@@ -558,15 +570,14 @@ def _active_doctors_by_speciality(admin, specialities):
         doctor_id = str(doctor["user_id"])
         availability = availability_by_id.get(doctor_id)
         status = availability_label(availability)
-        active_shift = any(
-            schedule_is_active(item, now)
-            for item in schedules_by_id.get(doctor_id, [])
-        )
+        schedules = schedules_by_id.get(doctor_id, [])
+        active_shift = any(schedule_is_active(item, now) for item in schedules)
         item = {
             **doctor,
             "availability_status": status,
             "expected_available_at": (availability or {}).get("expected_available_at"),
             "schedule_active_now": active_shift,
+            "active_schedule_count": len(schedules),
             "demo_routing_status": "AVAILABLE_NOW" if status == "AVAILABLE" and active_shift else "NOT_AVAILABLE_NOW",
         }
         grouped.setdefault(str(doctor.get("specialization") or "").strip().casefold(), []).append(item)
@@ -574,6 +585,93 @@ def _active_doctors_by_speciality(admin, specialities):
     for key in grouped:
         grouped[key].sort(key=lambda item: str(item.get("full_name") or "").casefold())
     return grouped
+
+
+@demo_routing_bp.get("/api/nurse/demo-routing/mapped-doctors")
+def nurse_demo_mapped_doctors():
+    """List active academic mappings with mapped doctors and live eligibility."""
+    _user, _role, _profile, admin, failure = _staff_context({"nurse"})
+    if failure:
+        return failure
+    try:
+        mappings = (
+            admin.table("demo_specialty_routes")
+            .select("id, presentation_key, display_name, department, speciality, doctor_user_id, is_active")
+            .eq("is_active", True)
+            .order("department")
+            .order("display_name")
+            .execute()
+            .data or []
+        )
+        if not mappings:
+            return jsonify({
+                "directory_status": "NO_ACTIVE_MAPPINGS",
+                "active_mapping_count": 0,
+                "doctors": [],
+                "unmatched_mappings": [],
+                "notice": DEMO_NOTICE,
+            }), 200
+
+        specialties = list({str(row.get("speciality") or "").strip() for row in mappings if row.get("speciality")})
+        doctors_by_specialty = _active_doctors_by_speciality(admin, specialties)
+        grouped_doctors = {}
+        unmatched_mappings = []
+        for mapping in mappings:
+            specialty = str(mapping.get("speciality") or "").strip()
+            candidates = doctors_by_specialty.get(specialty.casefold(), [])
+            doctor_user_id = mapping.get("doctor_user_id")
+            if doctor_user_id:
+                candidates = [doctor for doctor in candidates if str(doctor.get("user_id")) == str(doctor_user_id)]
+            if not candidates:
+                unmatched_mappings.append({
+                    **mapping,
+                    "status": "NO_APPROVED_MATCHING_DOCTOR",
+                    "status_message": "This active academic mapping has no matching approved doctor profile.",
+                })
+                continue
+            for doctor in candidates:
+                doctor_id = str(doctor["user_id"])
+                item = grouped_doctors.setdefault(doctor_id, {
+                    **doctor,
+                    "approval_status": "approved",
+                    "eligibility_status": (
+                        "MAPPED_AND_ELIGIBLE"
+                        if doctor.get("demo_routing_status") == "AVAILABLE_NOW"
+                        else "MAPPED_BUT_UNAVAILABLE"
+                    ),
+                    "mapped_departments": [],
+                    "mapped_diseases": [],
+                    "mappings": [],
+                })
+                mapping_detail = {
+                    "id": mapping.get("id"),
+                    "presentation_key": mapping.get("presentation_key"),
+                    "disease_name": mapping.get("display_name"),
+                    "department": mapping.get("department"),
+                    "speciality": specialty,
+                    "legacy_specialty_mapping": not bool(doctor_user_id),
+                }
+                item["mappings"].append(mapping_detail)
+                department_name = str(mapping.get("department") or "").strip()
+                if department_name and department_name not in item["mapped_departments"]:
+                    item["mapped_departments"].append(department_name)
+                disease_name = str(mapping.get("display_name") or mapping.get("presentation_key") or "").strip()
+                if disease_name and disease_name not in item["mapped_diseases"]:
+                    item["mapped_diseases"].append(disease_name)
+
+        doctors = sorted(grouped_doctors.values(), key=lambda item: str(item.get("full_name") or "").casefold())
+        return jsonify({
+            "directory_status": "ACTIVE_MAPPINGS",
+            "active_mapping_count": len(mappings),
+            "mapped_doctor_count": len(doctors),
+            "doctors": doctors,
+            "unmatched_mappings": unmatched_mappings,
+            "notice": DEMO_NOTICE,
+        }), 200
+    except Exception as exc:
+        print("NURSE ACADEMIC MAPPED DOCTORS ERROR:", repr(exc))
+        traceback.print_exc()
+        return jsonify({"error": "Unable to retrieve academic demo mapped doctors"}), 500
 
 
 @demo_routing_bp.get("/api/doctor/demo-routing/mappings")
@@ -700,7 +798,7 @@ def demo_batch_recommendations():
         keys = [item["presentation_key"] for item in candidates]
         mapping_rows = (
             admin.table("demo_specialty_routes")
-            .select("id, presentation_key, display_name, department, speciality, is_active")
+            .select("id, presentation_key, display_name, department, speciality, doctor_user_id, is_active")
             .in_("presentation_key", keys)
             .eq("is_active", True)
             .execute()
@@ -719,7 +817,7 @@ def demo_batch_recommendations():
                     **candidate,
                     "mapping_status": "AWAITING_DEMO_MAPPING",
                     "recommendation_status": "MAPPING_NOT_CONFIGURED",
-                    "status_message": "Academic demonstration mapping not configured.",
+                    "status_message": "No academic demo doctor mapping is configured for this disease.",
                 })
                 continue
             candidate_results.append({
@@ -739,6 +837,8 @@ def demo_batch_recommendations():
                     "departments": [department],
                     "candidate_keys": [],
                     "presentations": [],
+                    "doctor_user_ids": [],
+                    "legacy_specialty_mapping": False,
                     "demo_only": True,
                     "routing_tier": "DEMO_ONLY_NOT_CLINICALLY_VALIDATED",
                     "priority_status": "NOT_APPLICABLE_IN_DEMO_MODE",
@@ -749,19 +849,27 @@ def demo_batch_recommendations():
                         **candidate,
                         "display_name": mapping.get("display_name") or candidate["display_name"],
                     })
+                if mapping.get("doctor_user_id"):
+                    if str(mapping["doctor_user_id"]) not in group["doctor_user_ids"]:
+                        group["doctor_user_ids"].append(str(mapping["doctor_user_id"]))
+                else:
+                    group["legacy_specialty_mapping"] = True
 
         groups = list(group_store.values())
         doctor_groups = _active_doctors_by_speciality(admin, [item["speciality"] for item in groups])
         now = datetime.now(timezone.utc).isoformat()
         for group in groups:
             doctors = doctor_groups.get(group["speciality"].casefold(), [])
+            if not group["legacy_specialty_mapping"]:
+                doctor_ids = set(group["doctor_user_ids"])
+                doctors = [item for item in doctors if str(item.get("user_id")) in doctor_ids]
             group["available_doctors"] = [item for item in doctors if item["demo_routing_status"] == "AVAILABLE_NOW"]
             group["other_doctors"] = [item for item in doctors if item["demo_routing_status"] != "AVAILABLE_NOW"]
             group["recommendation_status"] = "MATCHED" if group["available_doctors"] else "NO_CURRENTLY_AVAILABLE_DOCTOR"
             group["recommendation_message"] = (
                 "Eligible academic demonstration doctors are available."
                 if group["available_doctors"]
-                else "Matching specialty exists, but no eligible doctor is currently available."
+                else "No matching doctor is currently available."
             )
             group["requires_nurse_confirmation"] = True
 
@@ -774,7 +882,7 @@ def demo_batch_recommendations():
             result["status_message"] = (
                 "Eligible academic demonstration doctors are available."
                 if eligible
-                else "Matching specialty exists, but no eligible doctor is currently available."
+                else "No matching doctor is currently available."
             )
 
         configured = sum(1 for item in candidate_results if item["mapping_status"] == "DEMO_CONFIGURED")
@@ -826,6 +934,8 @@ def create_demo_assignment():
         return jsonify({"error": "Invalid assessment_id"}), 400
     if raw_session_id and not assessment_session_id:
         return jsonify({"error": "Invalid assessment_session_id"}), 400
+    if not assessment_session_id:
+        return jsonify({"error": "An assessment_session_id is required to create a session-scoped assignment"}), 400
     if assessment_id and assessment_session_id and assessment_id != assessment_session_id:
         return jsonify({"error": "assessment_id and assessment_session_id must identify the same assessment"}), 400
     assessment_session_id = assessment_session_id or assessment_id
@@ -845,7 +955,7 @@ def create_demo_assignment():
     try:
         mapping_rows = (
             admin.table("demo_specialty_routes")
-            .select("presentation_key, department, speciality, is_active")
+            .select("presentation_key, doctor_user_id, department, speciality, is_active")
             .in_("presentation_key", keys)
             .eq("is_active", True)
             .execute()
@@ -857,6 +967,7 @@ def create_demo_assignment():
             row for row in mapping_rows
             if str(row.get("speciality") or "").strip().casefold() == wanted_speciality
             and str(row.get("department") or "").strip().casefold() == wanted_department
+            and (not row.get("doctor_user_id") or str(row.get("doctor_user_id")) == doctor_user_id)
         ]
         matched_keys = {str(row.get("presentation_key") or "").casefold() for row in matching}
         missing = [key for key in keys if key.casefold() not in matched_keys]

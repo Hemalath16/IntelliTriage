@@ -132,6 +132,126 @@ def attach_patient_and_visit(client, records):
     return records
 
 
+def keep_records_for_existing_assessment_sessions(client, records):
+    """Keep only records whose patient, visit, and session IDs agree."""
+    session_ids = sorted({
+        str(item.get("assessment_session_id") or item.get("id"))
+        for item in records
+        if item.get("assessment_session_id") or item.get("id")
+    })
+    if not session_ids:
+        return []
+    sessions = (
+        client.table("assessment_sessions")
+        .select("id, patient_id, visit_id")
+        .in_("id", session_ids)
+        .execute()
+        .data or []
+    )
+    sessions_by_id = {str(row.get("id")): row for row in sessions if row.get("id")}
+    valid = []
+    for item in records:
+        session_id = str(item.get("assessment_session_id") or item.get("id") or "")
+        session = sessions_by_id.get(session_id)
+        if not session:
+            continue
+        if (
+            str(session.get("patient_id")) != str(item.get("patient_id"))
+            or str(session.get("visit_id")) != str(item.get("visit_id"))
+        ):
+            continue
+        item["assessment_session_id"] = session_id
+        valid.append(item)
+    attached = attach_patient_and_visit(client, valid)
+    return [
+        item for item in attached
+        if item.get("patient", {}).get("id") == item.get("patient_id")
+        and item.get("visit", {}).get("patient_id") == item.get("patient_id")
+    ]
+
+
+def attach_assignment_status(client, records):
+    """Attach assignments only when all three patient/visit/session IDs match."""
+    session_ids = sorted({str(item.get("assessment_session_id")) for item in records if item.get("assessment_session_id")})
+    if not session_ids:
+        for item in records:
+            item["assignments"] = []
+        return records
+    assignments = (
+        client.table("doctor_assignments")
+        .select("id, patient_id, visit_id, assessment_session_id, doctor_user_id, assignment_status, created_at")
+        .in_("assessment_session_id", session_ids)
+        .order("created_at", desc=True)
+        .execute()
+        .data or []
+    )
+    doctor_ids = sorted({str(row.get("doctor_user_id")) for row in assignments if row.get("doctor_user_id")})
+    doctors_by_id = {}
+    if doctor_ids:
+        doctors = (
+            client.table("staff_profiles")
+            .select("user_id, full_name, staff_code")
+            .in_("user_id", doctor_ids)
+            .execute()
+            .data or []
+        )
+        doctors_by_id = {str(row.get("user_id")): row for row in doctors if row.get("user_id")}
+    for item in records:
+        matches = [
+            row for row in assignments
+            if str(row.get("assessment_session_id")) == str(item.get("assessment_session_id"))
+            and str(row.get("patient_id")) == str(item.get("patient_id"))
+            and str(row.get("visit_id")) == str(item.get("visit_id"))
+        ]
+        item["assignments"] = [
+            {**row, "doctor": doctors_by_id.get(str(row.get("doctor_user_id")))}
+            for row in matches
+        ]
+    return records
+
+
+def provisional_emergency_rows(client):
+    """Return separate, explicitly unapproved RED findings from saved traces."""
+    traces = (
+        client.table("clinical_triage_result_traces")
+        .select("trace_id, patient_id, visit_id, assessment_session_id, evaluator_status, evaluator_result, evaluated_at")
+        .eq("evaluator_status", "awaiting_clinical_approval")
+        .order("evaluated_at", desc=True)
+        .limit(100)
+        .execute()
+        .data or []
+    )
+    latest_by_session = {}
+    for trace in traces:
+        session_id = str(trace.get("assessment_session_id") or "")
+        result = trace.get("evaluator_result") if isinstance(trace.get("evaluator_result"), dict) else {}
+        provisional = result.get("provisional_triage") if isinstance(result.get("provisional_triage"), dict) else {}
+        if (
+            not session_id
+            or str(provisional.get("category") or "").upper() != "RED"
+            or str(provisional.get("classification_status") or "").upper() != "PROVISIONAL"
+            or str(provisional.get("clinical_approval_status") or "").upper() != "PENDING"
+            or provisional.get("classification_enabled") is not False
+            or session_id in latest_by_session
+        ):
+            continue
+        latest_by_session[session_id] = {
+            "id": trace.get("trace_id"),
+            "patient_id": trace.get("patient_id"),
+            "visit_id": trace.get("visit_id"),
+            "assessment_session_id": session_id,
+            "created_at": trace.get("evaluated_at"),
+            "provisional_category": "RED",
+            "provisional_urgency": provisional.get("urgency_description"),
+            "classification_status": "PROVISIONAL",
+            "clinical_approval_status": "PENDING",
+            "requires_clinician_review": True,
+            "classification_notice": provisional.get("disclaimer"),
+        }
+    rows = keep_records_for_existing_assessment_sessions(client, list(latest_by_session.values()))
+    return attach_assignment_status(client, rows)
+
+
 @nurse_dashboard_bp.get("/api/nurse/dashboard/overview")
 def nurse_dashboard_overview():
 
@@ -230,27 +350,39 @@ def nurse_dashboard_overview():
                 triage_result = (
                     client.table("triage_assessments")
                     .select("*")
-                    .eq("urgency_level", "Emergency")
+                    .in_("urgency_level", ["Emergency", "RED"])
                     .order("created_at", desc=True)
                     .limit(50)
                     .execute()
                 )
 
-                emergency_cases = [
-                    prepare_triage_result_for_display(row)
-                    for row in (triage_result.data or [])
-                    if is_approved_final_classification(row)
-                ]
-                emergency_cases = attach_patient_and_visit(
-                    client,
-                    emergency_cases
-                )
+                approved_rows = []
+                for row in (triage_result.data or []):
+                    if not is_approved_final_classification(row):
+                        continue
+                    item = prepare_triage_result_for_display(row)
+                    # This application saves triage_assessments.id as the
+                    # assessment-session UUID; validate it against that row.
+                    item["assessment_session_id"] = row.get("assessment_session_id") or row.get("id")
+                    approved_rows.append(item)
+                emergency_cases = keep_records_for_existing_assessment_sessions(client, approved_rows)
+                emergency_cases = attach_assignment_status(client, emergency_cases)
 
         except Exception as exc:
             assessments_available = False
             assessment_message = str(exc)
 
             print("NURSE EMERGENCY QUERY ERROR:", repr(exc))
+
+        provisional_emergency_cases = []
+        provisional_emergency_cases_available = True
+        provisional_emergency_cases_message = None
+        try:
+            provisional_emergency_cases = provisional_emergency_rows(client)
+        except Exception as exc:
+            provisional_emergency_cases_available = False
+            provisional_emergency_cases_message = str(exc)
+            print("NURSE PROVISIONAL EMERGENCY QUERY ERROR:", repr(exc))
 
         # --------------------------------------------------
         # PATIENT-SPECIFIC MODEL PREDICTION RESULTS
@@ -310,6 +442,9 @@ def nurse_dashboard_overview():
             "recent_visits": recent_visits,
 
             "emergency_cases": emergency_cases,
+            "provisional_emergency_cases": provisional_emergency_cases,
+            "provisional_emergency_cases_available": provisional_emergency_cases_available,
+            "provisional_emergency_cases_message": provisional_emergency_cases_message,
 
             "assessment_results": [
                 {

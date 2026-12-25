@@ -67,14 +67,16 @@ class FakeDatabase:
             }],
             "patients": [{"id": PATIENT_ID, "patient_code": "TEST-1", "first_name": "Test", "last_name": "Patient"}],
             "visits": [{"id": VISIT_ID, "patient_id": PATIENT_ID, "chief_complaint": "Cough"}],
+            "assessment_sessions": [{"id": SESSION_ID, "patient_id": PATIENT_ID, "visit_id": VISIT_ID}],
             "disease_prediction_demo_results": [{
                 "id": "20000000-0000-0000-0000-000000000006",
                 "patient_id": PATIENT_ID,
                 "visit_id": VISIT_ID,
+                "assessment_session_id": SESSION_ID,
                 "prediction_output": {"label": "Bronchial Asthma"},
             }],
-            "patient_symptoms": [{"symptom_name": "cough", "visit_id": VISIT_ID}],
-            "vital_signs": [{"id": "vital-1", "visit_id": VISIT_ID, "recorded_at": "2026-12-19T00:00:00Z"}],
+            "patient_symptoms": [{"symptom_name": "cough", "visit_id": VISIT_ID, "assessment_session_id": SESSION_ID}],
+            "vital_signs": [{"id": "vital-1", "visit_id": VISIT_ID, "assessment_session_id": SESSION_ID, "recorded_at": "2026-12-19T00:00:00Z"}],
             "clinical_observations": [{"observation_id": "obs-1", "visit_id": VISIT_ID, "assessment_id": SESSION_ID, "status": "PRESENT"}],
             "triage_assessments": [],
             "medical_history": [],
@@ -123,9 +125,110 @@ class DoctorClinicalReviewApiTests(unittest.TestCase):
         self.assertEqual(body["symptoms"][0]["symptom_name"], "cough")
         self.assertEqual(body["vital_signs"]["id"], "vital-1")
         self.assertEqual(body["clinical_observations"][0]["assessment_id"], SESSION_ID)
+        self.assertEqual(body["assessment_session_id"], SESSION_ID)
         self.assertIsNone(body["triage_assessment"])
         self.assertEqual(body["feedback_history_status"], "UNAVAILABLE")
         self.assertEqual(len(body["optional_warnings"]), 1)
+
+    def test_two_sessions_under_one_visit_only_return_assignment_session_records(self):
+        other_session = "20000000-0000-0000-0000-000000000008"
+        self.database.rows["assessment_sessions"].append({
+            "id": other_session, "patient_id": PATIENT_ID, "visit_id": VISIT_ID,
+        })
+        self.database.rows["patient_symptoms"].extend([
+            {"symptom_name": "wheeze", "visit_id": VISIT_ID, "assessment_session_id": SESSION_ID},
+            {"symptom_name": "fever", "visit_id": VISIT_ID, "assessment_session_id": other_session},
+            {"symptom_name": "legacy unscoped", "visit_id": VISIT_ID, "assessment_session_id": None},
+        ])
+        self.database.rows["vital_signs"] = [
+            {"id": "vital-assigned", "visit_id": VISIT_ID, "assessment_session_id": SESSION_ID, "recorded_at": "2026-12-20T00:00:00Z"},
+            {"id": "vital-other", "visit_id": VISIT_ID, "assessment_session_id": other_session, "recorded_at": "2026-12-21T00:00:00Z"},
+            {"id": "vital-unscoped", "visit_id": VISIT_ID, "assessment_session_id": None, "recorded_at": "2026-12-22T00:00:00Z"},
+        ]
+        with patch.object(
+            doctor_clinical_review, "_doctor_context",
+            return_value=(self.doctor, self.database, None),
+        ):
+            response = self.client.get(
+                f"/api/doctor/assignments/{ASSIGNMENT_ID}/clinical-record"
+            )
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual([row["symptom_name"] for row in body["symptoms"]], ["cough", "wheeze"])
+        self.assertEqual(body["vital_signs"]["id"], "vital-assigned")
+
+    def test_missing_session_symptoms_and_vitals_are_empty_not_fabricated(self):
+        self.database.rows["patient_symptoms"] = []
+        self.database.rows["vital_signs"] = []
+        with patch.object(
+            doctor_clinical_review, "_doctor_context",
+            return_value=(self.doctor, self.database, None),
+        ):
+            response = self.client.get(
+                f"/api/doctor/assignments/{ASSIGNMENT_ID}/clinical-record"
+            )
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual(body["symptoms"], [])
+        self.assertIsNone(body["vital_signs"])
+        self.assertEqual(body["symptoms_status"], "NOT_RECORDED")
+        self.assertEqual(body["vital_signs_status"], "NOT_RECORDED")
+
+    def test_legacy_assignment_without_session_does_not_fall_back_to_visit_records(self):
+        self.database.rows["doctor_assignments"][0]["assessment_session_id"] = None
+        self.database.rows["patient_symptoms"] = [{
+            "symptom_name": "unscoped old data", "visit_id": VISIT_ID,
+        }]
+        self.database.rows["vital_signs"] = [{
+            "id": "unscoped-vital", "visit_id": VISIT_ID,
+            "recorded_at": "2026-12-19T00:00:00Z",
+        }]
+        with patch.object(
+            doctor_clinical_review, "_doctor_context",
+            return_value=(self.doctor, self.database, None),
+        ):
+            response = self.client.get(
+                f"/api/doctor/assignments/{ASSIGNMENT_ID}/clinical-record"
+            )
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual(body["symptoms"], [])
+        self.assertIsNone(body["vital_signs"])
+        self.assertEqual(body["symptoms_status"], "UNSCOPED_LEGACY_ASSIGNMENT")
+
+    def test_assignment_session_must_belong_to_same_patient_and_visit(self):
+        self.database.rows["assessment_sessions"] = [{
+            "id": SESSION_ID,
+            "patient_id": PATIENT_ID,
+            "visit_id": "20000000-0000-0000-0000-000000000009",
+        }]
+        with patch.object(
+            doctor_clinical_review, "_doctor_context",
+            return_value=(self.doctor, self.database, None),
+        ):
+            response = self.client.get(
+                f"/api/doctor/assignments/{ASSIGNMENT_ID}/clinical-record"
+            )
+        self.assertEqual(response.status_code, 409)
+
+    def test_observations_use_session_id_while_saved_triage_uses_assessment_id(self):
+        triage_id = "20000000-0000-0000-0000-000000000010"
+        self.database.rows["doctor_assignments"][0]["assessment_id"] = triage_id
+        self.database.rows["triage_assessments"] = [{
+            "id": triage_id, "patient_id": PATIENT_ID, "visit_id": VISIT_ID,
+            "triage_level": "DRAFT",
+        }]
+        with patch.object(
+            doctor_clinical_review, "_doctor_context",
+            return_value=(self.doctor, self.database, None),
+        ):
+            response = self.client.get(
+                f"/api/doctor/assignments/{ASSIGNMENT_ID}/clinical-record"
+            )
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertEqual(body["clinical_observations"][0]["assessment_id"], SESSION_ID)
+        self.assertEqual(body["triage_assessment"]["id"], triage_id)
 
     def test_doctor_cannot_read_assignment_owned_by_another_doctor(self):
         with patch.object(

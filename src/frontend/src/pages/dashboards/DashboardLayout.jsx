@@ -4,14 +4,15 @@ import {LogOut,Bell,Menu,X,LayoutDashboard} from "lucide-react";
 import {apiRequest} from "../../services/api";
 import "../Dashboard.css";
 
-export default function DashboardLayout({role,staffName="Staff Member",menuItems=[],children}){
+export default function DashboardLayout({role,staffName="Staff Member",menuItems=[],children,onSelectSection,activeSection,embedded=false}){
  const [sidebarOpen,setSidebarOpen]=useState(false);const navigate=useNavigate();const location=useLocation();
  const token=sessionStorage.getItem("intellitriage_access_token");
- const activeItem=menuItems.find(item=>item.path===location.pathname);const activePage=activeItem?activeItem.name:"Overview";
+ const activeItem=menuItems.find(item=>item.path===location.pathname);const activePage=activeSection||activeItem?.name||"Overview";
  useEffect(() => {
    const timerId = window.setTimeout(() => setSidebarOpen(false), 0);
    return () => window.clearTimeout(timerId);
   }, [location.pathname]);
+ if(embedded)return children;
  const logout=async()=>{
   try{if(token)await apiRequest("/api/auth/logout",{method:"POST",accessToken:token,body:{refresh_token:sessionStorage.getItem("intellitriage_refresh_token")}});}
   catch(err){console.error("Logout request failed:",err);}
@@ -22,7 +23,7 @@ export default function DashboardLayout({role,staffName="Staff Member",menuItems
   <aside id="dashboard-navigation" className={`dashboard-sidebar ${sidebarOpen?"sidebar-open":""}`} aria-label={`${displayRole} navigation`}>
    <div className="dashboard-brand"><h2>IntelliTriage</h2><span>SMARTER TRIAGE. BETTER CARE.</span></div>
    <div className="dashboard-profile"><div className="profile-avatar">{name.charAt(0).toUpperCase()}</div><div><h4>{name}</h4><p>{displayRole}</p></div></div>
-   <nav className="dashboard-menu">{menuItems.map(item=>{const Icon=item.icon||LayoutDashboard;const active=activePage===item.name;return <button type="button" key={item.name} className={`dashboard-menu-item ${active?"active":""}`} onClick={()=>item.path?navigate(item.path):navigate("/dashboard")} aria-current={active?"page":undefined}><Icon size={19}/><span>{item.name}</span></button>;})}</nav>
+   <nav className="dashboard-menu">{menuItems.map(item=>{const Icon=item.icon||LayoutDashboard;const active=activePage===item.name;return <button type="button" key={item.name} className={`dashboard-menu-item ${active?"active":""}`} onClick={()=>{setSidebarOpen(false);if(onSelectSection){onSelectSection(item.name);return;}if(item.path)navigate(item.path);else navigate("/dashboard");}} aria-current={active?"page":undefined}><Icon size={19}/><span>{item.name}</span></button>;})}</nav>
    <button type="button" className="dashboard-logout" onClick={logout}><LogOut size={19}/><span>Logout</span></button>
   </aside>
   <main className="dashboard-main"><header className="dashboard-header">

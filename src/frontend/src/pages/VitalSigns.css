@@ -86,6 +86,47 @@
   color: #167d7b;
 }
 
+.vitals-patient-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #cce7df;
+  border-radius: 10px;
+  background: #f3fbf8;
+}
+
+.vitals-patient-summary small,
+.vitals-patient-summary strong {
+  display: block;
+}
+
+.vitals-patient-summary small {
+  margin-bottom: 4px;
+  color: #07877e;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .8px;
+}
+
+.vitals-patient-summary strong {
+  color: #1d4b58;
+  font-size: 13px;
+}
+
+.vitals-patient-summary > span {
+  color: #58717e;
+  font-size: 10px;
+  text-align: right;
+}
+
+@media (max-width: 520px) {
+  .vitals-patient-summary { align-items: flex-start; flex-direction: column; }
+  .vitals-patient-summary > span { text-align: left; }
+}
+
 .vitals-info-card strong {
   display: block;
   margin-bottom: 6px;
