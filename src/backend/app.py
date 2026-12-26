@@ -64,12 +64,20 @@ configured_origins = [
     ).split(",")
     if origin.strip()
 ]
+local_frontend_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+allowed_frontend_origins = list(dict.fromkeys([
+    *configured_origins,
+    *local_frontend_origins,
+]))
 
 CORS(
     app,
     resources={
         r"/api/*": {
-            "origins": configured_origins
+            "origins": allowed_frontend_origins
         }
     },
     allow_headers=[

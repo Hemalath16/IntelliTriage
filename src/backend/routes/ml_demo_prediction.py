@@ -18,10 +18,26 @@ from config.supabase_client import get_admin_client, get_authenticated_client
 from services.auth_service import verify_user
 from services.sparse_symptom_prediction_service import (
     get_sparse_model_metadata,
+    get_supported_symptom_names,
     predict_from_symptoms,
 )
 
 ml_demo_prediction_bp = Blueprint("ml_demo_prediction", __name__)
+
+
+@ml_demo_prediction_bp.get("/api/ml-demo/supported-symptoms")
+def list_supported_symptoms():
+    """Expose exact model vocabulary so nurses can record usable symptom keys."""
+    _user, _role, _clients, failure = _staff_context({"nurse", "doctor"})
+    if failure:
+        return failure
+    try:
+        return jsonify({"symptoms": get_supported_symptom_names()}), 200
+    except FileNotFoundError as exc:
+        return jsonify({"error": str(exc), "prediction_status": "MODEL_NOT_AVAILABLE"}), 503
+    except Exception:
+        traceback.print_exc()
+        return jsonify({"error": "Unable to load the supported symptom vocabulary"}), 503
 
 
 def _uuid(value: Any) -> str | None:

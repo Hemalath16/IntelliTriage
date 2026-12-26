@@ -1006,7 +1006,7 @@ def get_doctor_feedback_history(assessment_id):
 
 @triage_bp.route("/api/triage/assessment-sessions/latest", methods=["GET"])
 def resume_latest_assessment_session():
-    """Resume the current staff member's latest open visit assessment."""
+    """Resume the appropriate open assessment session for this visit."""
     user, error = verify_user()
 
     if error:
@@ -1042,17 +1042,33 @@ def resume_latest_assessment_session():
             .select("id, patient_id, visit_id, created_by, session_status, created_at, updated_at")
             .eq("patient_id", patient_id)
             .eq("visit_id", visit_id)
-            .eq("created_by", str(user.id))
             .eq("session_status", "OPEN")
             .order("created_at", desc=True)
-            .limit(1)
             .execute()
             .data or []
         )
         if not session_rows:
             return jsonify({"assessment_session": None, "observations": []}), 200
 
-        session = session_rows[0]
+        # Visits can be continued by another nurse. Prefer the newest open
+        # session that already owns saved symptoms so prediction resumes the
+        # same session instead of silently creating an empty parallel one.
+        symptom_rows = (
+            client.table("patient_symptoms")
+            .select("assessment_session_id")
+            .eq("visit_id", visit_id)
+            .execute()
+            .data or []
+        )
+        symptom_session_ids = {
+            str(row.get("assessment_session_id"))
+            for row in symptom_rows
+            if row.get("assessment_session_id")
+        }
+        session = next(
+            (row for row in session_rows if str(row.get("id")) in symptom_session_ids),
+            session_rows[0],
+        )
         observations = (
             client.table("clinical_observations")
             .select(

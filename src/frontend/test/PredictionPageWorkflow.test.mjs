@@ -31,6 +31,7 @@ test("prediction workflow is composed in the requested DOM order", () => {
 test("triage evaluation is gated on saved observations and current patient session", () => {
   assert.match(panelSource, /if \(!observationsSaved \|\| !token \|\| !patientId \|\| !visitId \|\| !assessmentId\)/);
   assert.match(pageSource, /sessionResolved && selectedPatient && visitId/);
+  assert.match(pageSource, /key=\{`\$\{patientId\}-\$\{visitId\}-\$\{assessmentId\}`\}/);
   assert.match(panelSource, /disabled=\{!observationsSaved \|\| draftTriageLoading \|\| triageLoading\}/);
 });
 
@@ -43,9 +44,11 @@ test("saved-record evaluation sends the current context and reads the API respon
   assert.match(panelSource, /<ProvisionalTriageResult\s+result=\{provisionalTriage\}/);
   assert.match(panelSource, /apiRequest\(`\/api\/nurse\/visits\/\$\{encodeURIComponent\(visitId\)\}\/vitals\?assessment_session_id=/);
   assert.match(panelSource, /requests\[1\]\.value\?\.vital_signs/);
-  assert.match(panelSource, /symptoms\?assessment_session_id=\$\{encodeURIComponent\(assessmentId\)\}/);
+  assert.match(panelSource, /apiRequest\(`\/api\/clinical\/visits\/\$\{encodeURIComponent\(visitId\)\}\/symptoms`/);
+  assert.match(panelSource, /symptomsFromClinicalResponse\(requests\[0\]\.value/);
+  assert.match(panelSource, /symptomsForAssessmentSession\(symptoms, assessmentSessionReady \? assessmentId : ""\)/);
   assert.match(panelSource, /vitals\?assessment_session_id=\$\{encodeURIComponent\(assessmentId\)\}/);
-  assert.match(panelSource, /if \(!assessmentSessionReady\)/);
+  assert.match(panelSource, /if \(!assessmentSessionReady \|\| !assessmentId\)/);
 });
 
 test("provisional result remains visible during same-session refresh but is hidden for a different session", () => {
@@ -63,6 +66,14 @@ test("assessment-history navigation restores observations scoped to the supplied
   assert.match(pageSource, /item\.assessment_id.*assessmentId/s);
   assert.match(pageSource, /assessmentId !== routeAssessmentId/);
   assert.match(pageSource, /assessmentSessionReady=\{sessionRegistered\}/);
+});
+
+test("route session IDs are verified against the current visit before the prediction panel treats them as ready", () => {
+  assert.match(pageSource, /const \[sessionRegistered, setSessionRegistered\] = useState\(false\)/);
+  assert.match(pageSource, /const \[sessionResolved, setSessionResolved\] = useState\(false\)/);
+  assert.match(pageSource, /\/api\/triage\/assessment-sessions\/latest\?patient_id=/);
+  assert.match(pageSource, /assessmentSessionReady=\{sessionRegistered\}/);
+  assert.doesNotMatch(pageSource, /if \(\(workflowState\.assessment_session_id \|\| workflowState\.assessment_id\).*return undefined/s);
 });
 
 test("symptoms and vital signs keep the same assessment session through the visit workflow", async () => {

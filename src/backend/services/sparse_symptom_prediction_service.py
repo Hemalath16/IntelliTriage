@@ -68,6 +68,15 @@ def get_supported_disease_labels() -> list[str]:
     )
 
 
+def get_supported_symptom_names() -> list[str]:
+    """Return the active model's source vocabulary for explicit UI selection."""
+    features = _load_artifact().get("symptom_features", [])
+    return sorted(
+        {str(name).strip() for name in features if str(name).strip()},
+        key=str.casefold,
+    )
+
+
 def _top_class_feature_contributions(
     artifact: dict[str, Any],
     vector: Any,
@@ -151,7 +160,20 @@ def predict_from_symptoms(chief_complaint: str | None, symptom_names: list[str])
     """
     if not isinstance(symptom_names, list):
         raise ValueError("symptom_names must be a list of strings.")
-    cleaned = [normalize_term(name) for name in symptom_names if normalize_term(name)]
+    # The existing form permits a nurse to enter several reported terms in
+    # one free-text symptom record (for example, "cough, headache"). Treat
+    # comma/semicolon-separated pieces as independent candidates, then require
+    # an exact normalized vocabulary match for each piece. Keep the original
+    # database record unchanged for the prediction snapshot and audit trail.
+    cleaned = []
+    for raw_name in symptom_names:
+        if not isinstance(raw_name, str):
+            continue
+        cleaned.extend(
+            term
+            for part in re.split(r"[,;]", raw_name)
+            if (term := normalize_term(part))
+        )
     complaint = normalize_term(chief_complaint)
 
     artifact = _load_artifact()
@@ -164,6 +186,15 @@ def predict_from_symptoms(chief_complaint: str | None, symptom_names: list[str])
         else:
             unmatched_terms.append(name)
 
+    # A matching chief complaint cannot stand in for a symptom record. Keep
+    # this guard before adding the complaint so empty/unsupported symptom
+    # collections never become a valid model request by accident.
+    if not observed_terms:
+        raise ValueError(
+            "No recorded symptom exactly matches the model's supported symptom vocabulary. "
+            "Record at least one mapped symptom in the existing Symptom Assessment form."
+        )
+
     if complaint:
         if complaint in feature_terms and complaint not in observed_terms:
             observed_terms.insert(0, complaint)
@@ -171,12 +202,6 @@ def predict_from_symptoms(chief_complaint: str | None, symptom_names: list[str])
             unmatched_terms.insert(0, complaint)
 
     observed_terms = list(dict.fromkeys(observed_terms))
-    if not observed_terms:
-        raise ValueError(
-            "No recorded symptom exactly matches the model's supported symptom vocabulary. "
-            "Record at least one mapped symptom in the existing Symptom Assessment form."
-        )
-
     document = " ".join(observed_terms)
     vector = artifact["vectorizer"].transform([document])
     if vector.nnz == 0:

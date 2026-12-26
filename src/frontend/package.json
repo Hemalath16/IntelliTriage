@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test:ui": "node --test test/AdminAcademicDemoMappings.test.mjs",
+    "test:ui": "node --test test/*.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

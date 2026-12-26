@@ -136,9 +136,11 @@ export default function SymptomAssessment({ embedded = false }) {
   const [visitId, setVisitId] = useState(initialVisitId);
   const routeSessionId = workflowState.assessment_session_id || workflowState.assessment_id;
   const [assessmentId, setAssessmentId] = useState(routeSessionId || createAssessmentId());
-  const [sessionRegistered, setSessionRegistered] = useState(Boolean(routeSessionId));
+  // A route ID can be a client-generated candidate from VisitCreation. Verify
+  // or resume its server session before treating it as prediction-ready.
+  const [sessionRegistered, setSessionRegistered] = useState(false);
   const [sessionMetadata, setSessionMetadata] = useState(null);
-  const [sessionResolved, setSessionResolved] = useState(Boolean(routeSessionId));
+  const [sessionResolved, setSessionResolved] = useState(false);
   const resumeAttemptRef = useRef("");
 
   const [observations, setObservations] = useState([]);
@@ -195,6 +197,7 @@ export default function SymptomAssessment({ embedded = false }) {
     const routeAssessmentId = workflowState.assessment_session_id || workflowState.assessment_id;
     if (
       !token || loading || !patientId || !visitId || !routeAssessmentId
+      || !sessionRegistered
       || assessmentId !== routeAssessmentId
     ) {
       return undefined;
@@ -243,14 +246,11 @@ export default function SymptomAssessment({ embedded = false }) {
 
     void restoreAssessmentObservations();
     return () => { active = false; };
-  }, [token, loading, patientId, visitId, assessmentId, workflowState.assessment_id, workflowState.assessment_session_id]);
+  }, [token, loading, patientId, visitId, assessmentId, sessionRegistered, workflowState.assessment_id, workflowState.assessment_session_id]);
 
   useEffect(() => {
     const visitKey = `${patientId}:${visitId}`;
     if (!token || loading || !patientId || !visitId) {
-      return undefined;
-    }
-    if ((workflowState.assessment_session_id || workflowState.assessment_id) && assessmentId === (workflowState.assessment_session_id || workflowState.assessment_id)) {
       return undefined;
     }
     if (sessionRegistered || observations.length || resumeAttemptRef.current === visitKey) {
@@ -268,7 +268,15 @@ export default function SymptomAssessment({ embedded = false }) {
           { accessToken: token }
         );
         const session = response?.assessment_session;
-        if (!active || !session?.id) return;
+        if (!active) return;
+        if (!session?.id) {
+          setSessionRegistered(false);
+          setSessionMetadata(null);
+          setObservations([]);
+          setSavedObservationCount(0);
+          setObservationsSaved(false);
+          return;
+        }
 
         const savedObservations = (Array.isArray(response?.observations) ? response.observations : [])
           .filter((item) => item && item.observation_code)

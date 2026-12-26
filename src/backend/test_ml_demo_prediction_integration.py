@@ -6,6 +6,7 @@ from uuid import UUID
 from flask import Flask
 
 from routes import ml_demo_prediction
+from app import app as application
 
 
 PATIENT_ID = str(UUID("11111111-1111-4111-8111-111111111111"))
@@ -136,6 +137,104 @@ class TestMlDemoPredictionIntegration(unittest.TestCase):
         app = Flask(__name__)
         app.register_blueprint(ml_demo_prediction.ml_demo_prediction_bp)
         self.client = app.test_client()
+
+    def test_prediction_route_is_registered_and_cors_allows_local_frontend_origins(self):
+        rules = [
+            rule for rule in application.url_map.iter_rules()
+            if rule.rule == "/api/ml-demo/predict"
+        ]
+        self.assertEqual(len(rules), 1)
+        self.assertIn("POST", rules[0].methods)
+
+        client = application.test_client()
+        for origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+            response = client.options(
+                "/api/ml-demo/predict",
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "authorization,content-type",
+                },
+            )
+            self.assertIn(response.status_code, (200, 204))
+            self.assertEqual(response.headers.get("Access-Control-Allow-Origin"), origin)
+
+    def test_supported_symptom_endpoint_cors_preflight_and_auth_error_headers(self):
+        rules = [
+            rule for rule in application.url_map.iter_rules()
+            if rule.rule == "/api/ml-demo/supported-symptoms"
+        ]
+        self.assertEqual(len(rules), 1)
+        self.assertIn("GET", rules[0].methods)
+
+        client = application.test_client()
+        for origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+            preflight = client.options(
+                "/api/ml-demo/supported-symptoms",
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "authorization,content-type",
+                },
+            )
+            self.assertIn(preflight.status_code, (200, 204))
+            self.assertEqual(preflight.headers.get("Access-Control-Allow-Origin"), origin)
+            self.assertIn("GET", preflight.headers.get("Access-Control-Allow-Methods", ""))
+            allowed_headers = preflight.headers.get("Access-Control-Allow-Headers", "").lower()
+            self.assertIn("authorization", allowed_headers)
+            self.assertIn("content-type", allowed_headers)
+
+            unauthorized = client.get(
+                "/api/ml-demo/supported-symptoms",
+                headers={"Origin": origin},
+            )
+            self.assertEqual(unauthorized.status_code, 401)
+            self.assertEqual(unauthorized.headers.get("Access-Control-Allow-Origin"), origin)
+            self.assertEqual(unauthorized.get_json()["error"], "Authentication token is missing")
+
+    def test_prediction_uses_symptoms_from_selected_visit_and_assessment(self):
+        database = FakeClient(symptom_name="Skin Rash", chief_complaint="Unmapped complaint")
+        user = SimpleNamespace(id="33333333-3333-4333-8333-333333333333")
+        staff_context = (user, "nurse", (database, None), None)
+        prediction = {
+            "model_version": "test-model-v1",
+            "feature_schema_version": "test-features-v1",
+            "score_type": "research_score",
+            "prediction_output": [{"condition": "Candidate A", "model_score": 0.7}],
+            "recognized_symptoms": ["skin rash"],
+            "unmapped_symptoms": [],
+            "notice": "Research candidates only.",
+            "limitations": [],
+        }
+
+        with (
+            patch.object(ml_demo_prediction, "_staff_context", return_value=staff_context),
+            patch.object(ml_demo_prediction, "predict_from_symptoms", return_value=prediction) as predict,
+            patch.object(ml_demo_prediction, "get_sparse_model_metadata", return_value={
+                "model_version": "test-model-v1",
+                "feature_schema_version": "test-features-v1",
+            }),
+        ):
+            response = self.client.post(
+                "/api/ml-demo/predict",
+                json={"patient_id": PATIENT_ID, "visit_id": VISIT_ID, "assessment_id": ASSESSMENT_ID},
+            )
+
+        self.assertEqual(response.status_code, 201)
+        predict.assert_called_once_with("Unmapped complaint", ["Skin Rash"])
+        self.assertEqual(database.saved_record["assessment_session_id"], ASSESSMENT_ID)
+        self.assertEqual(database.saved_record["input_features"]["reported_symptom_names"], ["Skin Rash"])
+
+    def test_supported_symptom_vocabulary_endpoint_returns_active_terms(self):
+        staff_context = (SimpleNamespace(id="33333333-3333-4333-8333-333333333333"), "nurse", (None, None), None)
+        with (
+            patch.object(ml_demo_prediction, "_staff_context", return_value=staff_context),
+            patch.object(ml_demo_prediction, "get_supported_symptom_names", return_value=["Headache", "SkinRash"]),
+        ):
+            response = self.client.get("/api/ml-demo/supported-symptoms")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["symptoms"], ["Headache", "SkinRash"])
 
     def test_prediction_is_generated_and_persisted_with_research_metadata(self):
         database = FakeClient()

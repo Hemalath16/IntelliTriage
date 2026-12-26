@@ -37,9 +37,12 @@ export default function PatientSymptoms() {
     setSessionLoading(true);
     setSessionError("");
     try {
-      const response = await ensureAssessmentSession(apiRequest, accessToken, patientId, visitId, assessmentSessionId);
+      // Reuse the session that already holds this visit's symptoms (newest first).
+      const saved = await apiRequest(`/api/clinical/visits/${encodeURIComponent(visitId)}/symptoms`, { accessToken });
+      const sessionId = saved?.symptoms?.find((item) => item.assessment_session_id)?.assessment_session_id || assessmentSessionId;
+      const response = await ensureAssessmentSession(apiRequest, accessToken, patientId, visitId, sessionId);
       const returnedSessionId = response?.assessment_session?.id || response?.assessment_session_id;
-      if (returnedSessionId) setAssessmentSessionId(returnedSessionId);
+      setAssessmentSessionId(returnedSessionId || sessionId);
       setSessionReady(true);
     } catch (err) {
       setSessionError(err.message || "Unable to open the assessment session.");

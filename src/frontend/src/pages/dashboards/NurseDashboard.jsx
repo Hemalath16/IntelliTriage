@@ -82,7 +82,6 @@ export default function NurseDashboard({ staffName = "Nurse" }) {
       "/patient-symptoms": "Symptom Assessment",
       "/vital-signs": "Vital Signs",
       "/visit-medical-history": "Medical History",
-      "/medical-history": "Medical History",
       "/symptom-assessment": "Clinical Assessment",
       "/nurse/clinical-review": "Clinical Assessment",
       "/ai-triage-results": "Prediction History",

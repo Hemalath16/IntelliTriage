@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   CheckCircle2,
@@ -8,6 +8,10 @@ import {
   UserRound,
 } from "lucide-react";
 import { apiRequest } from "../services/api";
+import {
+  symptomsForAssessmentSession,
+  symptomsFromClinicalResponse,
+} from "../services/clinicalInformation";
 import ProvisionalTriageResult from "./ProvisionalTriageResult";
 import "./NursePredictionReadOnly.css";
 
@@ -35,6 +39,46 @@ function formatTimestamp(value) {
 
 function normalizeKey(value) {
   return String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function normalizeSymptom(value) {
+  return String(value || "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+function normalizeRecordedSymptomTerms(value) {
+  return String(value || "")
+    .split(/[,;]/)
+    .map(normalizeSymptom)
+    .filter(Boolean);
+}
+
+function formatPredictionError(error) {
+  const status = Number(error?.status || 0);
+  const predictionStatus = String(error?.data?.prediction_status || "").toUpperCase();
+  if (status === 401 || status === 403) {
+    return "Authentication failed or clinical staff access is unavailable. Sign in again and retry.";
+  }
+  if (status === 422 || predictionStatus === "INSUFFICIENT_OR_UNMAPPED_SYMPTOMS" || predictionStatus === "NO_SAVED_SYMPTOMS") {
+    return error?.message || "No recorded symptom matches the supported model vocabulary. Select a supported symptom in Symptom Assessment.";
+  }
+  if (status === 400) {
+    return error?.message || "The prediction request is invalid. Refresh the selected patient, visit and assessment session, then retry.";
+  }
+  if (status === 409) {
+    return error?.message || "The assessment session is closed or no longer valid. Refresh the assessment and retry.";
+  }
+  if (status >= 500) {
+    return error?.message || "The prediction service could not complete the request. Please retry later.";
+  }
+  if (error instanceof TypeError || error?.message === "Failed to fetch") {
+    return "Cannot reach the IntelliTriage API. Check that Flask is running and that the frontend origin is allowed by CORS.";
+  }
+  return error?.message || "Disease prediction could not be generated.";
 }
 
 function mappingStatusLabel(value) {
@@ -195,14 +239,19 @@ export default function NurseMlPredictionPanel({
   const token = sessionStorage.getItem("intellitriage_access_token") || "";
 
   const [symptoms, setSymptoms] = useState([]);
+  const [supportedSymptoms, setSupportedSymptoms] = useState([]);
+  const [vocabularyLoading, setVocabularyLoading] = useState(true);
+  const [vocabularyError, setVocabularyError] = useState("");
   const [medicalHistory, setMedicalHistory] = useState([]);
   const [vitals, setVitals] = useState(null);
   const [clinicalLoading, setClinicalLoading] = useState(true);
   const [clinicalError, setClinicalError] = useState("");
+  const [symptomsError, setSymptomsError] = useState("");
 
   const [prediction, setPrediction] = useState(null);
   const [predictionLoading, setPredictionLoading] = useState(false);
   const [predictionError, setPredictionError] = useState("");
+  const predictionRequestRef = useRef(false);
 
   const [savedTriage, setSavedTriage] = useState(null);
   const [triageLoading, setTriageLoading] = useState(true);
@@ -222,10 +271,22 @@ export default function NurseMlPredictionPanel({
   const [existingAssignments, setExistingAssignments] = useState([]);
   const [predictionLinkErrors, setPredictionLinkErrors] = useState({});
   const [linkingPredictionKey, setLinkingPredictionKey] = useState("");
+  const supportedSymptomKeys = useMemo(
+    () => new Set(supportedSymptoms.map(normalizeSymptom)),
+    [supportedSymptoms]
+  );
+  const activeSessionSymptoms = useMemo(
+    () => symptomsForAssessmentSession(symptoms, assessmentSessionReady ? assessmentId : ""),
+    [symptoms, assessmentId, assessmentSessionReady]
+  );
+  const supportedRecordedSymptoms = activeSessionSymptoms.filter((item) =>
+    normalizeRecordedSymptomTerms(item?.symptom_name).some((term) => supportedSymptomKeys.has(term))
+  );
 
   const loadClinicalInformation = useCallback(async () => {
     if (!token || !patientId || !visitId) {
       setSymptoms([]);
+      setSymptomsError("Symptoms require an authenticated patient and visit context.");
       setMedicalHistory([]);
       setVitals(null);
       setClinicalLoading(false);
@@ -234,37 +295,33 @@ export default function NurseMlPredictionPanel({
 
     setClinicalLoading(true);
     setClinicalError("");
-    if (!assessmentSessionReady) {
-      setSymptoms([]);
-      setVitals(null);
-      const historyResult = await Promise.allSettled([
-        apiRequest(`/api/clinical/patients/${encodeURIComponent(patientId)}/medical-history`, { accessToken: token }),
-      ]);
-      if (historyResult[0].status === "fulfilled") {
-        setMedicalHistory(Array.isArray(historyResult[0].value?.medical_history) ? historyResult[0].value.medical_history : []);
-      } else {
-        setMedicalHistory([]);
-        setClinicalError(historyResult[0].reason?.message || "Medical history could not be loaded.");
-      }
-      setClinicalLoading(false);
-      return;
-    }
+    setSymptomsError("");
     const requests = await Promise.allSettled([
-      apiRequest(`/api/clinical/visits/${encodeURIComponent(visitId)}/symptoms?assessment_session_id=${encodeURIComponent(assessmentId)}`, { accessToken: token }),
-      apiRequest(`/api/nurse/visits/${encodeURIComponent(visitId)}/vitals?assessment_session_id=${encodeURIComponent(assessmentId)}`, { accessToken: token }),
+      apiRequest(`/api/clinical/visits/${encodeURIComponent(visitId)}/symptoms`, { accessToken: token }),
+      assessmentSessionReady && assessmentId
+        ? apiRequest(`/api/nurse/visits/${encodeURIComponent(visitId)}/vitals?assessment_session_id=${encodeURIComponent(assessmentId)}`, { accessToken: token })
+        : Promise.resolve(null),
       apiRequest(`/api/clinical/patients/${encodeURIComponent(patientId)}/medical-history`, { accessToken: token }),
     ]);
 
     const errors = [];
 
     if (requests[0].status === "fulfilled") {
-      setSymptoms(Array.isArray(requests[0].value?.symptoms) ? requests[0].value.symptoms : []);
+      try {
+        setSymptoms(symptomsFromClinicalResponse(requests[0].value, { patientId, visitId }));
+        setSymptomsError("");
+      } catch (error) {
+        setSymptoms([]);
+        setSymptomsError(error.message || "Symptoms could not be loaded.");
+      }
     } else {
       setSymptoms([]);
-      errors.push("Symptoms could not be loaded.");
+      setSymptomsError(requests[0].reason?.message || "Symptoms could not be loaded.");
     }
 
-    if (requests[1].status === "fulfilled") {
+    if (!assessmentSessionReady || !assessmentId) {
+      setVitals(null);
+    } else if (requests[1].status === "fulfilled") {
       setVitals(latestVital(requests[1].value?.vital_signs));
     } else {
       setVitals(null);
@@ -464,7 +521,7 @@ export default function NurseMlPredictionPanel({
       setPrediction(restoredPrediction);
       await loadDoctorRecommendations(restoredPrediction.prediction_output);
     } catch (error) {
-      setPredictionError(error.message || "Saved prediction could not be restored for this visit.");
+      setPredictionError(formatPredictionError(error));
     } finally {
       setPredictionLoading(false);
     }
@@ -480,6 +537,35 @@ export default function NurseMlPredictionPanel({
   }, [loadClinicalInformation, loadSavedTriage, loadSavedPrediction]);
 
   useEffect(() => {
+    if (!token) {
+      setVocabularyLoading(false);
+      setVocabularyError("Authentication is required to load model-supported symptoms.");
+      return undefined;
+    }
+    let active = true;
+    setVocabularyLoading(true);
+    setVocabularyError("");
+    apiRequest("/api/ml-demo/supported-symptoms", { accessToken: token })
+      .then((response) => {
+        if (!active) return;
+        if (!response || !Array.isArray(response.symptoms)) {
+          throw new Error("The model-supported symptom response was invalid.");
+        }
+        setSupportedSymptoms(response.symptoms.filter((name) => typeof name === "string" && name.trim()));
+      })
+      .catch((error) => {
+        if (active) {
+          setSupportedSymptoms([]);
+          setVocabularyError(formatPredictionError(error));
+        }
+      })
+      .finally(() => {
+        if (active) setVocabularyLoading(false);
+      });
+    return () => { active = false; };
+  }, [token]);
+
+  useEffect(() => {
     if (!observationsSaved) {
       draftTriageRequestRef.current += 1;
       setDraftTriageLoading(false);
@@ -490,16 +576,18 @@ export default function NurseMlPredictionPanel({
   }, [loadDraftTriage, observationsSaved, observationRevision]);
 
   const generatePrediction = async () => {
-    if (!token || !patientId || !visitId) {
-      setPredictionError("Patient and visit details are required.");
+    if (predictionRequestRef.current) return;
+    if (!token || !patientId || !visitId || !assessmentId) {
+      setPredictionError("Patient, visit and assessment session details are required.");
       return;
     }
-    if (!symptoms.length) {
-      setPredictionError("No saved symptoms are available for prediction.");
+    if (!supportedRecordedSymptoms.length) {
+      setPredictionError("Select or record at least one symptom whose name matches the supported vocabulary shown in Symptom Assessment before generating a prediction.");
       return;
     }
 
     setPredictionLoading(true);
+    predictionRequestRef.current = true;
     setPredictionError("");
     setMappingError("");
     setPrediction(null);
@@ -524,12 +612,27 @@ export default function NurseMlPredictionPanel({
         },
       });
 
-      setPrediction(response);
-      const candidates = Array.isArray(response?.prediction_output) ? response.prediction_output : [];
+      const candidates = Array.isArray(response?.prediction_output)
+        ? response.prediction_output.filter((item) => typeof item?.condition === "string" && item.condition.trim())
+        : [];
+      if (
+        !response?.saved_record?.id
+        || !Array.isArray(response?.prediction_output)
+        || candidates.length === 0
+        || String(response?.patient_id || "") !== String(patientId)
+        || String(response?.visit_id || "") !== String(visitId)
+        || String(response?.assessment_session_id || response?.assessment_id || "") !== String(assessmentId || "")
+      ) {
+        throw new Error("The prediction API returned an incomplete or mismatched result. Refresh the assessment and retry.");
+      }
+
+      setPrediction({ ...response, prediction_output: candidates });
       await loadDoctorRecommendations(candidates);
     } catch (error) {
-      setPredictionError(error.message || "Disease prediction could not be generated.");
+      setPrediction(null);
+      setPredictionError(formatPredictionError(error));
     } finally {
+      predictionRequestRef.current = false;
       setPredictionLoading(false);
     }
   };
@@ -684,7 +787,9 @@ export default function NurseMlPredictionPanel({
           <>
             <div className="nurse-prediction-subsection">
               <h3>Symptoms</h3>
-              {symptoms.length ? (
+              {symptomsError ? (
+                <p className="nurse-prediction-inline-error" role="alert">{symptomsError}</p>
+              ) : symptoms.length ? (
                 <div className="nurse-prediction-record-grid">
                   {symptoms.map((item, index) => (
                     <article key={item.id || `${item.symptom_name}-${index}`}>
@@ -749,17 +854,27 @@ export default function NurseMlPredictionPanel({
 
       <section className="nurse-prediction-section">
         <SectionTitle number="07" icon={Activity} title="Disease Prediction" />
-        {predictionError && <p className="nurse-prediction-inline-error">{predictionError}</p>}
+        {(predictionError || vocabularyError) && <p className="nurse-prediction-inline-error" role="alert">{predictionError || vocabularyError}</p>}
         {!prediction ? (
           <div className="nurse-prediction-generate">
             <button
               type="button"
               onClick={generatePrediction}
-              disabled={predictionLoading || clinicalLoading || symptoms.length === 0}
+              disabled={predictionLoading || clinicalLoading || !assessmentSessionReady || vocabularyLoading || !supportedRecordedSymptoms.length || !supportedSymptoms.length}
             >
-              {predictionLoading ? "Checking saved prediction..." : "Generate Disease Prediction"}
+              {predictionLoading ? "Generating prediction..." : "Generate Disease Prediction"}
             </button>
-            {predictionLoading && <p className="nurse-prediction-muted">Checking this assessment for an existing saved prediction before generating a new one.</p>}
+            {vocabularyLoading && <p className="nurse-prediction-muted" role="status">Loading model-supported symptoms…</p>}
+            {!vocabularyLoading && !vocabularyError && supportedSymptoms.length === 0 && (
+              <p className="nurse-prediction-inline-error" role="alert">The active model did not provide a supported symptom vocabulary. Prediction is unavailable.</p>
+            )}
+            {!clinicalLoading && !assessmentSessionReady && <p className="nurse-prediction-muted" role="status">Waiting for this assessment session to finish loading.</p>}
+            {!clinicalLoading && assessmentSessionReady && !vocabularyLoading && !vocabularyError && supportedSymptoms.length > 0 && activeSessionSymptoms.length > 0 && !supportedRecordedSymptoms.length && (
+              <p className="nurse-prediction-muted" role="status">
+                No recorded symptom matches the model-supported vocabulary. Choose an exact supported name in the existing Symptom Assessment form; unsupported symptoms remain recorded and are not mapped.
+              </p>
+            )}
+            {predictionLoading && <p className="nurse-prediction-muted">Generating a prediction for this assessment…</p>}
           </div>
         ) : (
           <>
