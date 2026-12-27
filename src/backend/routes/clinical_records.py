@@ -2,6 +2,7 @@
 from flask import Blueprint, request, jsonify
 from uuid import UUID
 import re
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from services.auth_service import verify_user
 from config.supabase_client import get_authenticated_client
@@ -80,6 +81,164 @@ def valid_uuid(value):
         return True
     except (ValueError, TypeError):
         return False
+
+
+PATIENT_BLOOD_GROUPS = {
+    "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "Unknown"
+}
+PATIENT_CLINICAL_FIELDS = ("blood_group", "height_cm", "weight_kg")
+PATIENT_CLINICAL_UUID_PATTERN = re.compile(
+    r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
+)
+
+
+def safe_database_error_message(error):
+    """Return a short database message without identifiers or bearer credentials."""
+    message = getattr(error, "message", "")
+    if not isinstance(message, str) or not message.strip():
+        return "Database operation failed"
+    message = re.sub(r"(?i)bearer\s+\S+", "Bearer [redacted]", message)
+    message = re.sub(
+        r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b",
+        "[redacted-email]",
+        message,
+        flags=re.IGNORECASE,
+    )
+    message = PATIENT_CLINICAL_UUID_PATTERN.sub("[redacted-id]", message)
+    return " ".join(message.split())[:240]
+
+
+def normalize_patient_measurement(value, field_name):
+    """Parse a positive patient-level measurement without accepting booleans."""
+    if isinstance(value, bool):
+        raise ValueError(f"{field_name} must be a positive number")
+    try:
+        normalized = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError(f"{field_name} must be a positive number") from None
+    if not normalized.is_finite() or normalized <= 0:
+        raise ValueError(f"{field_name} must be greater than zero")
+    if normalized >= Decimal("1000000"):
+        raise ValueError(f"{field_name} is outside the supported range")
+    return float(normalized)
+
+
+@clinical_records_bp.route(
+    "/api/clinical/patients/<patient_id>/clinical-information",
+    methods=["GET", "PATCH"],
+)
+def patient_clinical_information(patient_id):
+    """Read or partially update patient-level clinical information using existing RLS."""
+    client, _user, error_response = get_clinical_client()
+    if error_response:
+        return error_response
+    if not valid_uuid(patient_id):
+        return jsonify({"error": "Invalid patient ID"}), 400
+
+    try:
+        if request.method == "GET":
+            rows = (
+                client.table("patients")
+                .select("id, blood_group, height_cm, weight_kg")
+                .eq("id", patient_id)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+            if not rows:
+                return jsonify({"error": "Patient not found"}), 404
+            row = rows[0]
+            return jsonify({
+                "patient_clinical_information": {
+                    "patient_id": row.get("id"),
+                    "blood_group": row.get("blood_group"),
+                    "height_cm": row.get("height_cm"),
+                    "weight_kg": row.get("weight_kg"),
+                }
+            }), 200
+
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"error": "A valid JSON object is required"}), 400
+
+        updates = {}
+        if "blood_group" in data:
+            value = data.get("blood_group")
+            if value is not None and str(value).strip():
+                if not isinstance(value, str):
+                    return jsonify({"error": "Invalid blood group"}), 400
+                value = value.strip()
+                if value not in PATIENT_BLOOD_GROUPS:
+                    return jsonify({"error": "Invalid blood group"}), 400
+                updates["blood_group"] = value
+
+        for field_name in ("height_cm", "weight_kg"):
+            if field_name not in data:
+                continue
+            value = data.get(field_name)
+            if value is None or (isinstance(value, str) and not value.strip()):
+                continue
+            try:
+                updates[field_name] = normalize_patient_measurement(value, field_name)
+            except ValueError as error:
+                return jsonify({"error": str(error)}), 400
+
+        if set(data) - set(PATIENT_CLINICAL_FIELDS):
+            return jsonify({"error": "Only blood group, height, and weight may be updated"}), 400
+
+        query = client.table("patients")
+        if updates:
+            rows = (
+                query.update(updates)
+                .eq("id", patient_id)
+                .select("id, blood_group, height_cm, weight_kg")
+                .execute()
+                .data
+                or []
+            )
+        else:
+            rows = (
+                query.select("id, blood_group, height_cm, weight_kg")
+                .eq("id", patient_id)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+        if not rows:
+            return jsonify({"error": "Patient not found"}), 404
+        row = rows[0]
+        return jsonify({
+            "message": "Patient clinical information saved",
+            "patient_clinical_information": {
+                "patient_id": row.get("id"),
+                "blood_group": row.get("blood_group"),
+                "height_cm": row.get("height_cm"),
+                "weight_kg": row.get("weight_kg"),
+            }
+        }), 200
+    except Exception as error:
+        sqlstate = str(getattr(error, "code", "") or "").strip().upper()
+        if not re.fullmatch(r"[0-9A-Z]{5}", sqlstate):
+            sqlstate = None
+        print(
+            "PATIENT CLINICAL INFORMATION ERROR:",
+            type(error).__name__,
+            "SQLSTATE:", sqlstate or "unavailable",
+            "MESSAGE:", safe_database_error_message(error),
+        )
+        message, status, code = describe_database_error(
+            error,
+            resource="patient clinical information",
+            operation="save" if request.method == "PATCH" else "load",
+            migration="20261223_add_patient_clinical_information.sql",
+        )
+        response = {"error": message, "code": code}
+        if sqlstate:
+            response["database_sqlstate"] = sqlstate
+        return jsonify(response), status
 
 
 def normalize_symptom_name(value):

@@ -161,6 +161,34 @@ def _saved_triage_trace_for_session(client, patient_id, visit_id, assessment_ses
     }
 
 
+def _attach_patient_clinical_information(client, patient):
+    """Add optional patient-level fields without breaking older schemas during migration rollout."""
+    patient_id = patient.get("id")
+    if not patient_id:
+        return patient
+    try:
+        rows = (
+            client.table("patients")
+            .select("id, blood_group, height_cm, weight_kg")
+            .eq("id", patient_id)
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if rows:
+            patient.update({
+                "blood_group": rows[0].get("blood_group"),
+                "height_cm": rows[0].get("height_cm"),
+                "weight_kg": rows[0].get("weight_kg"),
+            })
+    except Exception:
+        # Keep existing patient and visit workflows available until the additive
+        # patient-information migration has been applied in each environment.
+        patient.update({"blood_group": None, "height_cm": None, "weight_kg": None})
+    return patient
+
+
 @doctor_clinical_review_bp.get(
     "/api/doctor/assignments/<assignment_id>/referral-summary"
 )
@@ -208,6 +236,7 @@ def get_pending_referral_summary(assignment_id):
         patient = patient_result.data
         if not patient:
             return jsonify({"error": "Referral patient was not found"}), 404
+        patient = _attach_patient_clinical_information(client, patient)
 
         visit_result = (
             client.table("visits")
@@ -374,6 +403,7 @@ def get_assigned_clinical_record(assignment_id):
 
         if not patient:
             return jsonify({"error": "Assigned patient was not found"}), 404
+        patient = _attach_patient_clinical_information(client, patient)
 
         # Verify the visit belongs to the assigned patient.
         visit_result = (

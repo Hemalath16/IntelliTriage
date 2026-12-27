@@ -8,6 +8,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { apiRequest } from "../services/api";
+import PatientClinicalInformation from "./PatientClinicalInformation";
 import {
   symptomsForAssessmentSession,
   symptomsFromClinicalResponse,
@@ -785,6 +786,7 @@ export default function NurseMlPredictionPanel({
         {clinicalError && <p className="nurse-prediction-inline-error">{clinicalError}</p>}
         {clinicalLoading ? <p className="nurse-prediction-muted">Loading clinical information...</p> : (
           <>
+            <PatientClinicalInformation key={patientId} patientId={patientId} showTitle={false} />
             <div className="nurse-prediction-subsection">
               <h3>Symptoms</h3>
               {symptomsError ? (

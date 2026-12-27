@@ -1,0 +1,19 @@
+.patient-clinical-info-card{display:flex;flex-direction:column;gap:12px;margin-bottom:15px;padding:20px;border:1px solid #e0e9eb;border-radius:14px;background:#fff;box-shadow:0 4px 15px #073d5508;color:#18384d}
+.patient-clinical-info-card>h2{margin:0;color:#073d55;font-size:16px}
+.patient-clinical-info-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.patient-clinical-info-values p{display:flex;min-width:0;flex-direction:column;gap:5px;margin:0;padding:11px;border:1px solid #e1ebed;border-radius:9px;background:#fbfdfd;overflow-wrap:anywhere}
+.patient-clinical-info-values span{color:#718793;font-size:10px;font-weight:700}
+.patient-clinical-info-values span small{font-weight:500}
+.patient-clinical-info-values strong{color:#073d55;font-size:12px}
+.patient-clinical-info-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;align-items:end}
+.patient-clinical-info-form label{display:flex;min-width:0;flex-direction:column;gap:6px;color:#456273;font-size:10px;font-weight:750}
+.patient-clinical-info-form input,.patient-clinical-info-form select{width:100%;min-height:38px;padding:9px 10px;border:1px solid #dce7e9;border-radius:8px;background:#fff;color:#315365;font:inherit;font-size:11px}
+.patient-clinical-info-form button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:9px 13px;border:0;border-radius:8px;background:#07877e;color:#fff;font:inherit;font-size:10px;font-weight:800;cursor:pointer}
+.patient-clinical-info-form button:disabled{opacity:.55;cursor:not-allowed}
+.patient-clinical-info-error,.patient-clinical-info-success,.patient-clinical-info-state{grid-column:1/-1;margin:0;padding:9px 10px;border-radius:8px;font-size:10px}
+.patient-clinical-info-error{border:1px solid #efcaca;background:#fff2f2;color:#a33e47}
+.patient-clinical-info-error button{margin-left:10px;padding:5px 8px;border:1px solid #e0b7b7;border-radius:6px;background:#fff;color:#8e3434;font:inherit;cursor:pointer}
+.patient-clinical-info-success{border:1px solid #cce8d9;background:#f1faf5;color:#277452}
+.patient-clinical-info-state{color:#718793}
+@media(max-width:720px){.patient-clinical-info-values{grid-template-columns:repeat(2,minmax(0,1fr))}.patient-clinical-info-form{grid-template-columns:1fr 1fr}.patient-clinical-info-form button{grid-column:1/-1}}
+@media(max-width:440px){.patient-clinical-info-card{padding:15px}.patient-clinical-info-values{grid-template-columns:1fr}.patient-clinical-info-form{grid-template-columns:1fr}}

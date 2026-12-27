@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import BrandLogo from "../components/BrandLogo";
 import ClinicalTriageResult from "../components/ClinicalTriageResult";
+import PatientClinicalInformation from "../components/PatientClinicalInformation";
 import { useDashboardNavigate } from "./dashboards/DashboardSectionContext";
 
 import {
@@ -361,6 +362,11 @@ export default function DoctorReview({ assignmentId: embeddedAssignmentId }) {
 
         </section>
 
+        {record?.patient && <PatientClinicalInformation
+          key={`doctor-review-info-${patient.id || assignmentId}`}
+          patientId={patient.id}
+          value={patient}
+        />}
 
         <section className="doctor-review-card">
 

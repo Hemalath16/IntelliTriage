@@ -3,7 +3,9 @@ import { useLocation } from "react-router-dom";
 import { Activity, ArrowLeft, ArrowRight, CheckCircle2, Plus, RefreshCw } from "lucide-react";
 import { apiRequest } from "../services/api";
 import BrandLogo from "../components/BrandLogo";
+import PatientClinicalInformation from "../components/PatientClinicalInformation";
 import { createAssessmentSessionId, ensureAssessmentSession } from "../services/assessmentSession";
+import { isCanonicalUuid, patientMatchesVisit } from "../services/patientClinicalInformation";
 import PatientVisitPicker from "../components/PatientVisitPicker";
 import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
 import "./PatientSymptoms.css";
@@ -19,6 +21,13 @@ export default function PatientSymptoms() {
   const visit = workflowState.visit || null;
   const visitId = workflowState.visit_id || visit?.id || "";
   const patientId = patient?.id || "";
+  const patientContextError = !isCanonicalUuid(patientId)
+    ? "The selected patient does not have a valid patient record ID. Reopen the patient from Registered Patients."
+    : !isCanonicalUuid(visitId)
+      ? "The selected visit does not have a valid visit ID. Reopen it from Create Visit."
+      : !patientMatchesVisit(patientId, visit?.patient_id)
+        ? "The selected patient ID does not match this visit. Reopen the visit from the matching patient record."
+        : "";
   const [assessmentSessionId, setAssessmentSessionId] = useState(() => workflowState.assessment_session_id || createAssessmentSessionId());
   const accessToken = sessionStorage.getItem("intellitriage_access_token");
   const [form, setForm] = useState(emptyForm);
@@ -33,7 +42,7 @@ export default function PatientSymptoms() {
   const sessionOpeningRef = useRef(false);
 
   const openAssessmentSession = useCallback(async () => {
-    if (!accessToken || !patientId || !visitId || sessionOpeningRef.current || sessionReady) return;
+    if (!accessToken || patientContextError || !patientId || !visitId || sessionOpeningRef.current || sessionReady) return;
     sessionOpeningRef.current = true;
     setSessionLoading(true);
     setSessionError("");
@@ -51,7 +60,7 @@ export default function PatientSymptoms() {
       sessionOpeningRef.current = false;
       setSessionLoading(false);
     }
-  }, [accessToken, assessmentSessionId, patientId, sessionReady, visitId]);
+  }, [accessToken, assessmentSessionId, patientContextError, patientId, sessionReady, visitId]);
 
   useEffect(() => {
     if (!accessToken || !patientId || !visitId) return undefined;
@@ -61,7 +70,7 @@ export default function PatientSymptoms() {
 
   const loadSymptoms = useCallback(async () => {
     if (!accessToken) { navigate("/login", { replace: true }); return; }
-    if (!visitId || !patient?.id) { setError("Patient and visit context is missing. Open this page from Create Visit."); setLoading(false); return; }
+    if (patientContextError) { setError(patientContextError); setLoading(false); return; }
     if (!sessionReady) return;
     setLoading(true); setError("");
     try {
@@ -70,7 +79,7 @@ export default function PatientSymptoms() {
     } catch (err) {
       setError(err.message || "Unable to retrieve saved symptoms.");
     } finally { setLoading(false); }
-  }, [accessToken, assessmentSessionId, navigate, patient?.id, sessionReady, visitId]);
+  }, [accessToken, assessmentSessionId, navigate, patientContextError, sessionReady, visitId]);
 
   useEffect(() => {
     const timerId = window.setTimeout(() => {
@@ -83,6 +92,7 @@ export default function PatientSymptoms() {
 
   const saveSymptom = async (event) => {
     event.preventDefault();
+    if (patientContextError) { setError(patientContextError); return; }
     if (!form.symptom_name.trim()) { setError("Enter the symptom reported by the patient."); return; }
     setSaving(true); setError(""); setMessage("");
     try {
@@ -107,11 +117,19 @@ export default function PatientSymptoms() {
     return <main className="patient-symptoms-page"><PatientVisitPicker title="Choose a patient before starting symptom assessment" onContinue={(selectedPatient) => navigate("/create-visit", { state: { patient: selectedPatient } })}/></main>;
   }
 
+  if (patientContextError) {
+    return <main className="patient-symptoms-page">
+      <div className="patient-symptoms-alert error" role="alert">{patientContextError}</div>
+      <button type="button" onClick={() => navigate("/create-visit")}>Reopen Create Visit</button>
+    </main>;
+  }
+
   return (
     <main className="patient-symptoms-page">
       <header className="patient-symptoms-header"><BrandLogo className="workflow-header-brand" compactOnMobile /><button type="button" onClick={() => navigate("/dashboard")}><ArrowLeft size={17}/> Dashboard</button><div><span>VISIT WORKFLOW · STEP 2</span><h1>Patient Symptom Assessment</h1><p>Record the symptoms actually reported or observed for this visit.</p></div><button type="button" onClick={loadSymptoms} disabled={loading}><RefreshCw size={16}/> Refresh</button></header>
       <section className="patient-symptoms-context"><div><small>PATIENT</small><strong>{`${patient.first_name || ""} ${patient.last_name || ""}`.trim() || "Patient"}</strong><span>{patient.patient_code || "Patient code unavailable"}</span></div><div><small>CHIEF COMPLAINT</small><strong>{visit?.chief_complaint || "Not recorded"}</strong><span>Visit ID: {visitId}</span></div></section>
       {error && <div className="patient-symptoms-alert error">{error}</div>}{sessionError && <div className="patient-symptoms-alert error" role="alert">{sessionError}</div>}{message && <div className="patient-symptoms-alert success"><CheckCircle2 size={17}/>{message}</div>}
+      <PatientClinicalInformation key={patientId} patientId={patientId} editable />
       <section className="patient-symptoms-card">
         <div className="patient-symptoms-title"><Activity size={21}/><div><h2>Record reported symptoms</h2><p>Add symptoms as separate records. The saved symptom names are used by the research-only model; descriptions and vital signs are context, not model inputs.</p></div></div>
         <form onSubmit={saveSymptom} className="patient-symptoms-form">

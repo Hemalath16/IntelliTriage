@@ -6,6 +6,7 @@ import {
   UserRound, Users, XCircle, BrainCircuit, Stethoscope, Eye, X
 } from "lucide-react";
 import ClinicalTriageResult from "../../components/ClinicalTriageResult";
+import PatientClinicalInformation from "../../components/PatientClinicalInformation";
 import DashboardLayout from "./DashboardLayout";
 import DoctorPatients from "./DoctorPatients";
 import DoctorAvailability from "../DoctorAvailability";
@@ -511,6 +512,12 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                         <div><span>Visit date</span><strong>{formatDate(data.visit.created_at || assignment.created_at)}</strong></div>
                         <div><span>Prediction status</span><strong>{pred ? "Available" : "Not saved"}</strong></div>
                       </div>
+                      <PatientClinicalInformation
+                        key={`accepted-info-${assignment.id}`}
+                        patientId={data.patient.id || assignment.patient_id}
+                        value={data.patient}
+                        showTitle
+                      />
                       <ClinicalTriageResult
                         result={savedTriage}
                         symptoms={data.symptoms}
@@ -581,6 +588,18 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                         Open patient <ArrowRight size={14}/>
                       </button>
                     </div>
+                    {(() => {
+                      const acceptedAssignment = group.assignments.find((item) => item.assignment_status === "ACCEPTED");
+                      const patientRecord = acceptedAssignment ? patientDetails(acceptedAssignment).patient : group.patient;
+                      const hasLoadedClinicalInfo = ["blood_group", "height_cm", "weight_kg"]
+                        .every((field) => Object.prototype.hasOwnProperty.call(patientRecord || {}, field));
+                      return <PatientClinicalInformation
+                        key={`mapped-info-${group.id}`}
+                        patientId={group.id}
+                        value={hasLoadedClinicalInfo ? patientRecord : undefined}
+                        showTitle
+                      />;
+                    })()}
                     <div className="doctor-patient-visits">
                       {group.assignments.map((assignment) => {
                         const data = patientDetails(assignment);
@@ -695,6 +714,11 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
               && pendingSummary?.patient?.id === viewAssignment.patient_id
               && pendingSummary?.visit?.id === viewAssignment.visit_id && (
               <div className="doctor-referral-summary">
+                <PatientClinicalInformation
+                  key={`pending-info-${viewAssignment.id}`}
+                  patientId={pendingSummary.patient.id}
+                  value={pendingSummary.patient}
+                />
                 {pendingSummary.assessment_session_status === "NOT_LINKED" && (
                   <p className="doctor-referral-summary-state" role="status">No assessment session is linked to this referral. Session-specific clinical records are unavailable.</p>
                 )}
