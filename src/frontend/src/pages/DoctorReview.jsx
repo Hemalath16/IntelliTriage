@@ -1,6 +1,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
+import ClinicalTriageResult from "../components/ClinicalTriageResult";
 import { useDashboardNavigate } from "./dashboards/DashboardSectionContext";
 
 import {
@@ -248,6 +250,14 @@ export default function DoctorReview({ assignmentId: embeddedAssignmentId }) {
   const patient = record?.patient || {};
   const assignment = record?.assignment || {};
   const triage = record?.triage_assessment || null;
+  const savedClinicalTriage = record?.triage_result_trace || triage;
+  const savedClinicalTriageStatus = record?.triage_result_status || (
+    error
+      ? "UNAVAILABLE"
+      : savedClinicalTriage
+        ? "AVAILABLE"
+        : "NOT_SAVED"
+  );
 
   const symptoms = record?.symptoms || [];
   const vitals = record?.vital_signs || null;
@@ -266,6 +276,7 @@ export default function DoctorReview({ assignmentId: embeddedAssignmentId }) {
     <div className="doctor-review-page">
 
       <header className="doctor-review-header">
+        <BrandLogo className="workflow-header-brand" compactOnMobile />
 
         <button
           className="doctor-review-back"
@@ -531,6 +542,14 @@ export default function DoctorReview({ assignmentId: embeddedAssignmentId }) {
 
         </section>
         )}
+        <ClinicalTriageResult
+          result={savedClinicalTriage}
+          symptoms={symptoms}
+          status={savedClinicalTriageStatus}
+          showSymptoms={false}
+          error={error}
+          onRetry={loadRecord}
+        />
         <DoctorDiseasePredictionFeedback
           assignmentId={assignmentId}
           onDataLoaded={setResearchFeedbackData}

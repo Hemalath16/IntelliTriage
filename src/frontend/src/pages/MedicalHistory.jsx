@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
 import {
   ArrowLeft,
   ArrowRight,
@@ -260,6 +261,7 @@ export default function MedicalHistory() {
     <div className="medical-history-page">
       <div className="medical-history-container">
         <header className="medical-history-header">
+          <BrandLogo className="workflow-header-brand" compactOnMobile />
           <button
             className="medical-history-back"
             type="button"

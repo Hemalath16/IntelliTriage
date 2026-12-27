@@ -1,0 +1,57 @@
+.intellitriage-brand {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 1 auto;
+  align-items: center;
+  line-height: 0;
+}
+
+.intellitriage-brand > img {
+  display: block;
+  width: auto;
+  height: 52px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.workflow-header-brand {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid #e3ecef;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.workflow-header-brand.intellitriage-brand--full > img {
+  height: 42px;
+}
+
+.workflow-header-brand.intellitriage-brand--icon > img {
+  width: 42px;
+  height: 42px;
+}
+
+.intellitriage-brand--icon > img {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+
+.intellitriage-brand--compact-mobile > img {
+  width: auto;
+  height: 52px;
+}
+
+@media (max-width: 760px) {
+  .intellitriage-brand--compact-mobile {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+  }
+
+  .intellitriage-brand--compact-mobile > img {
+    width: 42px;
+    height: 42px;
+  }
+}

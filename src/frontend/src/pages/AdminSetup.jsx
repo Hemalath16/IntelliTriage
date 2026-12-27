@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../services/api";
+import BrandLogo from "../components/BrandLogo";
 import "./Registration.css";
 
 export default function AdminSetup() {
@@ -30,6 +31,7 @@ export default function AdminSetup() {
   };
   return <div className="registration-page"><section className="registration-section" style={{width:"100%"}}>
     <div className="registration-container"><div className="registration-heading">
+      <BrandLogo className="admin-setup-full-logo" compactOnMobile />
       <h2>Initial Administrator Setup</h2><p>This process creates the first IntelliTriage Admin account and can succeed only once.</p>
     </div>
     <form className="registration-form" onSubmit={submit}>

@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../services/api";
+import BrandLogo from "../components/BrandLogo";
 
 import {
-  Activity,
   ArrowLeft,
   ClipboardList,
   Search,
@@ -179,16 +179,7 @@ function AITriageResults() {
       <header className="ai-results-topbar">
 
         <div className="ai-results-brand">
-
-          <div className="ai-results-logo">
-            <Activity size={23} />
-          </div>
-
-          <div>
-            <h2>IntelliTriage</h2>
-            <p>AI Clinical Decision Support</p>
-          </div>
-
+          <BrandLogo className="ai-results-full-logo" compactOnMobile />
         </div>
 
         <button

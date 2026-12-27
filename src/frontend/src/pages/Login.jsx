@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../services/api";
+import BrandLogo from "../components/BrandLogo";
 import "./Login.css";
 
 function Login() {
@@ -226,8 +227,7 @@ function Login() {
       <div className="login-welcome">
 
         <div className="brand">
-          <h1>IntelliTriage</h1>
-          <span>SMARTER TRIAGE. BETTER CARE.</span>
+          <BrandLogo className="login-full-logo" compactOnMobile />
         </div>
 
         <div className="welcome-content">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Activity, ArrowLeft, ArrowRight, CheckCircle2, Plus, RefreshCw } from "lucide-react";
 import { apiRequest } from "../services/api";
+import BrandLogo from "../components/BrandLogo";
 import { createAssessmentSessionId, ensureAssessmentSession } from "../services/assessmentSession";
 import PatientVisitPicker from "../components/PatientVisitPicker";
 import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
@@ -108,7 +109,7 @@ export default function PatientSymptoms() {
 
   return (
     <main className="patient-symptoms-page">
-      <header className="patient-symptoms-header"><button type="button" onClick={() => navigate("/dashboard")}><ArrowLeft size={17}/> Dashboard</button><div><span>VISIT WORKFLOW · STEP 2</span><h1>Patient Symptom Assessment</h1><p>Record the symptoms actually reported or observed for this visit.</p></div><button type="button" onClick={loadSymptoms} disabled={loading}><RefreshCw size={16}/> Refresh</button></header>
+      <header className="patient-symptoms-header"><BrandLogo className="workflow-header-brand" compactOnMobile /><button type="button" onClick={() => navigate("/dashboard")}><ArrowLeft size={17}/> Dashboard</button><div><span>VISIT WORKFLOW · STEP 2</span><h1>Patient Symptom Assessment</h1><p>Record the symptoms actually reported or observed for this visit.</p></div><button type="button" onClick={loadSymptoms} disabled={loading}><RefreshCw size={16}/> Refresh</button></header>
       <section className="patient-symptoms-context"><div><small>PATIENT</small><strong>{`${patient.first_name || ""} ${patient.last_name || ""}`.trim() || "Patient"}</strong><span>{patient.patient_code || "Patient code unavailable"}</span></div><div><small>CHIEF COMPLAINT</small><strong>{visit?.chief_complaint || "Not recorded"}</strong><span>Visit ID: {visitId}</span></div></section>
       {error && <div className="patient-symptoms-alert error">{error}</div>}{sessionError && <div className="patient-symptoms-alert error" role="alert">{sessionError}</div>}{message && <div className="patient-symptoms-alert success"><CheckCircle2 size={17}/>{message}</div>}
       <section className="patient-symptoms-card">

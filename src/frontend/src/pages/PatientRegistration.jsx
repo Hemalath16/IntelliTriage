@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useDashboardNavigate } from "./dashboards/DashboardSectionContext";
 
 import {
-  Activity,
   CheckCircle2,
   Printer,
   RotateCcw,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { apiRequest } from "../services/api";
+import BrandLogo from "../components/BrandLogo";
 import "./PatientRegistration.css";
 import "./StaffManagement.css";
 
@@ -292,6 +292,7 @@ function PatientRegistration({ embedded = false, onSelectSection }) {
     <div className="patient-registration-page">
       <main className="patient-main">
         {!embedded && <header className="patient-topbar">
+          <BrandLogo className="patient-topbar-logo" compactOnMobile />
           <div className="patient-topbar-status">
             <span className="status-dot"></span>
             Registration Portal
@@ -583,12 +584,8 @@ function PatientRegistration({ embedded = false, onSelectSection }) {
 
               <div className="patient-print-card">
                 <div className="print-card-header">
-                  <div className="print-brand-icon">
-                    <Activity size={25} />
-                  </div>
-
-                  <div>
-                    <h3>IntelliTriage</h3>
+                  <div className="print-brand-copy">
+                    <BrandLogo className="print-brand-logo" />
                     <p>Patient Registration Record</p>
                   </div>
 

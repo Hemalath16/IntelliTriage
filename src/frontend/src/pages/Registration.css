@@ -65,17 +65,21 @@
 .registration-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: #FFFFFF;
-  font-size: 27px;
-  font-weight: 800;
+  max-width: 100%;
   text-decoration: none;
-  letter-spacing: 0.3px;
   width: fit-content;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: #FFFFFF;
 }
 
-.registration-brand svg {
-  color: #77C3B5;
+.registration-full-logo {
+  height: 62px;
+}
+
+.admin-setup-full-logo {
+  height: 54px;
+  margin-bottom: 15px;
 }
 
 /* WELCOME CONTENT */

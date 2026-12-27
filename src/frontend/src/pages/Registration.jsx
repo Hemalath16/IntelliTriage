@@ -1,8 +1,8 @@
 
 import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
 import {
-  Activity,
   ArrowRight,
   UserRound,
   ShieldCheck,
@@ -423,8 +423,7 @@ function Registration() {
       <div className="registration-welcome">
 
         <Link to="/" className="registration-brand">
-          <Activity size={34} />
-          <span>IntelliTriage</span>
+          <BrandLogo className="registration-full-logo" compactOnMobile />
         </Link>
 
         <div className="registration-welcome-content">

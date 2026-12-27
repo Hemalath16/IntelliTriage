@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Activity, AlertCircle, ArrowLeft, CheckCircle2, RotateCcw, Save, ArrowRight } from "lucide-react";
 import { apiRequest } from "../services/api";
+import BrandLogo from "../components/BrandLogo";
 import { createAssessmentSessionId, ensureAssessmentSession } from "../services/assessmentSession";
 import PatientVisitPicker from "../components/PatientVisitPicker";
 import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
@@ -90,7 +91,7 @@ export default function VitalSigns() {
   };
 
   return <div className="vitals-page"><div className="vitals-container">
-    <header className="vitals-header"><button type="button" className="vitals-back-button" onClick={() => navigate("/patient-symptoms", { state: { patient, visit_id: visitId, visit, assessment_session_id: assessmentSessionId } })}><ArrowLeft size={18}/>Back to Symptoms</button><div className="vitals-heading"><div className="vitals-heading-icon"><Activity size={27}/></div><div><h1>Vital Signs</h1><p>Workflow step 3 · Record measurements against the same patient visit and assessment session.</p></div></div></header>
+    <header className="vitals-header"><BrandLogo className="workflow-header-brand" compactOnMobile /><button type="button" className="vitals-back-button" onClick={() => navigate("/patient-symptoms", { state: { patient, visit_id: visitId, visit, assessment_session_id: assessmentSessionId } })}><ArrowLeft size={18}/>Back to Symptoms</button><div className="vitals-heading"><div className="vitals-heading-icon"><Activity size={27}/></div><div><h1>Vital Signs</h1><p>Workflow step 3 · Record measurements against the same patient visit and assessment session.</p></div></div></header>
     <main className="vitals-content">
       {error && <div className="vitals-error" role="alert"><AlertCircle size={17}/>{error}</div>}{sessionError && <div className="vitals-error" role="alert"><AlertCircle size={17}/>{sessionError}</div>}
       {saved && <div className="vitals-info-card" role="status"><CheckCircle2 size={19}/><div><strong>Vital signs saved successfully</strong><p>Continue to review the patient's documented medical history. If no history is present, you can skip that section.</p></div></div>}

@@ -77,6 +77,216 @@ def _doctor_context():
         )
 
 
+def _saved_triage_trace_for_session(client, patient_id, visit_id, assessment_session_id):
+    """Return the saved evaluator summary for one exact assessment session."""
+    trace_rows = (
+        client.table("clinical_triage_result_traces")
+        .select(
+            "trace_id, patient_id, visit_id, assessment_session_id, "
+            "evaluator_status, classification_status, evaluator_result, "
+            "assessment_at, evaluated_at"
+        )
+        .eq("patient_id", patient_id)
+        .eq("visit_id", visit_id)
+        .eq("assessment_session_id", assessment_session_id)
+        .order("evaluated_at", desc=True)
+        .limit(1)
+        .execute()
+        .data
+        or []
+    )
+    if not trace_rows:
+        return None
+
+    trace = trace_rows[0]
+    evaluator_result = trace.get("evaluator_result")
+    evaluator_result = evaluator_result if isinstance(evaluator_result, dict) else {}
+    provisional = evaluator_result.get("provisional_triage")
+    provisional = provisional if isinstance(provisional, dict) else {}
+    approved_result = evaluator_result.get("approved_ruleset_evaluation")
+    approved_result = approved_result if isinstance(approved_result, dict) else {}
+    trace_classification_status = str(trace.get("classification_status") or "").upper()
+    is_approved_trace = trace_classification_status == "APPROVED"
+    explanation = evaluator_result.get("explanation")
+    if isinstance(explanation, dict):
+        explanation = explanation.get("summary") or explanation.get("reason")
+    if is_approved_trace:
+        category = approved_result.get("category") or evaluator_result.get("category")
+        reason = approved_result.get("reason") or explanation
+        important_findings = (
+            approved_result.get("supporting_observations")
+            or evaluator_result.get("supporting_observations")
+            or []
+        )
+    else:
+        category = (
+            provisional.get("category")
+            or approved_result.get("category")
+            or evaluator_result.get("category")
+        )
+        reason = provisional.get("reason") or approved_result.get("reason") or explanation
+        important_findings = provisional.get("supporting_observations") or []
+
+    if isinstance(important_findings, list):
+        important_findings = [
+            item if isinstance(item, str) else {
+                key: item[key]
+                for key in ("observation_name", "observation_code", "rule_id", "status")
+                if isinstance(item, dict) and item.get(key) is not None
+            }
+            for item in important_findings
+            if isinstance(item, str) or isinstance(item, dict)
+        ]
+    else:
+        important_findings = []
+
+    return {
+        "trace_id": trace.get("trace_id"),
+        "patient_id": trace.get("patient_id"),
+        "visit_id": trace.get("visit_id"),
+        "assessment_session_id": trace.get("assessment_session_id"),
+        "category": category,
+        "classification_status": (
+            trace.get("classification_status")
+            or approved_result.get("classification_status")
+            or provisional.get("classification_status")
+        ),
+        "clinical_approval_status": (
+            None if is_approved_trace else provisional.get("clinical_approval_status")
+        ),
+        "evaluator_status": trace.get("evaluator_status"),
+        "reason": reason,
+        "important_findings": important_findings,
+        "assessment_at": trace.get("evaluated_at") or trace.get("assessment_at"),
+    }
+
+
+@doctor_clinical_review_bp.get(
+    "/api/doctor/assignments/<assignment_id>/referral-summary"
+)
+def get_pending_referral_summary(assignment_id):
+    """Expose a limited read-only summary to the doctor assigned to a pending referral."""
+    # The authenticated Supabase client cannot read these tables under current
+    # RLS. Use the server-held admin client only after _doctor_context verifies
+    # an approved doctor and the query below binds every read to that doctor's
+    # REQUESTED assignment, its patient, visit, and explicit assessment session.
+    # No client-supplied patient/visit/session identifiers or broad record fields
+    # are accepted, and no RLS policy is changed.
+    user, client, failure = _doctor_context()
+    if failure:
+        return failure
+
+    assignment_id = _valid_uuid(assignment_id)
+    if not assignment_id:
+        return jsonify({"error": "Invalid assignment ID"}), 400
+
+    try:
+        assignment_result = (
+            client.table("doctor_assignments")
+            .select("id, patient_id, visit_id, assessment_session_id, assignment_status")
+            .eq("id", assignment_id)
+            .eq("doctor_user_id", str(user.id))
+            .maybe_single()
+            .execute()
+        )
+        assignment = assignment_result.data
+        if not assignment:
+            return jsonify({"error": "Referral not found or not assigned to this doctor"}), 404
+        if assignment.get("assignment_status") != "REQUESTED":
+            return jsonify({"error": "This summary is only available for a pending referral"}), 409
+
+        patient_id = assignment.get("patient_id")
+        visit_id = assignment.get("visit_id")
+        session_id = assignment.get("assessment_session_id")
+        patient_result = (
+            client.table("patients")
+            .select("id, patient_code, first_name, last_name")
+            .eq("id", patient_id)
+            .maybe_single()
+            .execute()
+        )
+        patient = patient_result.data
+        if not patient:
+            return jsonify({"error": "Referral patient was not found"}), 404
+
+        visit_result = (
+            client.table("visits")
+            .select("id, patient_id, created_at")
+            .eq("id", visit_id)
+            .eq("patient_id", patient_id)
+            .maybe_single()
+            .execute()
+        )
+        visit = visit_result.data
+        if not visit:
+            return jsonify({"error": "Referral visit does not belong to this patient"}), 409
+
+        symptoms = []
+        vital_signs = None
+        triage_result = None
+        triage_result_status = "NOT_SAVED"
+        session_status = "NOT_LINKED"
+        if session_id:
+            session_result = (
+                client.table("assessment_sessions")
+                .select("id, patient_id, visit_id")
+                .eq("id", session_id)
+                .eq("patient_id", patient_id)
+                .eq("visit_id", visit_id)
+                .limit(1)
+                .execute()
+            )
+            if not (session_result.data or []):
+                return jsonify({"error": "Referral assessment session does not match its patient and visit"}), 409
+            session_status = "AVAILABLE"
+            symptoms = (
+                client.table("patient_symptoms")
+                .select("symptom_name, severity, duration, onset_date")
+                .eq("visit_id", visit_id)
+                .eq("assessment_session_id", session_id)
+                .execute()
+                .data
+                or []
+            )
+            vital_rows = (
+                client.table("vital_signs")
+                .select(
+                    "temperature, heart_rate, systolic_bp, diastolic_bp, "
+                    "respiratory_rate, oxygen_saturation, avpu, recorded_at"
+                )
+                .eq("visit_id", visit_id)
+                .eq("assessment_session_id", session_id)
+                .order("recorded_at", desc=True)
+                .limit(1)
+                .execute()
+                .data
+                or []
+            )
+            vital_signs = vital_rows[0] if vital_rows else None
+            try:
+                triage_result = _saved_triage_trace_for_session(
+                    client, patient_id, visit_id, session_id
+                )
+                if triage_result:
+                    triage_result_status = "AVAILABLE"
+            except Exception:
+                triage_result_status = "UNAVAILABLE"
+
+        return jsonify({
+            "assignment_id": assignment_id,
+            "patient": patient,
+            "visit": {"id": visit.get("id"), "created_at": visit.get("created_at")},
+            "assessment_session_id": session_id,
+            "assessment_session_status": session_status,
+            "symptoms": symptoms,
+            "vital_signs": vital_signs,
+            "triage_result_trace": triage_result,
+            "triage_result_status": triage_result_status,
+        }), 200
+    except Exception:
+        print("DOCTOR PENDING REFERRAL SUMMARY UNAVAILABLE")
+        return jsonify({"error": "Unable to load the referral clinical summary"}), 500
+
 @doctor_clinical_review_bp.get(
     "/api/doctor/assignments/<assignment_id>/clinical-record"
 )
@@ -207,7 +417,7 @@ def get_assigned_clinical_record(assignment_id):
 
             symptoms_result = (
                 client.table("patient_symptoms")
-                .select("symptom_name, description, duration, severity")
+                .select("symptom_name, description, duration, severity, onset_date")
                 .eq("visit_id", visit_id)
                 .eq("assessment_session_id", assessment_session_id)
                 .execute()
@@ -257,6 +467,9 @@ def get_assigned_clinical_record(assignment_id):
         # A saved AI assessment is optional because the current
         # evaluator can remain in draft/shadow mode.
         triage_assessment = None
+        triage_result_trace = None
+        triage_result_status = "NOT_SAVED"
+        optional_warnings = []
 
         if assessment_id:
             saved_assessment_result = (
@@ -277,6 +490,89 @@ def get_assigned_clinical_record(assignment_id):
             triage_assessment = prepare_triage_result_for_display(
                 triage_assessment
             )
+            if triage_assessment is not None:
+                triage_result_status = "AVAILABLE"
+
+        # Provisional and approved evaluator results are persisted separately
+        # from legacy triage_assessments. Read only the latest trace attached
+        # to this exact patient, visit, and assigned assessment session.
+        if assessment_session_id:
+            try:
+                trace_rows = (
+                    client.table("clinical_triage_result_traces")
+                    .select(
+                        "trace_id, patient_id, visit_id, assessment_session_id, "
+                        "evaluator_status, classification_status, evaluator_result, "
+                        "assessment_at, evaluated_at"
+                    )
+                    .eq("patient_id", patient_id)
+                    .eq("visit_id", visit_id)
+                    .eq("assessment_session_id", assessment_session_id)
+                    .order("evaluated_at", desc=True)
+                    .limit(1)
+                    .execute()
+                    .data
+                    or []
+                )
+                if trace_rows:
+                    trace = trace_rows[0]
+                    evaluator_result = trace.get("evaluator_result")
+                    evaluator_result = evaluator_result if isinstance(evaluator_result, dict) else {}
+                    provisional = evaluator_result.get("provisional_triage")
+                    provisional = provisional if isinstance(provisional, dict) else {}
+                    approved_result = evaluator_result.get("approved_ruleset_evaluation")
+                    approved_result = approved_result if isinstance(approved_result, dict) else {}
+                    trace_classification_status = str(
+                        trace.get("classification_status") or ""
+                    ).upper()
+                    is_approved_trace = trace_classification_status == "APPROVED"
+                    explanation = evaluator_result.get("explanation")
+                    if isinstance(explanation, dict):
+                        explanation = explanation.get("summary") or explanation.get("reason")
+                    if is_approved_trace:
+                        category = approved_result.get("category") or evaluator_result.get("category")
+                        reason = approved_result.get("reason") or explanation
+                        important_findings = (
+                            approved_result.get("supporting_observations")
+                            or evaluator_result.get("supporting_observations")
+                            or []
+                        )
+                    else:
+                        category = (
+                            provisional.get("category")
+                            or approved_result.get("category")
+                            or evaluator_result.get("category")
+                        )
+                        reason = provisional.get("reason") or approved_result.get("reason") or explanation
+                        important_findings = provisional.get("supporting_observations") or []
+
+                    triage_result_trace = {
+                        "trace_id": trace.get("trace_id"),
+                        "patient_id": trace.get("patient_id"),
+                        "visit_id": trace.get("visit_id"),
+                        "assessment_session_id": trace.get("assessment_session_id"),
+                        "category": category,
+                        "classification_status": (
+                            trace.get("classification_status")
+                            or approved_result.get("classification_status")
+                            or provisional.get("classification_status")
+                        ),
+                        "clinical_approval_status": (
+                            None if is_approved_trace
+                            else provisional.get("clinical_approval_status")
+                        ),
+                        "evaluator_status": trace.get("evaluator_status"),
+                        "reason": reason,
+                        "important_findings": important_findings,
+                        "assessment_at": trace.get("evaluated_at") or trace.get("assessment_at"),
+                    }
+                    triage_result_status = "AVAILABLE"
+            except Exception as trace_error:
+                triage_result_status = "UNAVAILABLE"
+                print("DOCTOR TRIAGE RESULT TRACE UNAVAILABLE:", repr(trace_error))
+                optional_warnings.append(
+                    "The saved clinical triage result could not be loaded. Other patient and visit information remains available."
+                )
 
         # Patient medical history is scoped to the assigned patient only.
         # These columns are used by the existing clinical_records.py API.
@@ -295,8 +591,6 @@ def get_assigned_clinical_record(assignment_id):
         # Feedback history is read from the existing triage urgency table.
         feedback_history = []
         feedback_history_status = "NOT_APPLICABLE"
-        optional_warnings = []
-
         if assessment_id:
             try:
                 history_result = (
@@ -362,6 +656,8 @@ def get_assigned_clinical_record(assignment_id):
             "assessment_id": assessment_id,
             "clinical_observations": observations,
             "triage_assessment": triage_assessment,
+            "triage_result_trace": triage_result_trace,
+            "triage_result_status": triage_result_status,
             "triage_assessment_status": (
                 "AVAILABLE" if triage_assessment is not None else "NOT_SAVED"
             ),

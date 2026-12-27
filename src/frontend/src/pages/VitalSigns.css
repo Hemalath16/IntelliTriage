@@ -13,7 +13,15 @@
 }
 
 .vitals-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 25px;
+}
+
+.vitals-header .vitals-heading {
+  flex: 1 1 360px;
 }
 
 .vitals-back-button {

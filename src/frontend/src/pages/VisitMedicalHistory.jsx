@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
 import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
 import { ArrowLeft, ArrowRight, FileText, RefreshCw, ShieldCheck } from "lucide-react";
 import { apiRequest } from "../services/api";
@@ -86,6 +87,7 @@ export default function VisitMedicalHistory() {
   return (
     <main className="visit-history-page">
       <header className="visit-history-header">
+        <BrandLogo className="workflow-header-brand" compactOnMobile />
         <button
           type="button"
           onClick={() => navigate("/vital-signs", { state: { patient, visit_id: visitId, visit, assessment_session_id: assessmentSessionId } })}

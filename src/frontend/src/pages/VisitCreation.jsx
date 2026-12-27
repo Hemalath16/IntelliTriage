@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDashboardNavigate, useDashboardWorkflowState } from "./dashboards/DashboardSectionContext";
+import BrandLogo from "../components/BrandLogo";
 import {
   AlertCircle,
   ArrowRight,
@@ -247,6 +248,7 @@ export default function VisitCreation() {
   return (
     <main className="visit-day-page">
       <header className="visit-day-header staff-page-heading">
+        <BrandLogo className="workflow-header-brand" compactOnMobile />
         <div>
           <span className="staff-eyebrow">CLINICAL WORKSPACE / ENCOUNTER MANAGEMENT</span>
           <h1>Create or Continue Patient Visit</h1>

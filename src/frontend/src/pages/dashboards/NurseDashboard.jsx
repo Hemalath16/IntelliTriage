@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "../../services/api";
 import { ShieldCheck } from "lucide-react";
+import BrandLogo from "../../components/BrandLogo";
 import DashboardSectionProvider from "./DashboardSectionProvider";
 import RegisteredPatients from "../RegisteredPatients";
 import PatientRegistration from "../PatientRegistration";
@@ -190,7 +191,7 @@ export default function NurseDashboard({ staffName = "Nurse" }) {
   return <DashboardSectionProvider navigateToSection={navigateToSection} workflowState={workflowState}><div className="nurse-complete-shell">
     {sidebarOpen && <button type="button" className="nurse-complete-overlay" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
     <aside className={`nurse-complete-sidebar ${sidebarOpen ? "open" : ""}`}>
-      <div className="nurse-complete-brand"><span><Activity size={22} /></span><div><strong>IntelliTriage</strong><small>NURSE WORKSPACE</small></div></div>
+      <div className="nurse-complete-brand"><BrandLogo className="nurse-complete-sidebar-logo" /></div>
       <div className="nurse-complete-profile"><span className="nurse-complete-avatar">{firstName.charAt(0).toUpperCase()}</span><div><strong>{staffName}</strong><small>Approved nurse</small></div></div>
       <nav className="nurse-complete-nav" aria-label="Nurse dashboard sections">
         {MENU.map((item) => { const Icon = item.icon; return <button type="button" key={item.id} onClick={() => handleMenu(item)} className={activeSection === item.label ? "active" : ""} aria-current={activeSection === item.label ? "page" : undefined}><Icon size={18} /><span>{item.label}</span></button>; })}
@@ -201,6 +202,7 @@ export default function NurseDashboard({ staffName = "Nurse" }) {
     <main className="nurse-complete-main" id="nurse-overview" hidden={workspaceSections.has(activeSection)}>
       <header className="nurse-complete-topbar">
         <button type="button" className="nurse-complete-menu-toggle" onClick={() => setSidebarOpen((value) => !value)} aria-label="Toggle navigation">{sidebarOpen ? <X size={21} /> : <Menu size={21} />}</button>
+        <BrandLogo className="nurse-complete-topbar-logo" compactOnMobile />
         <div><span>CLINICAL OPERATIONS</span><h1>{activeSection}</h1></div>
         <div className="nurse-complete-top-actions"><span><Clock3 size={15} />{todayLabel}</span><button type="button" onClick={loadDashboard} disabled={loading}><RefreshCw size={16} className={loading ? "spinning" : ""} />{loading ? "Refreshing" : "Refresh"}</button></div>
       </header>

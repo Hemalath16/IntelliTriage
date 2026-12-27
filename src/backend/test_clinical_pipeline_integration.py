@@ -331,7 +331,15 @@ class TestClinicalPipelineIntegration(unittest.TestCase):
             integrated["rule_traceability"][
                 "traceability_status"
             ],
-            "NO_DRAFT_RULE_REVIEW",
+            "NO_CANDIDATE_MATCHES_RECORDED",
+        )
+        self.assertEqual(
+            integrated["rule_traceability"]["counts"]["candidate_matches"],
+            0,
+        )
+        self.assertEqual(
+            integrated["rule_traceability"]["entries"],
+            [],
         )
 
     def test_pipeline_does_not_modify_input_observations(self):

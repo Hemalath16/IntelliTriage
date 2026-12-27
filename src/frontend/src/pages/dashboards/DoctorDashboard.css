@@ -60,6 +60,7 @@
 .doctor-request-actions{display:flex;flex-wrap:wrap;gap:8px;margin:13px 0 0 54px}
 .doctor-request-actions button,.doctor-open-review,.doctor-patient-visit-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:35px;padding:8px 12px;border:0;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer}
 .doctor-action-accept{background:#087d63;color:#fff}
+.doctor-action-view{border:1px solid #cfe4e0!important;background:#f1faf7;color:#087d76}
 .doctor-action-decline{border:1px solid #edcaca!important;background:#fff4f4;color:#a34444}
 .doctor-request-actions button:disabled{opacity:.6;cursor:wait}
 .doctor-accepted-card{background:#fff}
@@ -127,3 +128,29 @@
 .doctor-patient-name-open:hover{text-decoration:underline;color:#047d78;}
 .doctor-patient-name-open:disabled{cursor:not-allowed;opacity:.55;text-decoration:none;}
 .doctor-patient-name-open:focus-visible{outline:2px solid #07877e;outline-offset:3px;border-radius:3px;}
+.doctor-overview-modal-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(9,30,47,.62)}
+.doctor-overview-modal{width:min(720px,100%);max-height:min(88vh,900px);overflow:auto;padding:20px;border:1px solid #dce9e9;border-radius:15px;background:#fff;box-shadow:0 18px 60px rgba(4,25,40,.28)}
+.doctor-overview-modal>header{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:16px}
+.doctor-overview-modal>header span{color:#087d76;font-size:9px;font-weight:850;letter-spacing:1.1px}
+.doctor-overview-modal>header h2{margin:4px 0 0;color:#102A43;font-size:19px}
+.doctor-overview-modal-close{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border:1px solid #dce9e9;border-radius:8px;background:#fff;color:#31566a;cursor:pointer}
+.doctor-overview-patient-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.doctor-overview-patient-summary p{display:flex;min-width:0;flex-direction:column;gap:4px;margin:0;padding:10px;border:1px solid #e5edef;border-radius:8px;color:#31566a;font-size:10px;overflow-wrap:anywhere}
+.doctor-overview-patient-summary strong{color:#78909a;font-size:9px}
+.doctor-referral-summary{display:grid;gap:12px}
+.doctor-referral-summary-section{min-width:0;padding:13px;border:1px solid #e2ecee;border-radius:10px;background:#fbfdfd}
+.doctor-referral-summary-section h3{margin:0 0 9px;color:#102A43;font-size:12px}
+.doctor-referral-summary-section>p{margin:0;color:#617985;font-size:11px}
+.doctor-referral-symptom-list{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.doctor-referral-symptom-list li{display:flex;min-width:145px;flex-direction:column;gap:3px;padding:8px 10px;border:1px solid #cfe6e2;border-radius:8px;background:#f0f8f6;color:#496472;font-size:10px}
+.doctor-referral-symptom-list strong{color:#102A43;font-size:11px}
+.doctor-referral-vitals-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.doctor-referral-vitals-grid p{display:flex;min-width:0;flex-direction:column;gap:3px;margin:0;padding:8px;border:1px solid #e4ecee;border-radius:7px;color:#31566a;font-size:10px;overflow-wrap:anywhere}
+.doctor-referral-vitals-grid strong{color:#78909a;font-size:9px}
+.doctor-referral-vitals-time{margin-top:8px!important;color:#617985;font-size:10px!important}
+.doctor-referral-summary-state{margin:0 0 12px;padding:10px;border-radius:8px;background:#eef7f8;color:#31566a;font-size:11px}
+.doctor-referral-summary-error{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid #f0c9c7;border-radius:8px;background:#fff6f5;color:#8c302b;font-size:11px}
+.doctor-referral-summary-error p{margin:0}
+.doctor-referral-summary-error button{flex:0 0 auto;padding:6px 10px;border:1px solid #bdcfD4;border-radius:7px;background:#fff;color:#102A43;font-weight:700;cursor:pointer}
+@media(max-width:620px){.doctor-referral-vitals-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.doctor-referral-summary-error{align-items:flex-start;flex-direction:column}}
+@media(max-width:620px){.doctor-overview-modal-backdrop{padding:9px}.doctor-overview-modal{max-height:94vh;padding:15px}.doctor-overview-patient-summary{grid-template-columns:1fr}}

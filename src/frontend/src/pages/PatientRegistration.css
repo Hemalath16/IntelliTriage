@@ -667,15 +667,17 @@
   border-bottom: 1px solid #e9eff0;
 }
 
-.print-brand-icon {
-  width: 45px;
-  height: 45px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  border-radius: 12px;
-  color: #ffffff;
-  background: linear-gradient(135deg, #022d48, #047d78);
+.print-brand-logo {
+  flex: 0 1 auto;
+  max-width: 230px;
+  padding: 4px 8px;
+  border: 1px solid #e3ecef;
+  border-radius: 9px;
+  background: #fff;
+}
+
+.print-brand-logo > img {
+  height: 38px;
 }
 
 .print-card-header h3 {

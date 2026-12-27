@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { Link } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
 import "./Landing.css";
 
 function Landing() {
@@ -20,10 +21,7 @@ function Landing() {
       {/* NAVIGATION BAR */}
       <nav className="navbar">
         <div className="landing-logo">
-          <div className="logo-icon">
-            <Activity size={27} />
-          </div>
-          <span>IntelliTriage</span>
+          <BrandLogo className="landing-main-logo" compactOnMobile />
         </div>
 
         <div className="nav-links">
@@ -225,8 +223,7 @@ function Landing() {
       {/* FOOTER */}
       <footer className="landing-footer">
         <div className="footer-brand">
-          <Activity size={27} />
-          <h2>IntelliTriage</h2>
+          <BrandLogo className="landing-footer-logo" />
         </div>
 
         <p>

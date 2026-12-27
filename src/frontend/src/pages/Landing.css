@@ -45,21 +45,11 @@ html {
 .landing-logo {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: #022D48;
-  font-size: 25px;
-  font-weight: 800;
+  min-width: 0;
 }
 
-.logo-icon {
-  width: 43px;
-  height: 43px;
-  background: #047D78;
-  color: white;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.landing-main-logo {
+  height: 54px;
 }
 
 .nav-links {
@@ -485,6 +475,14 @@ html {
   justify-content: center;
   gap: 12px;
   color: #77C3B5;
+}
+
+.landing-footer-logo {
+  height: 62px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  box-sizing: border-box;
 }
 
 .footer-brand h2 {

@@ -1,9 +1,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import BrandLogo from "../components/BrandLogo";
 
 import {
-  Activity,
   ArrowLeft,
   AlertCircle,
   Search,
@@ -244,14 +244,7 @@ export default function AssessmentHistory() {
 
       <header className="history-topbar">
         <div className="history-brand">
-          <div className="history-logo">
-            <Activity size={23} />
-          </div>
-
-          <div>
-            <h2>IntelliTriage</h2>
-            <p>Clinical Assessment Records</p>
-          </div>
+          <BrandLogo className="history-full-logo" compactOnMobile />
         </div>
 
         <button

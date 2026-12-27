@@ -192,6 +192,37 @@ class TestMlDemoPredictionIntegration(unittest.TestCase):
             self.assertEqual(unauthorized.headers.get("Access-Control-Allow-Origin"), origin)
             self.assertEqual(unauthorized.get_json()["error"], "Authentication token is missing")
 
+    def test_pending_referral_summary_cors_preflight_and_auth_error_headers(self):
+        route = "/api/doctor/assignments/<assignment_id>/referral-summary"
+        path = "/api/doctor/assignments/20000000-0000-0000-0000-000000000001/referral-summary"
+        rules = [rule for rule in application.url_map.iter_rules() if rule.rule == route]
+        self.assertEqual(len(rules), 1)
+        self.assertIn("GET", rules[0].methods)
+
+        client = application.test_client()
+        health = client.get("/api/health")
+        self.assertEqual(health.status_code, 200)
+
+        for origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+            preflight = client.options(
+                path,
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "GET",
+                    "Access-Control-Request-Headers": "authorization,content-type",
+                },
+            )
+            self.assertIn(preflight.status_code, (200, 204))
+            self.assertEqual(preflight.headers.get("Access-Control-Allow-Origin"), origin)
+            self.assertIn("GET", preflight.headers.get("Access-Control-Allow-Methods", ""))
+            allowed_headers = preflight.headers.get("Access-Control-Allow-Headers", "").lower()
+            self.assertIn("authorization", allowed_headers)
+            self.assertIn("content-type", allowed_headers)
+
+            unauthorized = client.get(path, headers={"Origin": origin})
+            self.assertEqual(unauthorized.status_code, 401)
+            self.assertEqual(unauthorized.headers.get("Access-Control-Allow-Origin"), origin)
+
     def test_prediction_uses_symptoms_from_selected_visit_and_assessment(self):
         database = FakeClient(symptom_name="Skin Rash", chief_complaint="Unmapped complaint")
         user = SimpleNamespace(id="33333333-3333-4333-8333-333333333333")

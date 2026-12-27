@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDashboardNavigate } from "./dashboards/DashboardSectionContext";
+import BrandLogo from "../components/BrandLogo";
 import {
   Search,
   UserRound,
@@ -428,6 +429,7 @@ export default function RegisteredPatients({ embedded = false, onSelectSection }
         {/* HEADING */}
 
         <header className="registered-heading staff-page-heading">
+          {!embedded && <BrandLogo className="workflow-header-brand" compactOnMobile />}
           <div>
             <span className="staff-eyebrow">RECEPTION / PATIENT MANAGEMENT</span>
             <h1>Registered Patients</h1>

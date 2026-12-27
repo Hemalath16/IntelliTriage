@@ -3,8 +3,9 @@ import { useNavigate } from "react-router-dom";
 import {
   Activity, AlertTriangle, ArrowRight, CalendarClock, CheckCircle2,
   ClipboardCheck, Clock3, RefreshCw, ShieldCheck,
-  UserRound, Users, XCircle, BrainCircuit, Stethoscope
+  UserRound, Users, XCircle, BrainCircuit, Stethoscope, Eye, X
 } from "lucide-react";
+import ClinicalTriageResult from "../../components/ClinicalTriageResult";
 import DashboardLayout from "./DashboardLayout";
 import DoctorPatients from "./DoctorPatients";
 import DoctorAvailability from "../DoctorAvailability";
@@ -82,6 +83,11 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
   const [activeSection, setActiveSection] = useState("Overview");
   const [visitedSections, setVisitedSections] = useState(() => new Set(["Overview"]));
   const [reviewAssignmentId, setReviewAssignmentId] = useState("");
+  const [viewAssignment, setViewAssignment] = useState(null);
+  const [pendingSummary, setPendingSummary] = useState(null);
+  const [pendingSummaryState, setPendingSummaryState] = useState("IDLE");
+  const [pendingSummaryError, setPendingSummaryError] = useState("");
+  const [pendingSummaryRetry, setPendingSummaryRetry] = useState(0);
   const selectSection = useCallback((section) => {
     setActiveSection(section);
     setVisitedSections((previous) => new Set([...previous, section]));
@@ -95,6 +101,52 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
     } else if (sectionByPath[path]) selectSection(sectionByPath[path]);
     else navigate(path, options);
   }, [navigate, selectSection]);
+
+  useEffect(() => {
+    if (!viewAssignment) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setViewAssignment(null);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [viewAssignment]);
+
+  useEffect(() => {
+    if (!viewAssignment || !token) return undefined;
+
+    let current = true;
+    apiRequest(
+      `/api/doctor/assignments/${encodeURIComponent(viewAssignment.id)}/referral-summary`,
+      { accessToken: token }
+    ).then((summary) => {
+      if (!current) return;
+      setPendingSummary(summary);
+      setPendingSummaryState("READY");
+    }).catch((requestError) => {
+      if (!current) return;
+      setPendingSummaryState(
+        requestError?.status === 401
+          ? "AUTH_REQUIRED"
+          : [403, 404, 409].includes(requestError?.status)
+            ? "FORBIDDEN"
+            : "ERROR"
+      );
+      setPendingSummaryError(
+        requestError?.status === 401
+          ? "Your session has expired. Sign in again to view this referral summary."
+          : [403, 404].includes(requestError?.status)
+            ? "This referral summary is not available to your account."
+            : requestError?.message || "The referral summary could not be loaded."
+      );
+    });
+
+    return () => { current = false; };
+  }, [viewAssignment, token, pendingSummaryRetry]);
   const loadDashboard = useCallback(async () => {
     if (!token) {
       navigate("/login", { replace: true });
@@ -275,6 +327,14 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
       observations: clinical.clinical_observations || [],
       medicalHistory: clinical.medical_history || clinical.medical_histories || [],
       triage: clinical.triage_assessment || null,
+      triageResult: clinical.triage_result_trace || null,
+      triageResultStatus: clinical.triage_result_status || (
+        clinical._loadError
+          ? "UNAVAILABLE"
+          : clinical.triage_assessment
+            ? "AVAILABLE"
+            : "NOT_SAVED"
+      ),
       prediction: pred.prediction || null,
       predictionError: pred._loadError || clinical._loadError || ""
     };
@@ -394,6 +454,14 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                         <span className="doctor-status-pill requested">REQUESTED</span>
                       </div>
                       <div className="doctor-request-actions">
+                        <button type="button" className="doctor-action-view" aria-label={`View clinical overview for ${patientName(assignment.patient)}`} title="View patient clinical overview" onClick={() => {
+                          setPendingSummary(null);
+                          setPendingSummaryError(token ? "" : "Your session has expired. Sign in again to view this referral summary.");
+                          setPendingSummaryState(token ? "LOADING" : "AUTH_REQUIRED");
+                          setViewAssignment(assignment);
+                        }}>
+                          <Eye size={15} /> View
+                        </button>
 
                         <button type="button" className="doctor-action-accept" disabled={Boolean(busyId)} onClick={() => respondToAssignment(assignment, "ACCEPTED")}>
                           <CheckCircle2 size={15}/>{isBusy ? "Processingâ€¦" : "Accept request"}
@@ -426,6 +494,7 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                 {acceptedAssignments.map((assignment) => {
                   const data = patientDetails(assignment);
                   const pred = data.prediction;
+                  const savedTriage = data.triageResult || data.triage;
                   return (
                     <article className="doctor-accepted-card" key={assignment.id}>
                       <div className="doctor-accepted-header">
@@ -442,6 +511,14 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
                         <div><span>Visit date</span><strong>{formatDate(data.visit.created_at || assignment.created_at)}</strong></div>
                         <div><span>Prediction status</span><strong>{pred ? "Available" : "Not saved"}</strong></div>
                       </div>
+                      <ClinicalTriageResult
+                        result={savedTriage}
+                        symptoms={data.symptoms}
+                        status={data.triageResultStatus}
+                        loading={loading}
+                        error={data.predictionError}
+                        onRetry={loadDashboard}
+                      />
                       {pred?.prediction_output?.length > 0 && (
                         <div className="doctor-accepted-prediction">
                           <span><BrainCircuit size={16}/> RESEARCH-ONLY PREDICTION</span>
@@ -579,7 +656,91 @@ export default function DoctorDashboard({ staffName = "Doctor" }) {
       {visitedSections.has("My Patients") && <section hidden={activeSection !== "My Patients"}><DoctorPatients embedded /></section>}
       {visitedSections.has("My Availability") && <section hidden={activeSection !== "My Availability"}><DoctorAvailability embedded /></section>}
       {visitedSections.has("Disease Management") && <section hidden={activeSection !== "Disease Management"}><DoctorDiseaseManagement embedded /></section>}
-      {visitedSections.has("Clinical Review") && <section hidden={activeSection !== "Clinical Review"}>{reviewAssignmentId ? <DoctorReview assignmentId={reviewAssignmentId} /> : <div className="doctor-workspace-empty"><Users size={24}/><strong>Choose an accepted assignment</strong><p>Open a patient record from the overview or My Patients section to review it.</p></div>}</section>}
+      {visitedSections.has("Clinical Review") && <section hidden={activeSection !== "Clinical Review"}>{reviewAssignmentId ? <DoctorReview key={reviewAssignmentId} assignmentId={reviewAssignmentId} /> : <div className="doctor-workspace-empty"><Users size={24}/><strong>Choose an accepted assignment</strong><p>Open a patient record from the overview or My Patients section to review it.</p></div>}</section>}
+      {viewAssignment && (
+        <div
+          className="doctor-overview-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setViewAssignment(null);
+          }}
+        >
+          <section className="doctor-overview-modal" role="dialog" aria-modal="true" aria-labelledby="doctor-overview-title">
+            <header>
+              <div>
+                <span>PENDING REFERRAL</span>
+                <h2 id="doctor-overview-title">Patient Clinical Overview</h2>
+              </div>
+              <button type="button" className="doctor-overview-modal-close" aria-label="Close patient clinical overview" onClick={() => setViewAssignment(null)}><X size={19} /></button>
+            </header>
+            <div className="doctor-overview-patient-summary">
+              <p><strong>Patient</strong>{patientName(viewAssignment.patient)}</p>
+              <p><strong>Patient ID</strong>{display(viewAssignment.patient?.patient_code || viewAssignment.patient_id)}</p>
+              <p><strong>Referral reference</strong>{display(viewAssignment.id)}</p>
+              <p><strong>Visit reference</strong>{display(viewAssignment.visit_id)}</p>
+            </div>
+            {pendingSummaryState === "LOADING" && <p className="doctor-referral-summary-state" role="status">Loading authorized referral summary…</p>}
+            {["AUTH_REQUIRED", "FORBIDDEN", "ERROR"].includes(pendingSummaryState) && (
+              <div className="doctor-referral-summary-error" role="alert">
+                <p>{pendingSummaryError}</p>
+                {pendingSummaryState !== "AUTH_REQUIRED" && <button type="button" onClick={() => {
+                  setPendingSummary(null);
+                  setPendingSummaryError("");
+                  setPendingSummaryState("LOADING");
+                  setPendingSummaryRetry((value) => value + 1);
+                }}>Retry</button>}
+              </div>
+            )}
+            {pendingSummaryState === "READY"
+              && pendingSummary?.assignment_id === viewAssignment.id
+              && pendingSummary?.patient?.id === viewAssignment.patient_id
+              && pendingSummary?.visit?.id === viewAssignment.visit_id && (
+              <div className="doctor-referral-summary">
+                {pendingSummary.assessment_session_status === "NOT_LINKED" && (
+                  <p className="doctor-referral-summary-state" role="status">No assessment session is linked to this referral. Session-specific clinical records are unavailable.</p>
+                )}
+                <section className="doctor-referral-summary-section">
+                  <h3>Recorded Symptoms</h3>
+                  {pendingSummary.symptoms?.length ? (
+                    <ul className="doctor-referral-symptom-list">
+                      {pendingSummary.symptoms.map((symptom, index) => (
+                        <li key={`${symptom.symptom_name || "symptom"}-${index}`}>
+                          <strong>{display(symptom.symptom_name, "Symptom")}</strong>
+                          <span>Severity: {display(symptom.severity)}</span>
+                          <span>Duration: {display(symptom.duration)}</span>
+                          {symptom.onset_date && <span>Onset: {display(symptom.onset_date)}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p>No recorded symptoms available.</p>}
+                </section>
+                <section className="doctor-referral-summary-section">
+                  <h3>Vital Signs</h3>
+                  <div className="doctor-referral-vitals-grid">
+                    {[
+                      ["Temperature", pendingSummary.vital_signs?.temperature, "°C"],
+                      ["Heart rate", pendingSummary.vital_signs?.heart_rate, "bpm"],
+                      ["Blood pressure", `${display(pendingSummary.vital_signs?.systolic_bp)} / ${display(pendingSummary.vital_signs?.diastolic_bp)}`, "mmHg"],
+                      ["Respiratory rate", pendingSummary.vital_signs?.respiratory_rate, "breaths/min"],
+                      ["Oxygen saturation", pendingSummary.vital_signs?.oxygen_saturation, "%"],
+                      ["AVPU", pendingSummary.vital_signs?.avpu, ""],
+                    ].map(([label, value, unit]) => {
+                      const recorded = value !== null && value !== undefined && value !== "";
+                      return <p key={label}><strong>{label}</strong><span>{recorded ? `${value}${unit ? ` ${unit}` : ""}` : "Not recorded"}</span></p>;
+                    })}
+                  </div>
+                  <p className="doctor-referral-vitals-time">Recorded: {display(formatDate(pendingSummary.vital_signs?.recorded_at))}</p>
+                </section>
+                <ClinicalTriageResult
+                  result={pendingSummary.triage_result_trace}
+                  status={pendingSummary.triage_result_status}
+                  noResultMessage="Triage result not available."
+                  showSymptoms={false}
+                />
+              </div>
+            )}
+          </section>
+        </div>
+      )}
       </DashboardSectionProvider>
     </DashboardLayout>
   );
