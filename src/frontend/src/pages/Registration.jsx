@@ -11,6 +11,7 @@ import {
 import { apiRequest } from "../services/api";
 import "./Registration.css";
 
+
 const DOCTOR_SPECIALIZATIONS = [
   "General Medicine",
   "Cardiology",
@@ -20,8 +21,10 @@ const DOCTOR_SPECIALIZATIONS = [
   "Dermatology",
   "Pulmonology",
   "Gynecology",
-  "General Surgery"
+  "General Surgery",
+  "Gastroenterology"
 ];
+
 
 function Registration() {
   const videoRef = useRef(null);
